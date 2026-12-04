@@ -1,7 +1,7 @@
 {
   "domain": "bms_equipment_builder",
   "name": "BMS Equipment Builder",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "config_flow": true,
   "dependencies": [
     "frontend",

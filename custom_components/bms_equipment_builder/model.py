@@ -47,7 +47,7 @@ def clean_record(record, catalog):
     if not isinstance(record, dict) or len(json.dumps(record, allow_nan=False).encode()) > MAX_RECORD_BYTES:
         raise ValueError("Equipment record exceeds the supported size")
     allowed = {"id", "name", "template_id", "location", "protocol", "controller", "notes",
-               "bindings", "checks", "archived", "revision", "created", "updated", "schema_version", "project", "lifecycle", "dashboard_url", "monitor_entities"}
+               "bindings", "checks", "archived", "revision", "created", "updated", "schema_version", "project", "lifecycle", "dashboard_url", "monitor_entities", "trend_points", "alarm_reviews"}
     if set(record) - allowed:
         raise ValueError("Unexpected equipment fields")
     if record.get("project", "HA-BMS") != "HA-BMS" or record.get("schema_version", 1) != 1:
@@ -126,7 +126,25 @@ def clean_record(record, catalog):
         if category not in ("point", "alarm", "status", "setting"):
             raise ValueError("Invalid monitoring category")
         monitored.append({"entity_id": eid, "label": _one_line(entry.get("label"), "monitor label", 200), "category": category})
+    trend_points = record.get("trend_points", [])
+    if not isinstance(trend_points, list) or any(not isinstance(t, str) or t not in template["trends"] or not normalized.get(t, {}).get("entity_id") for t in trend_points) or len(set(trend_points)) != len(trend_points):
+        raise ValueError("Invalid reviewed trend points")
+    alarm_reviews = record.get("alarm_reviews", {})
+    if not isinstance(alarm_reviews, dict) or set(alarm_reviews) - set(points):
+        raise ValueError("Invalid alarm review")
+    alarms = {}
+    for tag, rule in alarm_reviews.items():
+        if not isinstance(rule, dict) or set(rule) != {"low", "high"} or points[tag]["data_type"] != "analog" or not normalized.get(tag, {}).get("unit_verified") or not normalized[tag]["entity_id"]:
+            raise ValueError("Alarm review requires a unit-reviewed analog signal")
+        lo, hi = rule["low"], rule["high"]
+        for value in (lo, hi):
+            if value is not None:
+                _numeric(value, "alarm threshold")
+        if lo is None and hi is None or lo is not None and hi is not None and lo >= hi:
+            raise ValueError("Invalid alarm thresholds")
+        alarms[tag] = {"low":lo,"high":hi}
     return {
+        "trend_points":trend_points, "alarm_reviews":alarms,
         "lifecycle": lifecycle, "dashboard_url": dashboard_url, "monitor_entities": monitored,
         "schema_version": 1, "project": "HA-BMS", "id": equipment_id,
         "name": name,
@@ -185,7 +203,7 @@ def readiness(record, template, entities=None):
 
 def clone_record(record, new_id, new_name, catalog):
     clone = {**record, "id": new_id, "name": new_name, "location": "", "protocol": "unassigned",
-             "controller": {}, "bindings": {}, "checks": {}, "archived": False, "monitor_entities": [], "dashboard_url": "", "lifecycle": "draft", "notes": ""}
+             "controller": {}, "bindings": {}, "checks": {}, "archived": False, "monitor_entities": [], "dashboard_url": "", "lifecycle": "draft", "notes": "", "trend_points": [], "alarm_reviews": {}}
     return clean_record(clone, catalog)
 
 def _json(obj):
@@ -273,7 +291,7 @@ def export_bundle(record, template):
             conditions.append("safety_status_review")
         for condition in conditions:
             alarm_plan.append({"point": p["tag"], "condition": condition, "enabled": False,
-                               "threshold": None, "delay_seconds": None, "severity": None,
+                               "threshold": record.get("alarm_reviews", {}).get(p["tag"]) if condition == "range_review" else None, "delay_seconds": None, "severity": None,
                                "entity_id": record["bindings"].get(p["tag"], {}).get("entity_id") or None})
     point_tags = {p["tag"] for p in template["points"]}
     for command in point_tags:
@@ -283,7 +301,7 @@ def export_bundle(record, template):
                                "severity": None, "entity_id": record["bindings"].get(command, {}).get("entity_id") or None})
     trend_plan = [{"point": p["tag"], "unit": p["engineering_unit"], "enabled": False,
                    "entity_id": record["bindings"].get(p["tag"], {}).get("entity_id") or None,
-                   "interval_seconds": None} for p in template["points"] if p["tag"] in template["trends"]]
+                   "interval_seconds": None, "reviewed_for_dashboard": p["tag"] in record.get("trend_points", [])} for p in template["points"] if p["tag"] in template["trends"]]
     checks = [{"id": t["id"], "description": t["description"],
                **record.get("checks", {}).get(t["id"], {"result": "pending", "evidence": ""})} for t in template["tests"]]
     files = {
@@ -387,7 +405,7 @@ def import_equipment(content, kind, catalog):
     if isinstance(imported, dict) and imported.get("project", "HA-BMS") != "HA-BMS":
         imported = {**imported, "project": "HA-BMS", "location": "", "protocol": "unassigned",
                     "controller": {}, "bindings": {}, "checks": {}, "monitor_entities": [],
-                    "dashboard_url": "", "lifecycle": "draft", "notes": ""}
+                    "dashboard_url": "", "lifecycle": "draft", "notes": "", "trend_points": [], "alarm_reviews": {}}
     record = clean_record(imported, catalog)
     # Imported records are a review draft with no operational approval.
     record["archived"] = False

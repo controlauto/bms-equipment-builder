@@ -1,6 +1,6 @@
 # BMS Equipment Builder
 
-An admin-only Home Assistant integration for building automation engineering. Version 1.1.0.
+An admin-only Home Assistant integration for building automation engineering. Version 1.2.0.
 
 ## Features
 
@@ -27,3 +27,13 @@ Exports are review-only. No active control, credentials, scans, or field deploym
 ## Support
 
 Open an issue with a sanitized reproduction. Never attach credentials or production configuration.
+
+## Version 1.2 — Equipment Creation Wizard
+
+The wizard proposes existing HA entities matching the exact equipment identity, point type and engineering unit. Unique matches can be applied as a batch after review. Ambiguous matches remain selectable, and entities assigned to other inventory records are excluded. All suggested bindings remain unverified until reviewed.
+
+In Review & Export, choose recorded analog trends and enter optional reviewed alarm ranges. Alarm ranges are inactive engineering references, not live alarm rules. After saving the record, Create native dashboard previews a new storage dashboard and asks for confirmation. It uses read-only markdown and existing Recorder history. It refuses an existing dashboard path, never updates an existing dashboard, and does not change Recorder or field logic.
+
+The SOO step offers a template BAS test bench. Enter explicit synthetic inputs for required ports. The generated native monitoring-only graph contains isolated block circuits, not a commissioned sequence. It must pass BAS Wire Sheet validation before a new draft can be saved. It is never deployed or connected to live entities.
+
+Existing inventory records remain compatible. No configuration migration is required.

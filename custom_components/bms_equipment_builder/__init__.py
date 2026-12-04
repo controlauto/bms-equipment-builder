@@ -11,6 +11,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.storage import Store
 
 from .catalog import load_catalog
+from .wizard import suggestions, dashboard_config, template_sheet
 from .model import clean_record, clone_record, export_bundle, import_equipment, readiness, simulation_sheet, template_by_id, utc_now
 
 DOMAIN = "bms_equipment_builder"
@@ -95,12 +96,12 @@ async def async_setup_entry(hass, entry):
         ])
         data = {"inventory": inventory, "catalog": catalog, "active": False}
         hass.data[DOMAIN] = data
-        for command in (ws_catalog, ws_list, ws_save, ws_duplicate, ws_export, ws_validate, ws_simulation_sheet, ws_import, ws_import_many):
+        for command in (ws_catalog, ws_list, ws_save, ws_duplicate, ws_export, ws_validate, ws_simulation_sheet, ws_import, ws_import_many, ws_suggest, ws_dashboard_preview, ws_template_sheet):
             websocket_api.async_register_command(hass, command)
     await panel_custom.async_register_panel(
         hass, frontend_url_path=PANEL, webcomponent_name="bms-equipment-builder-panel",
         sidebar_title="BMS Equipment Builder", sidebar_icon="mdi:factory",
-        module_url=f"{STATIC_URL}/builder.js?v=1.1.0", require_admin=True,
+        module_url=f"{STATIC_URL}/builder.js?v=1.2.0", require_admin=True,
     )
     data["active"] = True
     return True
@@ -254,3 +255,43 @@ async def ws_import_many(hass, connection, msg):
         connection.send_result(msg["id"], result)
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)
+
+@websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/suggest",vol.Required("equipment"):dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_suggest(hass, connection, msg):
+    try:
+        inv = _inventory(hass)
+        record = clean_record(msg["equipment"], inv.catalog)
+        reserved = {eid for item in inv.items.values() if item["id"] != record["id"]
+                    for eid in ([b.get("entity_id") for b in item["bindings"].values()] + [e["entity_id"] for e in item.get("monitor_entities",[])]) if eid}
+        entities = [{"entity_id":s.entity_id,"label":s.name,"unit":s.attributes.get("unit_of_measurement")} for s in hass.states.async_all()
+                    if s.state not in ("unavailable","unknown")]
+        result = await hass.async_add_executor_job(suggestions, record, inv.catalog, entities, reserved)
+        connection.send_result(msg["id"], {"suggestions":result})
+    except (ValueError, TypeError) as exc:
+        _error(connection,msg,exc)
+
+@websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/dashboard_preview",vol.Required("equipment_id"):str})
+@websocket_api.require_admin
+@callback
+def ws_dashboard_preview(hass,connection,msg):
+    try:
+        inv=_inventory(hass)
+        record=inv.get(msg["equipment_id"])
+        if record["archived"]:
+            raise ValueError("Archived equipment")
+        template=template_by_id(inv.catalog,record["template_id"])
+        connection.send_result(msg["id"],{"url_path":"bms-eq-"+record["id"].replace("_","-"),"title":record["name"],"config":dashboard_config(record,template)})
+    except (ValueError,TypeError) as exc:
+        _error(connection,msg,exc)
+
+@websocket_api.websocket_command({vol.Required("type"):DOMAIN+"/template_sheet",vol.Required("equipment"):dict,vol.Required("inputs"):dict,vol.Required("sheet_id"):str})
+@websocket_api.require_admin
+@callback
+def ws_template_sheet(hass,connection,msg):
+    try:
+        inv=_inventory(hass)
+        connection.send_result(msg["id"],template_sheet(inv.catalog,msg["equipment"],msg["inputs"],msg["sheet_id"]))
+    except (ValueError,TypeError) as exc:
+        _error(connection,msg,exc)

@@ -109,5 +109,5 @@ def load_catalog():
             "trends": [p["tag"] for p in points if p["data_type"] == "analog"],
             "tests": [{"id": f"T{i + 1}", "description": desc} for i, desc in enumerate(tests)],
         })
-    return {"version": "1.1.0", "project": "HA-BMS", "templates": templates,
+    return {"version": "1.2.0", "project": "HA-BMS", "templates": templates,
             "protocols": PROTOCOLS, "blocks": blocks["blocks"], "bas_version": blocks["version"]}
