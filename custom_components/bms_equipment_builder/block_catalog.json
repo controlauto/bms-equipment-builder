@@ -1,0 +1,2323 @@
+{
+  "schema": "bas-wiresheet/1",
+  "version": "0.12.1",
+  "blocks": {
+    "constant": {
+      "label": "Constant",
+      "category": "Inputs",
+      "description": "A fixed numeric or boolean value.",
+      "inputs": [],
+      "outputs": [
+        {
+          "id": "value",
+          "label": "Value",
+          "type": {
+            "param": "value_type"
+          },
+          "unit": {
+            "param": "unit"
+          }
+        }
+      ],
+      "params": [
+        {
+          "id": "value_type",
+          "label": "Value Type",
+          "kind": "enum",
+          "options": [
+            "number",
+            "boolean"
+          ],
+          "default": "number"
+        },
+        {
+          "id": "value",
+          "label": "Value",
+          "kind": "value",
+          "required": true,
+          "default": 0
+        },
+        {
+          "id": "unit",
+          "label": "Unit",
+          "kind": "string",
+          "default": ""
+        }
+      ]
+    },
+    "status_display": {
+      "label": "Status Display",
+      "category": "Displays",
+      "description": "Shows a value or status on the sheet. Monitoring only; drives nothing.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "any",
+          "required": true
+        }
+      ],
+      "outputs": [],
+      "params": [
+        {
+          "id": "label",
+          "label": "Display Label",
+          "kind": "string",
+          "required": true,
+          "default": "Status",
+          "help": "Shown on the block and used as the name of the value wherever it is published."
+        },
+        {
+          "id": "ha_publish",
+          "label": "Publish to Home Assistant",
+          "kind": "enum",
+          "options": [
+            "Off",
+            "Numeric sensor"
+          ],
+          "default": "Off",
+          "help": "Publishes the display value while this monitoring sheet runs in Home Assistant."
+        },
+        {
+          "id": "ha_unit",
+          "label": "Published sensor unit",
+          "kind": "string",
+          "default": "",
+          "help": "Leave blank to use the signal unit. Use % for valve demand."
+        }
+      ]
+    },
+    "pi": {
+      "label": "PI Loop",
+      "category": "Control",
+      "description": "PI controller with anti-windup. Reverse action is for heating (output rises when PV is below SP). When Enable is false the output goes to Output Min and the integral resets.",
+      "inputs": [
+        {
+          "id": "pv",
+          "label": "PV",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "sp",
+          "label": "SP",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "en",
+          "label": "Enable",
+          "type": "boolean"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "kp",
+          "label": "Kp",
+          "kind": "number",
+          "required": true,
+          "default": 2,
+          "min": 0
+        },
+        {
+          "id": "ki",
+          "label": "Ki",
+          "kind": "number",
+          "unit": "per s",
+          "required": true,
+          "default": 0.02,
+          "min": 0
+        },
+        {
+          "id": "out_min",
+          "label": "Output Min",
+          "kind": "number",
+          "required": true,
+          "default": 0
+        },
+        {
+          "id": "out_max",
+          "label": "Output Max",
+          "kind": "number",
+          "required": true,
+          "default": 100
+        },
+        {
+          "id": "action",
+          "label": "Action",
+          "kind": "enum",
+          "options": [
+            "reverse",
+            "direct"
+          ],
+          "default": "reverse"
+        }
+      ]
+    },
+    "heating_valve": {
+      "label": "Heating Valve",
+      "category": "HVAC",
+      "description": "PI heating valve (reverse acting) on a supply or discharge temperature. Disabled: closed. Freeze input: 100 % open.",
+      "inputs": [
+        {
+          "id": "temp",
+          "label": "Temperature",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "setpoint",
+          "label": "Setpoint",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "enable",
+          "label": "Enable",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "freeze",
+          "label": "Freeze",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "valve",
+          "label": "Valve %",
+          "type": "number"
+        },
+        {
+          "id": "heating",
+          "label": "Heating",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "kp",
+          "label": "Kp",
+          "kind": "number",
+          "default": 2,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "",
+            "min": 0,
+            "max": 50,
+            "step": 0.1
+          }
+        },
+        {
+          "id": "ki",
+          "label": "Ki (per s)",
+          "kind": "number",
+          "default": 0.05,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "1/s",
+            "min": 0,
+            "max": 5,
+            "step": 0.01
+          }
+        },
+        {
+          "id": "min",
+          "label": "Valve min %",
+          "kind": "number",
+          "default": 0,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        },
+        {
+          "id": "max",
+          "label": "Valve max %",
+          "kind": "number",
+          "default": 100,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        }
+      ]
+    },
+    "cooling_valve": {
+      "label": "Cooling Valve",
+      "category": "HVAC",
+      "description": "PI cooling valve (direct acting) on a supply or discharge temperature, locked out below an outdoor temperature. Disabled or locked out: closed.",
+      "inputs": [
+        {
+          "id": "temp",
+          "label": "Temperature",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "setpoint",
+          "label": "Setpoint",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "enable",
+          "label": "Enable",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "oat",
+          "label": "Outdoor Temp",
+          "type": "number",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "valve",
+          "label": "Valve %",
+          "type": "number"
+        },
+        {
+          "id": "cooling",
+          "label": "Cooling",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "kp",
+          "label": "Kp",
+          "kind": "number",
+          "default": 2,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "",
+            "min": 0,
+            "max": 50,
+            "step": 0.1
+          }
+        },
+        {
+          "id": "ki",
+          "label": "Ki (per s)",
+          "kind": "number",
+          "default": 0.05,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "1/s",
+            "min": 0,
+            "max": 5,
+            "step": 0.01
+          }
+        },
+        {
+          "id": "min",
+          "label": "Valve min %",
+          "kind": "number",
+          "default": 0,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        },
+        {
+          "id": "max",
+          "label": "Valve max %",
+          "kind": "number",
+          "default": 100,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        },
+        {
+          "id": "lockout_oat",
+          "label": "Lockout below OAT",
+          "kind": "number",
+          "default": 50,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 0,
+            "max": 80,
+            "step": 0.5
+          }
+        }
+      ]
+    },
+    "economizer": {
+      "label": "Economizer",
+      "category": "HVAC",
+      "description": "Outdoor air damper: PI on mixed air temperature when outdoor air is cooler than return and below the high limit; minimum position otherwise; minimum position on low mixed air; closed with the fan off.",
+      "inputs": [
+        {
+          "id": "oat",
+          "label": "Outdoor Temp",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "rat",
+          "label": "Return Temp",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "mat",
+          "label": "Mixed Air Temp",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "fan_on",
+          "label": "Fan On",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "mat_sp",
+          "label": "Mixed Air Setpoint",
+          "type": "number",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "damper",
+          "label": "Damper %",
+          "type": "number"
+        },
+        {
+          "id": "economizing",
+          "label": "Economizing",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "mat_setpoint",
+          "label": "Mixed air setpoint",
+          "kind": "number",
+          "default": 55,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 45,
+            "max": 70,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "min_position",
+          "label": "Minimum position %",
+          "kind": "number",
+          "default": 20,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "step": 1
+          }
+        },
+        {
+          "id": "high_limit",
+          "label": "High limit OAT",
+          "kind": "number",
+          "default": 65,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 50,
+            "max": 80,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "low_limit",
+          "label": "Mixed air low limit",
+          "kind": "number",
+          "default": 40,
+          "ha": {
+            "mode": "read_only",
+            "unit": "°F"
+          }
+        },
+        {
+          "id": "kp",
+          "label": "Kp",
+          "kind": "number",
+          "default": 2,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "",
+            "min": 0,
+            "max": 50,
+            "step": 0.1
+          }
+        },
+        {
+          "id": "ki",
+          "label": "Ki (per s)",
+          "kind": "number",
+          "default": 0.05,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "1/s",
+            "min": 0,
+            "max": 5,
+            "step": 0.01
+          }
+        }
+      ]
+    },
+    "oa_reset": {
+      "label": "Outdoor Air Reset",
+      "category": "HVAC",
+      "description": "Setpoint reset by outdoor temperature: a straight line between two points, held at the end values.",
+      "inputs": [
+        {
+          "id": "oat",
+          "label": "Outdoor Temp",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "setpoint",
+          "label": "Setpoint",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "oat_low",
+          "label": "OAT low",
+          "kind": "number",
+          "default": 20,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": -20,
+            "max": 60,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "sp_at_low",
+          "label": "Setpoint at OAT low",
+          "kind": "number",
+          "default": 180,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 80,
+            "max": 200,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "oat_high",
+          "label": "OAT high",
+          "kind": "number",
+          "default": 60,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 20,
+            "max": 90,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "sp_at_high",
+          "label": "Setpoint at OAT high",
+          "kind": "number",
+          "default": 140,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 60,
+            "max": 200,
+            "step": 0.5
+          }
+        }
+      ]
+    },
+    "hx_steam": {
+      "label": "Heat Exchanger",
+      "category": "HVAC",
+      "description": "Steam or hot water heat exchanger: outdoor air reset setpoint, heating allowed below an outdoor temperature (with hysteresis), pump command with post-run, PI valve enabled after the pump is proven for a delay.",
+      "inputs": [
+        {
+          "id": "supply_temp",
+          "label": "Supply Temp",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "oat",
+          "label": "Outdoor Temp",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "enable",
+          "label": "Enable",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "pump_proof",
+          "label": "Pump Proof",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "valve",
+          "label": "Valve %",
+          "type": "number"
+        },
+        {
+          "id": "pump",
+          "label": "Pump Command",
+          "type": "boolean"
+        },
+        {
+          "id": "setpoint",
+          "label": "Supply Setpoint",
+          "type": "number"
+        },
+        {
+          "id": "heating",
+          "label": "Heating",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "oat_low",
+          "label": "Reset OAT low",
+          "kind": "number",
+          "default": 20,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": -20,
+            "max": 60,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "sp_at_low",
+          "label": "Setpoint at OAT low",
+          "kind": "number",
+          "default": 180,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 80,
+            "max": 200,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "oat_high",
+          "label": "Reset OAT high",
+          "kind": "number",
+          "default": 60,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 20,
+            "max": 90,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "sp_at_high",
+          "label": "Setpoint at OAT high",
+          "kind": "number",
+          "default": 140,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 60,
+            "max": 200,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "heat_on_below",
+          "label": "Heat on below OAT",
+          "kind": "number",
+          "default": 55,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 30,
+            "max": 80,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "heat_off_above",
+          "label": "Heat off above OAT",
+          "kind": "number",
+          "default": 60,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 30,
+            "max": 80,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "kp",
+          "label": "Kp",
+          "kind": "number",
+          "default": 2,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "",
+            "min": 0,
+            "max": 50,
+            "step": 0.1
+          }
+        },
+        {
+          "id": "ki",
+          "label": "Ki (per s)",
+          "kind": "number",
+          "default": 0.05,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "1/s",
+            "min": 0,
+            "max": 5,
+            "step": 0.01
+          }
+        },
+        {
+          "id": "valve_max",
+          "label": "Valve max %",
+          "kind": "number",
+          "default": 100,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        },
+        {
+          "id": "valve_delay",
+          "label": "Valve delay after proof (s)",
+          "kind": "number",
+          "default": 5,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        },
+        {
+          "id": "pump_postrun",
+          "label": "Pump post-run (s)",
+          "kind": "number",
+          "default": 90,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        }
+      ]
+    },
+    "lead_lag_pumps": {
+      "label": "Lead/Lag Pumps",
+      "category": "HVAC",
+      "description": "Two pumps: the lead runs when enabled; if it does not prove within the delay it is failed (held until disabled) and the other pump runs. Both failed raises an alarm.",
+      "inputs": [
+        {
+          "id": "enable",
+          "label": "Enable",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "proof1",
+          "label": "Pump 1 Proof",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "proof2",
+          "label": "Pump 2 Proof",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "pump2_lead",
+          "label": "Pump 2 Lead",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "pump1",
+          "label": "Pump 1",
+          "type": "boolean"
+        },
+        {
+          "id": "pump2",
+          "label": "Pump 2",
+          "type": "boolean"
+        },
+        {
+          "id": "pump1_fail",
+          "label": "Pump 1 Fail",
+          "type": "boolean"
+        },
+        {
+          "id": "pump2_fail",
+          "label": "Pump 2 Fail",
+          "type": "boolean"
+        },
+        {
+          "id": "both_fail",
+          "label": "Both Failed",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "proof_delay",
+          "label": "Proof delay (s)",
+          "kind": "number",
+          "default": 15,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        }
+      ]
+    },
+    "fan_proof": {
+      "label": "Fan with Proof",
+      "category": "HVAC",
+      "description": "Fan start/stop with status proof: no proof within the delay fails the fan (it stops) until the command goes off.",
+      "inputs": [
+        {
+          "id": "command",
+          "label": "Command",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "status",
+          "label": "Status",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "run",
+          "label": "Run",
+          "type": "boolean"
+        },
+        {
+          "id": "fail",
+          "label": "Fail",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "proof_delay",
+          "label": "Proof delay (s)",
+          "kind": "number",
+          "default": 30,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        }
+      ]
+    },
+    "freeze_protection": {
+      "label": "Freeze Protection",
+      "category": "HVAC",
+      "description": "Low limit (freezestat): temperature below the limit for the delay trips, held until Reset.",
+      "inputs": [
+        {
+          "id": "temp",
+          "label": "Temperature",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "reset",
+          "label": "Reset",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "trip",
+          "label": "Trip",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "limit",
+          "label": "Low limit",
+          "kind": "number",
+          "default": 38,
+          "ha": {
+            "mode": "read_only",
+            "unit": "°F"
+          }
+        },
+        {
+          "id": "delay_s",
+          "label": "Delay (s)",
+          "kind": "number",
+          "default": 5,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        }
+      ]
+    },
+    "trim_respond": {
+      "label": "Trim & Respond",
+      "category": "Control",
+      "description": "Setpoint reset by requests: every interval, with no requests the setpoint moves by Trim; otherwise by Respond per request (at most Max response). Held within Min and Max. Disabled: Start value. A negative request count holds the setpoint.",
+      "inputs": [
+        {
+          "id": "requests",
+          "label": "Requests",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "enable",
+          "label": "Enable",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Setpoint",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "start",
+          "label": "Start value",
+          "kind": "number",
+          "default": 1
+        },
+        {
+          "id": "min",
+          "label": "Minimum",
+          "kind": "number",
+          "default": 0.5
+        },
+        {
+          "id": "max",
+          "label": "Maximum",
+          "kind": "number",
+          "default": 1.5
+        },
+        {
+          "id": "interval_s",
+          "label": "Interval (s)",
+          "kind": "number",
+          "default": 120
+        },
+        {
+          "id": "trim",
+          "label": "Trim (no requests)",
+          "kind": "number",
+          "default": -0.05
+        },
+        {
+          "id": "respond",
+          "label": "Respond per request",
+          "kind": "number",
+          "default": 0.06
+        },
+        {
+          "id": "max_respond",
+          "label": "Max response",
+          "kind": "number",
+          "default": 0.15
+        }
+      ]
+    },
+    "vav_reheat": {
+      "label": "VAV Hot Water Reheat",
+      "category": "HVAC",
+      "description": "Zone control with Cooling, Deadband and Heating modes. Cooling raises the airflow setpoint from minimum to cooling maximum. Heating first raises the discharge air temperature setpoint at heating minimum airflow, then raises airflow to heating maximum. The damper controls airflow; the reheat valve (Heating Valve block) controls DAT. Zone sensor out of range: deadband, reheat closed. Airflow sensor out of range: damper at its fallback position. DAT sensor out of range: reheat closed. Disabled: closed.",
+      "inputs": [
+        {
+          "id": "zone_temp",
+          "label": "Zone Temp",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "cool_sp",
+          "label": "Cooling Setpoint",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "heat_sp",
+          "label": "Heating Setpoint",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "airflow",
+          "label": "Airflow (cfm)",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "dat",
+          "label": "Discharge Air Temp",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "enable",
+          "label": "Enable",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "damper",
+          "label": "Damper %",
+          "type": "number"
+        },
+        {
+          "id": "reheat_valve",
+          "label": "Reheat Valve %",
+          "type": "number"
+        },
+        {
+          "id": "airflow_sp",
+          "label": "Active Airflow Setpoint",
+          "type": "number"
+        },
+        {
+          "id": "dat_sp",
+          "label": "Active DAT Setpoint",
+          "type": "number"
+        },
+        {
+          "id": "cooling",
+          "label": "Cooling",
+          "type": "boolean"
+        },
+        {
+          "id": "deadband",
+          "label": "Deadband",
+          "type": "boolean"
+        },
+        {
+          "id": "heating",
+          "label": "Heating",
+          "type": "boolean"
+        },
+        {
+          "id": "pressure_request",
+          "label": "Static Pressure Request",
+          "type": "number"
+        },
+        {
+          "id": "cooling_request",
+          "label": "Cooling Request",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "min_flow",
+          "label": "Minimum airflow (cfm)",
+          "kind": "number",
+          "default": 200,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "cfm",
+            "min": 0,
+            "max": 5000,
+            "step": 10
+          }
+        },
+        {
+          "id": "cool_max_flow",
+          "label": "Cooling max airflow (cfm)",
+          "kind": "number",
+          "default": 1000,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "cfm",
+            "min": 100,
+            "max": 20000,
+            "step": 10
+          }
+        },
+        {
+          "id": "heat_min_flow",
+          "label": "Heating min airflow (cfm)",
+          "kind": "number",
+          "default": 300,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "cfm",
+            "min": 0,
+            "max": 10000,
+            "step": 10
+          }
+        },
+        {
+          "id": "heat_max_flow",
+          "label": "Heating max airflow (cfm)",
+          "kind": "number",
+          "default": 600,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "cfm",
+            "min": 0,
+            "max": 10000,
+            "step": 10
+          }
+        },
+        {
+          "id": "dat_min",
+          "label": "DAT setpoint at no heat",
+          "kind": "number",
+          "default": 70,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 55,
+            "max": 90,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "dat_max",
+          "label": "DAT setpoint maximum",
+          "kind": "number",
+          "default": 90,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 70,
+            "max": 105,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "zone_kp",
+          "label": "Zone Kp (% per °F)",
+          "kind": "number",
+          "default": 25
+        },
+        {
+          "id": "zone_ki",
+          "label": "Zone Ki (per s)",
+          "kind": "number",
+          "default": 0.2
+        },
+        {
+          "id": "flow_kp",
+          "label": "Airflow Kp",
+          "kind": "number",
+          "default": 0.05
+        },
+        {
+          "id": "flow_ki",
+          "label": "Airflow Ki (per s)",
+          "kind": "number",
+          "default": 0.01
+        },
+        {
+          "id": "valve_kp",
+          "label": "Valve Kp",
+          "kind": "number",
+          "default": 3
+        },
+        {
+          "id": "valve_ki",
+          "label": "Valve Ki (per s)",
+          "kind": "number",
+          "default": 0.05
+        },
+        {
+          "id": "request_damper",
+          "label": "Pressure request above damper %",
+          "kind": "number",
+          "default": 95,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        },
+        {
+          "id": "fallback_damper",
+          "label": "Damper % on airflow sensor fail",
+          "kind": "number",
+          "default": 30,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        }
+      ]
+    },
+    "duct_static_reset": {
+      "label": "Duct Static Pressure Reset",
+      "category": "HVAC",
+      "description": "Duct static pressure setpoint (in. w.c.) reset by VAV box requests. Every interval: with no effective requests (requests minus the ignored ones) the setpoint moves by Trim; otherwise by Respond per request, at most Max response. Disabled: Start value. A negative request value (lost signal) holds the setpoint.",
+      "inputs": [
+        {
+          "id": "requests",
+          "label": "Requests",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "fan_on",
+          "label": "Fan Proven",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "setpoint",
+          "label": "Active Setpoint",
+          "type": "number"
+        },
+        {
+          "id": "requests",
+          "label": "Effective Requests",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "start",
+          "label": "Start value",
+          "kind": "number",
+          "default": 1,
+          "ha": {
+            "mode": "read_only",
+            "unit": "inWC"
+          }
+        },
+        {
+          "id": "min",
+          "label": "Minimum",
+          "kind": "number",
+          "default": 0.5,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "inWC",
+            "min": 0.1,
+            "max": 4,
+            "step": 0.05
+          }
+        },
+        {
+          "id": "max",
+          "label": "Maximum",
+          "kind": "number",
+          "default": 1.5,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "inWC",
+            "min": 0.1,
+            "max": 4,
+            "step": 0.05
+          }
+        },
+        {
+          "id": "interval_s",
+          "label": "Adjust interval (s)",
+          "kind": "number",
+          "default": 120,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        },
+        {
+          "id": "trim",
+          "label": "Trim step (no requests)",
+          "kind": "number",
+          "default": -0.05,
+          "ha": {
+            "mode": "read_only",
+            "unit": "inWC"
+          }
+        },
+        {
+          "id": "respond",
+          "label": "Respond step per request",
+          "kind": "number",
+          "default": 0.06,
+          "ha": {
+            "mode": "read_only",
+            "unit": "inWC"
+          }
+        },
+        {
+          "id": "max_respond",
+          "label": "Max response per interval",
+          "kind": "number",
+          "default": 0.15,
+          "ha": {
+            "mode": "read_only",
+            "unit": "inWC"
+          }
+        },
+        {
+          "id": "ignore",
+          "label": "Ignored requests",
+          "kind": "number",
+          "default": 2,
+          "ha": {
+            "mode": "read_only",
+            "unit": ""
+          }
+        }
+      ]
+    },
+    "sat_reset": {
+      "label": "Supply Air Temp Reset",
+      "category": "HVAC",
+      "description": "AHU supply air temperature setpoint (°F) reset by zone cooling requests (more demand lowers it). Every interval: with no effective requests (requests minus the ignored ones) the setpoint moves by Trim; otherwise by Respond per request, at most Max response. Disabled: Start value. A negative request value (lost signal) holds the setpoint.",
+      "inputs": [
+        {
+          "id": "requests",
+          "label": "Requests",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "fan_on",
+          "label": "Fan Proven",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "setpoint",
+          "label": "Active Setpoint",
+          "type": "number"
+        },
+        {
+          "id": "requests",
+          "label": "Effective Requests",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "start",
+          "label": "Start value",
+          "kind": "number",
+          "default": 60,
+          "ha": {
+            "mode": "read_only",
+            "unit": "°F"
+          }
+        },
+        {
+          "id": "min",
+          "label": "Minimum",
+          "kind": "number",
+          "default": 55,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 50,
+            "max": 75,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "max",
+          "label": "Maximum",
+          "kind": "number",
+          "default": 65,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "°F",
+            "min": 50,
+            "max": 75,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "interval_s",
+          "label": "Adjust interval (s)",
+          "kind": "number",
+          "default": 120,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        },
+        {
+          "id": "trim",
+          "label": "Trim step (no requests)",
+          "kind": "number",
+          "default": 0.5,
+          "ha": {
+            "mode": "read_only",
+            "unit": "°F"
+          }
+        },
+        {
+          "id": "respond",
+          "label": "Respond step per request",
+          "kind": "number",
+          "default": -0.5,
+          "ha": {
+            "mode": "read_only",
+            "unit": "°F"
+          }
+        },
+        {
+          "id": "max_respond",
+          "label": "Max response per interval",
+          "kind": "number",
+          "default": 1.5,
+          "ha": {
+            "mode": "read_only",
+            "unit": "°F"
+          }
+        },
+        {
+          "id": "ignore",
+          "label": "Ignored requests",
+          "kind": "number",
+          "default": 2,
+          "ha": {
+            "mode": "read_only",
+            "unit": ""
+          }
+        }
+      ]
+    },
+    "hydronic_dp_reset": {
+      "label": "Hydronic DP Reset",
+      "category": "HVAC",
+      "description": "Loop differential pressure setpoint (psi) reset by terminal valve requests (connect it to Pump DP Control). Every interval: with no effective requests (requests minus the ignored ones) the setpoint moves by Trim; otherwise by Respond per request, at most Max response. Disabled: Start value. A negative request value (lost signal) holds the setpoint.",
+      "inputs": [
+        {
+          "id": "requests",
+          "label": "Requests",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "pump_on",
+          "label": "Pump Proven",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "setpoint",
+          "label": "Active Setpoint",
+          "type": "number"
+        },
+        {
+          "id": "requests",
+          "label": "Effective Requests",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "start",
+          "label": "Start value",
+          "kind": "number",
+          "default": 12,
+          "ha": {
+            "mode": "read_only",
+            "unit": "psi"
+          }
+        },
+        {
+          "id": "min",
+          "label": "Minimum",
+          "kind": "number",
+          "default": 5,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "psi",
+            "min": 1,
+            "max": 60,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "max",
+          "label": "Maximum",
+          "kind": "number",
+          "default": 20,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "psi",
+            "min": 1,
+            "max": 60,
+            "step": 0.5
+          }
+        },
+        {
+          "id": "interval_s",
+          "label": "Adjust interval (s)",
+          "kind": "number",
+          "default": 300,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        },
+        {
+          "id": "trim",
+          "label": "Trim step (no requests)",
+          "kind": "number",
+          "default": -0.5,
+          "ha": {
+            "mode": "read_only",
+            "unit": "psi"
+          }
+        },
+        {
+          "id": "respond",
+          "label": "Respond step per request",
+          "kind": "number",
+          "default": 0.75,
+          "ha": {
+            "mode": "read_only",
+            "unit": "psi"
+          }
+        },
+        {
+          "id": "max_respond",
+          "label": "Max response per interval",
+          "kind": "number",
+          "default": 1.5,
+          "ha": {
+            "mode": "read_only",
+            "unit": "psi"
+          }
+        },
+        {
+          "id": "ignore",
+          "label": "Ignored requests",
+          "kind": "number",
+          "default": 1,
+          "ha": {
+            "mode": "read_only",
+            "unit": ""
+          }
+        }
+      ]
+    },
+    "pump_dp_control": {
+      "label": "Pump DP Control",
+      "category": "HVAC",
+      "description": "VFD speed to hold the active differential pressure setpoint. Speed is at minimum until the pump is proven; no proof within the delay latches Fail to Prove (stops) until disabled. DP sensor out of range: fallback speed. Disabled: 0 %.",
+      "inputs": [
+        {
+          "id": "dp",
+          "label": "Loop DP",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "dp_sp",
+          "label": "Active DP Setpoint",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "enable",
+          "label": "Enable",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "proof",
+          "label": "Run Proof",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "speed",
+          "label": "Speed Command %",
+          "type": "number"
+        },
+        {
+          "id": "run_command",
+          "label": "Run Command",
+          "type": "boolean"
+        },
+        {
+          "id": "run_status",
+          "label": "Run Status",
+          "type": "boolean"
+        },
+        {
+          "id": "fail",
+          "label": "Fail to Prove",
+          "type": "boolean"
+        },
+        {
+          "id": "sensor_fail",
+          "label": "DP Sensor Fail",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "kp",
+          "label": "Kp",
+          "kind": "number",
+          "default": 4,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "",
+            "min": 0,
+            "max": 50,
+            "step": 0.1
+          }
+        },
+        {
+          "id": "ki",
+          "label": "Ki (per s)",
+          "kind": "number",
+          "default": 0.2,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "1/s",
+            "min": 0,
+            "max": 5,
+            "step": 0.01
+          }
+        },
+        {
+          "id": "min_speed",
+          "label": "Minimum speed %",
+          "kind": "number",
+          "default": 30,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "step": 1
+          }
+        },
+        {
+          "id": "max_speed",
+          "label": "Maximum speed %",
+          "kind": "number",
+          "default": 100,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "step": 1
+          }
+        },
+        {
+          "id": "fallback_speed",
+          "label": "Speed % on DP sensor fail",
+          "kind": "number",
+          "default": 50,
+          "ha": {
+            "mode": "read_only",
+            "unit": "%"
+          }
+        },
+        {
+          "id": "proof_delay",
+          "label": "Proof delay (s)",
+          "kind": "number",
+          "default": 45,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        },
+        {
+          "id": "dp_low",
+          "label": "DP valid from",
+          "kind": "number",
+          "default": -2,
+          "ha": {
+            "mode": "read_only",
+            "unit": "psi"
+          }
+        },
+        {
+          "id": "dp_high",
+          "label": "DP valid to",
+          "kind": "number",
+          "default": 100,
+          "ha": {
+            "mode": "read_only",
+            "unit": "psi"
+          }
+        }
+      ]
+    },
+    "filter_dp_alarm": {
+      "label": "Filter DP Alarm",
+      "category": "HVAC",
+      "description": "Alarm when the filter differential pressure stays above the limit for the delay while the supply fan is proven. Fan stopped: no alarm and the timer restarts. DP reading out of range while the fan runs: Sensor Fail (and no filter alarm).",
+      "inputs": [
+        {
+          "id": "dp",
+          "label": "Filter DP (in. w.c.)",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "fan_on",
+          "label": "Fan Proven",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "alarm",
+          "label": "Filter Alarm",
+          "type": "boolean"
+        },
+        {
+          "id": "sensor_fail",
+          "label": "DP Sensor Fail",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "limit",
+          "label": "Alarm above (in. w.c.)",
+          "kind": "number",
+          "default": 1,
+          "ha": {
+            "mode": "adjustable",
+            "unit": "inWC",
+            "min": 0.1,
+            "max": 5,
+            "step": 0.05
+          }
+        },
+        {
+          "id": "delay_s",
+          "label": "Alarm delay (s)",
+          "kind": "number",
+          "default": 300,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        },
+        {
+          "id": "dp_low",
+          "label": "DP valid from",
+          "kind": "number",
+          "default": -0.1,
+          "ha": {
+            "mode": "read_only",
+            "unit": "inWC"
+          }
+        },
+        {
+          "id": "dp_high",
+          "label": "DP valid to",
+          "kind": "number",
+          "default": 6,
+          "ha": {
+            "mode": "read_only",
+            "unit": "inWC"
+          }
+        },
+        {
+          "id": "sensor_delay_s",
+          "label": "Sensor fail delay (s)",
+          "kind": "number",
+          "default": 30,
+          "ha": {
+            "mode": "read_only",
+            "unit": "s"
+          }
+        }
+      ]
+    },
+    "on_delay": {
+      "label": "On Delay",
+      "category": "Timers",
+      "description": "Output turns true after the input has been true continuously for the delay. Resets when the input is false or invalid.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "delay_s",
+          "label": "Delay",
+          "kind": "number",
+          "unit": "s",
+          "required": true,
+          "default": 60,
+          "min": 1,
+          "max": 86400
+        }
+      ]
+    },
+    "off_delay": {
+      "label": "Off Delay",
+      "category": "Timers",
+      "description": "Output follows a true input and stays true for the delay after the input turns false. Resets when the input is invalid.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "delay_s",
+          "label": "Delay",
+          "kind": "number",
+          "unit": "s",
+          "required": true,
+          "default": 60,
+          "min": 1,
+          "max": 86400
+        }
+      ]
+    },
+    "range_check": {
+      "label": "Range Check",
+      "category": "Alarms",
+      "description": "Out of Range is true when the input is below Low or above High. In Range is the opposite.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out of Range",
+          "type": "boolean"
+        },
+        {
+          "id": "ok",
+          "label": "In Range",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "low",
+          "label": "Low",
+          "kind": "number",
+          "required": true,
+          "default": 0
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "kind": "number",
+          "required": true,
+          "default": 100
+        }
+      ]
+    },
+    "alarm": {
+      "label": "Alarm",
+      "category": "Alarms",
+      "description": "Raises an alarm when the condition stays true for the delay. Shown on the sheet; a sheet running in Home Assistant notifies. Monitoring only; drives nothing.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "Condition",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Active",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "label",
+          "label": "Alarm Text",
+          "kind": "string",
+          "required": true,
+          "default": "Alarm"
+        },
+        {
+          "id": "severity",
+          "label": "Severity",
+          "kind": "enum",
+          "options": [
+            "warning",
+            "serious",
+            "critical"
+          ],
+          "required": true,
+          "default": "warning"
+        },
+        {
+          "id": "delay_s",
+          "label": "Delay",
+          "kind": "number",
+          "required": true,
+          "default": 0,
+          "unit": "s",
+          "min": 0,
+          "max": 86400
+        }
+      ]
+    },
+    "compare": {
+      "label": "Compare",
+      "category": "Logic",
+      "description": "Compares A with B. Both inputs must use the same unit.",
+      "inputs": [
+        {
+          "id": "a",
+          "label": "A",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "b",
+          "label": "B",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "op",
+          "label": "Operator",
+          "kind": "enum",
+          "options": [
+            ">",
+            ">=",
+            "<",
+            "<=",
+            "==",
+            "!="
+          ],
+          "default": ">"
+        }
+      ]
+    },
+    "counter": {
+      "label": "Counter",
+      "category": "Math",
+      "description": "Counts rising edges of the input. Reset (optional) sets the count to 0.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "Count",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "reset",
+          "label": "Reset",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Count",
+          "type": "number"
+        }
+      ],
+      "params": []
+    },
+    "hysteresis": {
+      "label": "Hysteresis",
+      "category": "Control",
+      "description": "Turns on at or above On Above, off at or below Off Below, and holds between them.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "on_above",
+          "label": "On Above",
+          "kind": "number",
+          "required": true,
+          "default": 60
+        },
+        {
+          "id": "off_below",
+          "label": "Off Below",
+          "kind": "number",
+          "required": true,
+          "default": 50
+        }
+      ]
+    },
+    "activity_monitor": {
+      "label": "Activity Monitor",
+      "category": "Data Quality",
+      "description": "Watches a Heartbeat from another program. Active only after 3 changes seen since this program started (values kept from before do not count). No change within the timeout: Lost is latched until Reset and Active drops at once.",
+      "inputs": [
+        {
+          "id": "signal",
+          "label": "Heartbeat",
+          "type": "number",
+          "required": true
+        },
+        {
+          "id": "reset",
+          "label": "Reset",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "active",
+          "label": "Active",
+          "type": "boolean"
+        },
+        {
+          "id": "lost",
+          "label": "Lost (latched)",
+          "type": "boolean"
+        }
+      ],
+      "params": [
+        {
+          "id": "timeout_s",
+          "label": "Timeout (s)",
+          "kind": "number",
+          "default": 10,
+          "min": 3,
+          "max": 3600
+        }
+      ]
+    },
+    "limit": {
+      "label": "Limit",
+      "category": "Control",
+      "description": "Clamps the input between Low and High.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "low",
+          "label": "Low",
+          "kind": "number",
+          "required": true,
+          "default": 0
+        },
+        {
+          "id": "high",
+          "label": "High",
+          "kind": "number",
+          "required": true,
+          "default": 100
+        }
+      ]
+    },
+    "and": {
+      "label": "AND",
+      "category": "Logic",
+      "description": "True when all connected inputs are true.",
+      "inputs": [
+        {
+          "id": "a",
+          "label": "A",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "b",
+          "label": "B",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "c",
+          "label": "C",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "d",
+          "label": "D",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": []
+    },
+    "or": {
+      "label": "OR",
+      "category": "Logic",
+      "description": "True when any connected input is true.",
+      "inputs": [
+        {
+          "id": "a",
+          "label": "A",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "b",
+          "label": "B",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "id": "c",
+          "label": "C",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "id": "d",
+          "label": "D",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": []
+    },
+    "not": {
+      "label": "NOT",
+      "category": "Logic",
+      "description": "Inverts a boolean.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": []
+    },
+    "toggle": {
+      "label": "Toggle",
+      "category": "Logic",
+      "description": "Changes state on each rising edge of the input (for example to alternate the lead pump). Off at first.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "Flip",
+          "type": "boolean",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Out",
+          "type": "boolean"
+        }
+      ],
+      "params": []
+    },
+    "average": {
+      "label": "Moving Average",
+      "category": "Math",
+      "description": "Average of the good input values seen during the last window.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Average",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "window_s",
+          "label": "Window",
+          "kind": "number",
+          "required": true,
+          "default": 300,
+          "unit": "s",
+          "min": 1,
+          "max": 86400
+        }
+      ]
+    },
+    "rate": {
+      "label": "Rate of Change",
+      "category": "Math",
+      "description": "Change of the input per minute, measured over the window.",
+      "inputs": [
+        {
+          "id": "in",
+          "label": "In",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out",
+          "label": "Per Minute",
+          "type": "number"
+        }
+      ],
+      "params": [
+        {
+          "id": "window_s",
+          "label": "Window",
+          "kind": "number",
+          "required": true,
+          "default": 60,
+          "unit": "s",
+          "min": 2,
+          "max": 86400
+        }
+      ]
+    }
+  }
+}

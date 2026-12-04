@@ -1,0 +1,1456 @@
+{
+  "schema_version": "1.0",
+  "project": "HA-BMS",
+  "title": "Generic BMS Engineering Point Map Library",
+  "purpose": "Unbound engineering reference for isolated equipment commissioning and simulation",
+  "status": "UNBOUND",
+  "rules": [
+    "Logical point names are template identifiers, not Home Assistant entity IDs.",
+    "All bindings, live values, limits and historian settings are intentionally null until verified.",
+    "Command and setpoint points are design reference only; write_enabled is false for every point.",
+    "Safety feedback represents observation of independent protection; no safety control or bypass.",
+    "No field connection, discovery or deployment is defined here."
+  ],
+  "equipment_instance_template": {
+    "equipment_id": null,
+    "display_name": null,
+    "location": null,
+    "controller_identity": null,
+    "commissioning_state": "pending",
+    "approved_by": null,
+    "approval_date": null
+  },
+  "binding_template": {
+    "protocol": null,
+    "entity_id": null,
+    "source_unit": null,
+    "scale": null,
+    "offset": null,
+    "timestamp_source": null,
+    "stale_after_seconds": null,
+    "access": "unmapped",
+    "bacnet_ip": {
+      "host": null,
+      "device_instance": null,
+      "object_type": null,
+      "object_instance": null,
+      "property": null
+    },
+    "modbus": {
+      "transport": null,
+      "host": null,
+      "port": null,
+      "serial_port": null,
+      "baud_rate": null,
+      "parity": null,
+      "stop_bits": null,
+      "unit_id": null,
+      "function_code": null,
+      "address": null,
+      "data_type": null,
+      "byte_order": null,
+      "word_order": null
+    },
+    "mqtt": {
+      "topic": null,
+      "payload_path": null,
+      "qos": null,
+      "discovery_prefix": null
+    },
+    "esphome": {
+      "device": null,
+      "entity": null
+    },
+    "snmp": {
+      "host": null,
+      "oid": null,
+      "version": null
+    },
+    "bas_wire_sheet": {
+      "sheet": null,
+      "block": null,
+      "port": null
+    }
+  },
+  "point_template": {
+    "binding": null,
+    "live_value": null,
+    "quality": "unbound",
+    "write_enabled": false,
+    "limits": {
+      "low": null,
+      "high": null
+    },
+    "historian": {
+      "enabled": false,
+      "interval_seconds": null,
+      "retention": null
+    },
+    "alarm": {
+      "enabled": false,
+      "threshold": null,
+      "delay_seconds": null,
+      "deadband": null,
+      "priority": null
+    }
+  },
+  "equipment_templates": [
+    {
+      "equipment_type": "air_handling_unit",
+      "display_name": "Air Handling Unit",
+      "points": [
+        {
+          "tag": "SAT",
+          "label": "Supply air temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "MAT",
+          "label": "Mixed air temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "RAT",
+          "label": "Return air temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "OAT",
+          "label": "Outdoor air temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SF_CMD",
+          "label": "Supply fan command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SF_PROOF",
+          "label": "Supply fan proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "RF_CMD",
+          "label": "Return fan command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "RF_PROOF",
+          "label": "Return fan proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "VFD_SPEED",
+          "label": "Fan speed feedback",
+          "data_type": "analog",
+          "engineering_unit": "Hz",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "OA_DAMPER",
+          "label": "Outdoor air damper feedback",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "RA_DAMPER",
+          "label": "Return air damper feedback",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "HTG_VALVE_CMD",
+          "label": "Heating valve command",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CLG_VALVE_CMD",
+          "label": "Cooling valve command",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "FILTER_DP",
+          "label": "Filter differential pressure",
+          "data_type": "analog",
+          "engineering_unit": "inH₂O",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "OCC_MODE",
+          "label": "Occupancy mode",
+          "data_type": "enumerated",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "FREEZE_TRIP",
+          "label": "Freeze protection status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "safety_feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "STATIC_LIMIT",
+          "label": "High static safety status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "safety_feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "Point-to-point and polarity",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Fan proof loss and valve/damper response in simulation",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Economizer permissives",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "Freeze and high static interlocks",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    },
+    {
+      "equipment_type": "heat_exchanger",
+      "display_name": "Heat Exchanger",
+      "points": [
+        {
+          "tag": "SWT",
+          "label": "Supply water temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "RWT",
+          "label": "Return water temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "WATER_SP",
+          "label": "Supply water temperature target",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "setpoint",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "VALVE_CMD",
+          "label": "Heating valve command",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "VALVE_FB",
+          "label": "Heating valve feedback",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PUMP_A_CMD",
+          "label": "Pump A command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PUMP_A_PROOF",
+          "label": "Pump A proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PUMP_B_CMD",
+          "label": "Pump B command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PUMP_B_PROOF",
+          "label": "Pump B proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PUMP_A_AMPS",
+          "label": "Pump A current",
+          "data_type": "analog",
+          "engineering_unit": "A",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PUMP_B_AMPS",
+          "label": "Pump B current",
+          "data_type": "analog",
+          "engineering_unit": "A",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "WATER_DP",
+          "label": "Water differential pressure",
+          "data_type": "analog",
+          "engineering_unit": "psi",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "LEAD",
+          "label": "Active lead pump",
+          "data_type": "enumerated",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "HIGH_TEMP_TRIP",
+          "label": "High temperature safety",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "safety_feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "Weather reset with approved bounds",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Lead and lag rotation",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Pump proof and valve permissive",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "High-temperature safety and reset behavior",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    },
+    {
+      "equipment_type": "hydronic_pump_group",
+      "display_name": "Hydronic Pump Group",
+      "points": [
+        {
+          "tag": "P1_CMD",
+          "label": "Pump 1 command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P1_PROOF",
+          "label": "Pump 1 proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P1_FAULT",
+          "label": "Pump 1 fault",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P1_AMPS",
+          "label": "Pump 1 current",
+          "data_type": "analog",
+          "engineering_unit": "A",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P1_RUNTIME",
+          "label": "Pump 1 runtime",
+          "data_type": "analog",
+          "engineering_unit": "h",
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P2_CMD",
+          "label": "Pump 2 command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P2_PROOF",
+          "label": "Pump 2 proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P2_FAULT",
+          "label": "Pump 2 fault",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P2_AMPS",
+          "label": "Pump 2 current",
+          "data_type": "analog",
+          "engineering_unit": "A",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P2_RUNTIME",
+          "label": "Pump 2 runtime",
+          "data_type": "analog",
+          "engineering_unit": "h",
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P3_CMD",
+          "label": "Pump 3 command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P3_PROOF",
+          "label": "Pump 3 proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P3_FAULT",
+          "label": "Pump 3 fault",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P3_AMPS",
+          "label": "Pump 3 current",
+          "data_type": "analog",
+          "engineering_unit": "A",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "P3_RUNTIME",
+          "label": "Pump 3 runtime",
+          "data_type": "analog",
+          "engineering_unit": "h",
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PRESSURE",
+          "label": "System differential pressure",
+          "data_type": "analog",
+          "engineering_unit": "psi",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SPEED_CMD",
+          "label": "Speed reference",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SPEED_FB",
+          "label": "Speed feedback",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "LEAD",
+          "label": "Active lead pump",
+          "data_type": "enumerated",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "Motor protection feedback",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Lead rotation",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Stage on/off under simulated demand",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "Proof mismatch and failed start",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    },
+    {
+      "equipment_type": "chilled_water_plant",
+      "display_name": "Chilled Water Plant",
+      "points": [
+        {
+          "tag": "CHWS",
+          "label": "Chilled water supply temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CHWR",
+          "label": "Chilled water return temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CHILLER_ENABLE",
+          "label": "Chiller enable",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CHILLER_RUN",
+          "label": "Chiller run proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CHILLER_FAULT",
+          "label": "Chiller fault",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CHILLER_CAPACITY",
+          "label": "Chiller capacity",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PRIMARY_PROOF",
+          "label": "Primary pump proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SECONDARY_PROOF",
+          "label": "Secondary pump proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CHW_FLOW",
+          "label": "Chilled water flow",
+          "data_type": "analog",
+          "engineering_unit": "gpm",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CHW_DP",
+          "label": "Chilled water differential pressure",
+          "data_type": "analog",
+          "engineering_unit": "psi",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CWS",
+          "label": "Condenser water supply temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CWR",
+          "label": "Condenser water return temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "OEM permissives and minimum flow",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Staging and capacity feedback in simulation",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Loss of pump proof",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "Independent OEM safeties",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    },
+    {
+      "equipment_type": "cooling_tower",
+      "display_name": "Cooling Tower",
+      "points": [
+        {
+          "tag": "CWS",
+          "label": "Condenser water supply temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CWR",
+          "label": "Condenser water return temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "WB",
+          "label": "Outdoor wet bulb temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "FAN_CMD",
+          "label": "Tower fan command",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "FAN_PROOF",
+          "label": "Tower fan proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SPEED_FB",
+          "label": "Fan speed feedback",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SUMP_LEVEL",
+          "label": "Sump level",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "MAKEUP_STATUS",
+          "label": "Makeup status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "FREEZE_STATUS",
+          "label": "Freeze protection status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "safety_feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "Fan proof loss",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Staging and condenser water control",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Sump level and makeup monitoring",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "Freeze protection and OEM limits",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    },
+    {
+      "equipment_type": "steam_deaerator",
+      "display_name": "Steam Plant and DA Tank",
+      "points": [
+        {
+          "tag": "STEAM_PRESSURE",
+          "label": "Steam header pressure",
+          "data_type": "analog",
+          "engineering_unit": "psi",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "BOILER_ENABLE",
+          "label": "Boiler supervisory enable",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "command",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "BOILER_PROOF",
+          "label": "Boiler run status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "DA_LEVEL",
+          "label": "Deaerator level",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "DA_PRESSURE",
+          "label": "Deaerator pressure",
+          "data_type": "analog",
+          "engineering_unit": "psi",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "DA_TEMP",
+          "label": "Deaerator temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "FEEDWATER_PROOF",
+          "label": "Feedwater pump proof",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "CONDENSATE_STATUS",
+          "label": "Condensate return status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "LOW_LOW_LEVEL",
+          "label": "Low-low water safety status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "safety_feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "HIGH_PRESSURE",
+          "label": "High pressure safety status",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "safety_feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "BURNER_FAULT",
+          "label": "Burner fault",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "safety_feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "Read-only point mapping and calibration",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Independent low-water and burner safety status",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Alarm annunciation from synthetic simulation",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "No boiler or burner safety bypass",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    },
+    {
+      "equipment_type": "perimeter_heat",
+      "display_name": "Perimeter Heating",
+      "points": [
+        {
+          "tag": "ZONE_TEMP",
+          "label": "Zone temperature",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "ZONE_SP",
+          "label": "Zone temperature target",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "setpoint",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "OCCUPANCY",
+          "label": "Occupancy state",
+          "data_type": "enumerated",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "HEAT_DEMAND",
+          "label": "Heating demand",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "ACTUATOR_FB",
+          "label": "Heating actuator feedback",
+          "data_type": "analog",
+          "engineering_unit": "%",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "ZONE_FAULT",
+          "label": "Zone fault",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "Zone identity and sensor checks",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Occupancy and demand mapping",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Actuator proof and floorplan association",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "Alarm acknowledgement",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    },
+    {
+      "equipment_type": "alarm_fdd",
+      "display_name": "Alarm and Fault Detection",
+      "points": [
+        {
+          "tag": "COMM_LOSS",
+          "label": "Communication loss",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "STALE_DATA",
+          "label": "Stale source value",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "PROOF_MISMATCH",
+          "label": "Command versus proof mismatch",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "TEMP_DEVIATION",
+          "label": "Temperature deviation",
+          "data_type": "analog",
+          "engineering_unit": "°F",
+          "role": "feedback",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SENSOR_INVALID",
+          "label": "Sensor plausibility failure",
+          "data_type": "binary",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "COMMISSIONING_STATE",
+          "label": "Commissioning state",
+          "data_type": "enumerated",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "ACK_STATE",
+          "label": "Acknowledgement state",
+          "data_type": "enumerated",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        },
+        {
+          "tag": "SEVERITY",
+          "label": "Alarm severity",
+          "data_type": "enumerated",
+          "engineering_unit": null,
+          "role": "status",
+          "binding": null,
+          "live_value": null,
+          "quality": "unbound",
+          "write_enabled": false
+        }
+      ],
+      "acceptance_tests": [
+        {
+          "test_id": "T1",
+          "description": "Unavailable and stale states",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T2",
+          "description": "Commissioning suppression and invalid data handling",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T3",
+          "description": "Command/proof alarm delay",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        },
+        {
+          "test_id": "T4",
+          "description": "Alarm timestamps, priority and acknowledgement",
+          "result": null,
+          "evidence": null,
+          "approved_by": null
+        }
+      ]
+    }
+  ],
+  "historian_commissioning": {
+    "database": null,
+    "datasource": null,
+    "retention": null,
+    "timezone": null,
+    "verified_test_point": null,
+    "query_result": null
+  },
+  "approval": {
+    "field_deployment": false,
+    "approved_by": null,
+    "date": null
+  }
+}
