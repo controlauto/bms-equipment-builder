@@ -119,10 +119,12 @@ class BuilderCoordinator(DataUpdateCoordinator):
         self._tracked = frozenset()
         self._known = {}  # equipment_id -> {(rule, title)} already announced
         self._history_findings = {}  # equipment_id -> findings from recorder history
+        self.last_refresh_ms = None
         self._history_at = 0.0
         self._appearances = {}  # (equipment_id, rule, title) -> deque of timestamps
 
     async def _async_update_data(self):
+        started = time.perf_counter()
         ctx = self._live_context(self.hass, self.inventory)
         now = time.time()
         active = {}
@@ -145,6 +147,7 @@ class BuilderCoordinator(DataUpdateCoordinator):
         self._announce(data)
         self._add_recurring(data, now)
         self._track_bound_entities()
+        self.last_refresh_ms = round((time.perf_counter() - started) * 1000, 3)
         return data
 
     @callback
@@ -230,15 +233,10 @@ class BuilderCoordinator(DataUpdateCoordinator):
 
     @callback
     def _track_bound_entities(self):
-        wanted = frozenset(
-            b["entity_id"]
-            for r in self.inventory.items.values()
-            if not r["archived"]
-            for b in r["bindings"].values()
-            if b.get("entity_id")
-        )
-        if wanted == self._tracked:
+        _, active_bindings = self.inventory.binding_index()
+        if self._tracked == active_bindings.keys():
             return
+        wanted = frozenset(active_bindings)
         if self._unsub_states:
             self._unsub_states()
             self._unsub_states = None
