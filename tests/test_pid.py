@@ -206,3 +206,13 @@ def test_symbols_are_detailed_artwork():
         assert part in svg, part
     assert 'class="prop"' in render(rec("tower_single"), tpl("tower_single"))["svg"]
     assert 'class="ring"' in render(rec("ahu_cool"), tpl("ahu_cool"))["svg"]
+
+
+def test_preview_marks_only_mapped_points():
+    t = tpl("hx_steam")
+    r = rec(t["id"], "SWT")
+    d = views.generic_drawing(r, t)
+    assert d["anchors"]["SWT"]["status"] == "template"
+    assert d["anchors"]["VALVE_FB"]["status"] == "unmapped"
+    preview = _decode(views.preview_svg(d))
+    assert ">SWT<" in preview and ">VALVE_FB<" not in preview

@@ -215,7 +215,7 @@ def equipment_cards(record, template, drawing, source=None):
 def generic_drawing(record, template):
     drawing = pid.render(record, template)
     for a in drawing["anchors"].values():
-        a["status"] = "template"
+        a["status"] = "template" if a.get("entity_id") else "unmapped"
     drawing["image"] = data_uri(drawing["svg"])
     return drawing
 
