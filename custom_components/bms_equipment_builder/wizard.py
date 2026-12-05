@@ -100,7 +100,7 @@ def unit(value):
 def equipment_scopes(record):
     """Compact identifiers an entity must contain: ID, name and controller reference.
 
-    "HX-404" -> "hx404", "DA Tank" -> "datank", controller reference "CV406" -> "cv406".
+    "HX-74" -> "hx74", "DA Tank" -> "datank", controller reference "CV76" -> "cv76".
     """
     sources = (record["id"], record["name"], record.get("controller", {}).get("reference", ""))
     scopes = {words(v).replace(" ", "") for v in sources}
@@ -114,8 +114,8 @@ def _in_scope(tokens, scopes):
             for scope in scopes:
                 if joined == scope:
                     return True
-                # "hx405t" belongs to "hx405": letters after the final digit are a variant suffix,
-                # but "hx4051" is a different unit.
+                # "hx75t" belongs to "hx75": letters after the final digit are a variant suffix,
+                # but "hx751" is a different unit.
                 if (
                     scope[-1].isdigit()
                     and joined.startswith(scope)

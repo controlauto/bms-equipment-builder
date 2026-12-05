@@ -1,0 +1,46 @@
+{
+  "title": "BMS Equipment Builder",
+  "config": {
+    "abort": {
+      "already_configured": "BMS Equipment Builder ya está configurado."
+    },
+    "step": {
+      "user": {
+        "title": "BMS Equipment Builder"
+      }
+    }
+  },
+  "issues": {
+    "quarantined_equipment": {
+      "title": "Equipos en cuarentena",
+      "description": "{count} registro(s) de equipo no se pudieron cargar y se apartaron sin cambios: {ids}.\n\nAbre **BMS Equipment Builder** para ver el motivo de cada uno y luego bórralo o vuelve a crearlo. Los demás registros cargaron con normalidad."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "health": {
+        "name": "Salud",
+        "state": {
+          "ok": "OK",
+          "info": "Información",
+          "warning": "Advertencia",
+          "critical": "Crítico"
+        }
+      },
+      "mapping_coverage": {
+        "name": "Cobertura de mapeo"
+      },
+      "safety_coverage": {
+        "name": "Cobertura de seguridades"
+      },
+      "findings": {
+        "name": "Hallazgos"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problema"
+      }
+    }
+  }
+}

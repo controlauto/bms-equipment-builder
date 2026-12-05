@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0
+
+Community release: everything the Builder knows is now available across Home Assistant.
+
+- Native devices: one Home Assistant device per active equipment with Health (ok/info/warning/
+  critical), Problem, Findings, Mapping coverage and Safety coverage entities. They update when a
+  bound point changes (debounced) and every minute; archived or deleted equipment is removed.
+- Events `bms_equipment_builder_finding` and `bms_equipment_builder_finding_cleared` for
+  automations, notifications and work-order integrations.
+- The entities can be used directly in BAS Wire Sheet, dashboards, Node-RED and templates.
+- Spanish translation; entity names and states are translated.
+- Community: MIT license, generic README with examples, contributing guide, issue templates, and
+  hassfest + HACS validation in CI.
+
 ## 1.5.2
 
 - `patch` WebSocket command: partial, revision-checked update of one equipment (bindings per point,
@@ -30,7 +44,7 @@ Suggestion engine tuned on the first production run:
 - Safety coverage: how many independent safety statuses each template expects and which are not
   mapped yet.
 - Smarter suggestions: equipment is recognised by ID, name and controller reference in both the
-  entity ID and the friendly name, variant suffixes such as HX405T are accepted, aliases cover
+  entity ID and the friendly name, variant suffixes such as HX75T are accepted, aliases cover
   common BMS naming, and each candidate explains its evidence. *Smart suggestions* scans the whole
   inventory at once; nothing is applied until the equipment is reviewed and saved.
 - Diagnostics download adds finding counts by rule and safety coverage totals (no site details).

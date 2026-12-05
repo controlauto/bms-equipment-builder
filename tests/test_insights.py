@@ -39,7 +39,7 @@ def rules(rec, tpl, states):
 
 
 def test_open_circuit_sensor_is_flagged_and_mutes_process_rules():
-    # HX-303 today: both temperatures at -40 °F, pumps off.
+    # Unwired sensor: both temperatures at -40 °F, pumps off.
     rec, tpl, st = record("hx_leadlag", SWT=-40, RWT=-40, WATER_SP=67, PUMP_A_PROOF="off")
     found = analyze(rec, tpl, st)
     assert [f["rule"] for f in found] == ["sensor_implausible", "sensor_implausible"]
@@ -47,7 +47,7 @@ def test_open_circuit_sensor_is_flagged_and_mutes_process_rules():
 
 
 def test_healthy_running_hx_has_no_findings():
-    # HX-404 tonight: pump proven with current, supply near setpoint.
+    # Healthy unit: pump proven with current, supply near setpoint.
     rec, tpl, st = record(
         "hx_steam",
         SWT=139.3,

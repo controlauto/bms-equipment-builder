@@ -15,5 +15,32 @@
       "title": "Equipment records in quarantine",
       "description": "{count} equipment record(s) could not be loaded and were set aside unchanged: {ids}.\n\nOpen **BMS Equipment Builder** to see the reason for each one, then delete it or re-create it. The other records loaded normally."
     }
+  },
+  "entity": {
+    "sensor": {
+      "health": {
+        "name": "Health",
+        "state": {
+          "ok": "OK",
+          "info": "Info",
+          "warning": "Warning",
+          "critical": "Critical"
+        }
+      },
+      "mapping_coverage": {
+        "name": "Mapping coverage"
+      },
+      "safety_coverage": {
+        "name": "Safety coverage"
+      },
+      "findings": {
+        "name": "Findings"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    }
   }
 }
