@@ -18,7 +18,13 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .insights import analyze, analyze_history, history_tags, safety_coverage
+from .insights import (
+    analyze,
+    analyze_history,
+    history_tags,
+    resolve_limits,
+    safety_coverage,
+)
 from .model import readiness, template_by_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,8 +64,11 @@ async def fetch_history(hass, wanted, now):
 
 def equipment_status(record, template, ctx, extra_findings=()):
     """Plain dictionary of everything the entities expose for one equipment."""
-    ready = readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"])
-    findings = analyze(record, template, ctx["states"]) + list(extra_findings)
+    limits = ctx.get("limits") or resolve_limits()
+    ready = readiness(
+        record, template, ctx["entities"], ctx["states"], ctx["shared"], limits["stale_s"]
+    )
+    findings = analyze(record, template, ctx["states"], limits) + list(extra_findings)
     safety = safety_coverage(record, template)
     worst = "ok"
     for finding in findings:
@@ -138,11 +147,17 @@ class BuilderCoordinator(DataUpdateCoordinator):
         self._track_bound_entities()
         return data
 
+    @callback
+    def thresholds_changed(self):
+        """Re-run every rule, history included, after the engineer changed thresholds."""
+        self._history_at = 0.0
+        self.hass.async_create_task(self.async_request_refresh())
+
     async def _refresh_history(self, active, now):
         self._history_at = now
         wanted, per_equipment = {}, {}
         for eid, (record, template) in active.items():
-            tags = history_tags(record, template)
+            tags = history_tags(record, template, self.inventory.limits)
             per_equipment[eid] = {tag: record["bindings"][tag]["entity_id"] for tag in tags}
             for tag, window in tags.items():
                 entity = record["bindings"][tag]["entity_id"]
@@ -156,7 +171,7 @@ class BuilderCoordinator(DataUpdateCoordinator):
         for eid, tags in per_equipment.items():
             series = {tag: raw[entity] for tag, entity in tags.items() if entity in raw}
             record, template = active[eid]
-            findings[eid] = analyze_history(record, template, series, now)
+            findings[eid] = analyze_history(record, template, series, now, self.inventory.limits)
         self._history_findings = findings
 
     @callback

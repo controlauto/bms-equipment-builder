@@ -361,3 +361,133 @@ def template_sheet(catalog, record, inputs, sheet_id):
         "wires": wires,
         "skipped": skipped,
     }
+
+
+# Blocks a monitoring sheet may contain: they read, check and show; none of them can write.
+MONITORING_BLOCKS = frozenset({"entity_input", "data_freshness", "status_display", "alarm"})
+
+
+def monitoring_sheet(catalog, record, limits=None):
+    """BAS Wire Sheet monitoring draft for one equipment: one row per bound point.
+
+    Every bound analog or binary point becomes Entity Input -> Status Display. Analog readings
+    also get a Data Freshness check with the Builder's stale threshold, and independent safety
+    statuses get a critical Alarm. Monitoring only: no block in the sheet can write or command.
+    """
+    from .insights import PLAUSIBLE, resolve_limits
+
+    limits = limits or resolve_limits()
+    # Saved inventory records are already validated; only their identity and bindings are read.
+    if not isinstance(record, dict) or not isinstance(record.get("bindings"), dict):
+        raise ValueError("Invalid equipment record")
+    template = template_by_id(catalog, record["template_id"])
+    blocks, wires, skipped = [], [], []
+    row = 0
+
+    def wire(source, port, target, target_port):
+        wires.append(
+            {
+                "id": f"w{len(wires) + 1}",
+                "from": {"block": source, "port": port},
+                "to": {"block": target, "port": target_port},
+            }
+        )
+
+    for point in template["points"]:
+        tag = point["tag"]
+        entity = record["bindings"].get(tag, {}).get("entity_id")
+        if not entity:
+            continue
+        if point["data_type"] not in ("analog", "binary"):
+            skipped.append(tag)
+            continue
+        y = 40 + 120 * row
+        row += 1
+        key = re.sub(r"[^a-z0-9]+", "_", tag.lower()).strip("_")
+        analog = point["data_type"] == "analog"
+        unit = point["engineering_unit"] or ""
+        low, high = PLAUSIBLE.get(unit, (None, None)) if analog else (None, None)
+        source = f"in_{key}"
+        blocks.append(
+            {
+                "id": source,
+                "type": "entity_input",
+                "position": {"x": 40, "y": y},
+                "params": {
+                    "entity_id": entity,
+                    "value_type": "number" if analog else "boolean",
+                    "unit": unit,
+                    "valid_min": low,
+                    "valid_max": high,
+                    "equipment": record["id"],
+                    "sample_evidence": "changes_only",
+                    "rest_values": [],
+                },
+            }
+        )
+        label = f"{record['name']} {point['label']}"[:80]
+        blocks.append(
+            {
+                "id": f"show_{key}",
+                "type": "status_display",
+                "position": {"x": 655, "y": y},
+                "params": {"label": label, "ha_publish": "Off", "ha_unit": ""},
+            }
+        )
+        wire(source, "value", f"show_{key}", "in")
+        if analog and point["role"] not in ("setpoint", "command"):
+            stale = int(limits["stale_s"])
+            blocks.append(
+                {
+                    "id": f"fresh_{key}",
+                    "type": "data_freshness",
+                    "position": {"x": 340, "y": y + 50},
+                    "params": {
+                        "stale_after_s": min(stale, 86400),
+                        "justification": (
+                            f"BMS Equipment Builder stale threshold ({stale // 60} min)"
+                        ),
+                    },
+                }
+            )
+            blocks.append(
+                {
+                    "id": f"fresh_show_{key}",
+                    "type": "status_display",
+                    "position": {"x": 960, "y": y + 50},
+                    "params": {
+                        "label": f"{label} freshness"[:80],
+                        "ha_publish": "Off",
+                        "ha_unit": "",
+                    },
+                }
+            )
+            wire(source, "sample", f"fresh_{key}", "sample")
+            wire(f"fresh_{key}", "status", f"fresh_show_{key}", "in")
+        if point["role"] == "safety_feedback" and not analog:
+            blocks.append(
+                {
+                    "id": f"alarm_{key}",
+                    "type": "alarm",
+                    "position": {"x": 340, "y": y + 50},
+                    "params": {
+                        "label": f"{record['name']}: {point['label']} active"[:80],
+                        "severity": "critical",
+                        "delay_s": 5,
+                    },
+                }
+            )
+            wire(source, "value", f"alarm_{key}", "in")
+    if not blocks:
+        raise ValueError("Bind at least one analog or binary point before building the sheet")
+    if {b["type"] for b in blocks} - MONITORING_BLOCKS:
+        raise ValueError("Monitoring sheets may only read, check and display")
+    return {
+        "schema": "bas-wiresheet/1",
+        "id": "mon_" + record["id"],
+        "name": f"MONITORING — {record['name']}",
+        "mode": "monitoring",
+        "blocks": blocks,
+        "wires": wires,
+        "skipped": skipped,
+    }

@@ -10,6 +10,38 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Diagnostic thresholds",
+        "description": "Thresholds for the live diagnostics. They only change review findings; nothing is commanded.",
+        "data": {
+          "stale_minutes": "Stale after",
+          "frozen_hours": "Frozen temperature after",
+          "settle_minutes": "Settle time",
+          "warmup_minutes": "Heat exchanger warm-up",
+          "short_cycle_starts": "Short cycling starts per hour",
+          "oscillation_reversals": "Oscillation reversals",
+          "oscillation_window_minutes": "Oscillation window",
+          "oscillation_swing_pct": "Oscillation minimum swing",
+          "hx_capacity_band_f": "Capacity band below setpoint",
+          "hx_overheat_band_f": "Overheat band above setpoint"
+        },
+        "data_description": {
+          "stale_minutes": "An analog point with no new sample for this long is reported as stale.",
+          "frozen_hours": "A plausible temperature that never changes for this long is reported as possibly frozen.",
+          "settle_minutes": "Command/proof and proof/current disagreements must last this long before they are reported.",
+          "warmup_minutes": "Time after a pump is proven before the capacity and reversed delta-T checks run.",
+          "short_cycle_starts": "Starts within one hour that are reported as short cycling.",
+          "oscillation_reversals": "Direction changes within the window that are reported as loop oscillation.",
+          "oscillation_window_minutes": "History window used to count the reversals.",
+          "oscillation_swing_pct": "Smallest swing between turning points that counts as a reversal.",
+          "hx_capacity_band_f": "Supply this far below setpoint with the valve fully open is reported as not reaching setpoint.",
+          "hx_overheat_band_f": "Supply this far above setpoint with the valve open is reported as overheating."
+        }
+      }
+    }
+  },
   "issues": {
     "quarantined_equipment": {
       "title": "Equipment records in quarantine",

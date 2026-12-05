@@ -69,6 +69,8 @@ actions:
 
 The device entities are ordinary Home Assistant entities, so they can be used as inputs in BAS Wire Sheet sheets, Lovelace cards, Node-RED flows, template sensors and statistics like any other entity.
 
+With BAS Wire Sheet installed, **BAS sheet** on an equipment builds a monitoring sheet from its bound points: Entity Input → Status Display per point, Data Freshness on analog readings and a critical Alarm on independent safety statuses. BAS Wire Sheet validates it and stores it as a draft named `mon_<equipment id>`; you review and start it there. The sheet only reads, checks and displays.
+
 ## Diagnostic rules
 
 | Rule | Severity | When |
@@ -90,9 +92,11 @@ The device entities are ordinary Home Assistant entities, so they can be used as
 
 History rules run every 15 minutes and stay quiet when the recorder is not loaded or does not keep the entity.
 
+The times, counts and bands above are the defaults. Change them under **Settings → Devices & services → BMS Equipment Builder → Configure**; the new thresholds apply immediately and are also used for stale points and for the freshness checks of BAS monitoring sheets.
+
 ## Languages
 
-The panel and the Home Assistant entities are available in **English** and **Spanish**. The panel follows your Home Assistant user language (Profile → Language). Equipment names, entity IDs and values are never translated. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md).
+The panel and the Home Assistant entities are available in **English** and **Spanish**. The panel, the equipment report and the points schedule CSV follow your Home Assistant user language (Profile → Language). Equipment names, entity IDs and values are never translated. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Data, privacy and safety
 
@@ -102,7 +106,7 @@ The panel and the Home Assistant entities are available in **English** and **Spa
 
 ## WebSocket API
 
-All commands require an administrator. Main ones: `list`, `save`, `patch` (partial, revision-checked), `verify_units`, `delete`, `duplicate`, `history`, `restore_revision`, `backup`, `import_many` (with `dry_run`), `suggest`, `suggest_all`, `points_schedule`, `activity`, `export`, `validate`. Prefix each with `bms_equipment_builder/`.
+All commands require an administrator. Main ones: `list`, `save`, `patch` (partial, revision-checked), `verify_units`, `delete`, `duplicate`, `history`, `restore_revision`, `backup`, `import_many` (with `dry_run`), `suggest`, `suggest_all`, `points_schedule`, `activity`, `export`, `validate`, `report`, `monitoring_sheet`. Prefix each with `bms_equipment_builder/`.
 
 ## Contributing
 

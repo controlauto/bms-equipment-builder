@@ -10,7 +10,7 @@ from collections import Counter
 
 from . import AUDIT_MAX, DOMAIN, MAX_EQUIPMENT, _live_context
 from .catalog import VERSION
-from .insights import analyze, safety_coverage
+from .insights import OPTIONS, analyze, safety_coverage
 from .model import template_by_id
 
 
@@ -20,11 +20,12 @@ async def async_get_config_entry_diagnostics(hass, entry):
     if inventory is None:
         return {"version": VERSION, "loaded": False}
     items = list(inventory.items.values())
-    states = _live_context(hass, inventory)["states"]
+    ctx = _live_context(hass, inventory)
+    states = ctx["states"]
     by_rule, by_severity, safety = Counter(), Counter(), Counter()
     for item in items:
         template = template_by_id(inventory.catalog, item["template_id"])
-        for finding in analyze(item, template, states):
+        for finding in analyze(item, template, states, ctx["limits"]):
             by_rule[finding["rule"]] += 1
             by_severity[finding["severity"]] += 1
         coverage = safety_coverage(item, template)
@@ -33,6 +34,10 @@ async def async_get_config_entry_diagnostics(hass, entry):
     return {
         "version": VERSION,
         "loaded": bool(data.get("active")),
+        "thresholds": {
+            key: (getattr(entry, "options", None) or {}).get(key, spec[0])
+            for key, spec in OPTIONS.items()
+        },
         "catalog": {
             "version": inventory.catalog.get("version"),
             "templates": len(inventory.catalog.get("templates", [])),

@@ -1,6 +1,22 @@
-"""Single instance setup for the BMS equipment library."""
+"""Single instance setup, plus options for the engineer-adjustable diagnostic thresholds."""
 
 from homeassistant import config_entries
+from homeassistant.core import callback
+from homeassistant.helpers import selector
+import voluptuous as vol
+
+from .insights import OPTIONS
+
+UNITS = {
+    "stale_minutes": "min",
+    "frozen_hours": "h",
+    "settle_minutes": "min",
+    "warmup_minutes": "min",
+    "oscillation_window_minutes": "min",
+    "oscillation_swing_pct": "%",
+    "hx_capacity_band_f": "°F",
+    "hx_overheat_band_f": "°F",
+}
 
 
 class EquipmentBuilderConfigFlow(config_entries.ConfigFlow, domain="bms_equipment_builder"):
@@ -10,3 +26,36 @@ class EquipmentBuilderConfigFlow(config_entries.ConfigFlow, domain="bms_equipmen
         await self.async_set_unique_id("bms_equipment_builder")
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title="BMS Equipment Builder", data={})
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return ThresholdsOptionsFlow()
+
+
+def thresholds_schema(current):
+    fields = {}
+    for key, (default, low, high, _factor, _name) in OPTIONS.items():
+        value = current.get(key, default)
+        if not isinstance(value, (int, float)) or not low <= value <= high:
+            value = default
+        config = {"min": low, "max": high, "step": 1, "mode": selector.NumberSelectorMode.BOX}
+        if key in UNITS:
+            config["unit_of_measurement"] = UNITS[key]
+        fields[vol.Required(key, default=value)] = selector.NumberSelector(
+            selector.NumberSelectorConfig(**config)
+        )
+    return vol.Schema(fields)
+
+
+class ThresholdsOptionsFlow(config_entries.OptionsFlow):
+    """Diagnostic thresholds. They only change review findings; nothing is commanded."""
+
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(
+                data={key: int(value) for key, value in user_input.items() if key in OPTIONS}
+            )
+        return self.async_show_form(
+            step_id="init", data_schema=thresholds_schema(dict(self.config_entry.options))
+        )

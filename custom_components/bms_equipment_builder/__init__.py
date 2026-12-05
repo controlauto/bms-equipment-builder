@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 from .catalog import VERSION, load_catalog
 from .const import PLATFORMS, SIGNAL_INVENTORY
 from .coordinator import BuilderCoordinator, equipment_status
-from .insights import analyze, safety_coverage, summarize
+from .insights import analyze, resolve_limits, safety_coverage, summarize
 from .model import (
     clean_record,
     clone_record,
@@ -31,7 +31,7 @@ from .model import (
     template_by_id,
     utc_now,
 )
-from .wizard import dashboard_config, suggestions, template_sheet
+from .wizard import dashboard_config, monitoring_sheet, suggestions, template_sheet
 
 DOMAIN = "bms_equipment_builder"
 PANEL = "bms-equipment-builder"
@@ -58,6 +58,7 @@ class Inventory:
         self.audit = []
         self.history = {}
         self.listeners = []
+        self.limits = resolve_limits()
         self.lock = asyncio.Lock()
 
     @callback
@@ -265,9 +266,17 @@ class Inventory:
         return {
             **record,
             "template_name": template["name"],
-            "readiness": readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"]),
+            "readiness": readiness(
+                record,
+                template,
+                ctx["entities"],
+                ctx["states"],
+                ctx["shared"],
+                ctx["limits"]["stale_s"],
+            ),
             "insights": summarize(
-                analyze(record, template, ctx["states"]), safety_coverage(record, template)
+                analyze(record, template, ctx["states"], ctx["limits"]),
+                safety_coverage(record, template),
             ),
         }
 
@@ -308,6 +317,7 @@ async def async_setup_entry(hass, entry):
             ws_suggest,
             ws_dashboard_preview,
             ws_template_sheet,
+            ws_monitoring_sheet,
         ):
             websocket_api.async_register_command(hass, command)
     else:
@@ -322,6 +332,7 @@ async def async_setup_entry(hass, entry):
                 raise
             data["catalog"] = catalog
     inventory.sync_repair()
+    inventory.limits = resolve_limits(entry.options)
     coordinator = BuilderCoordinator(hass, entry, inventory, _live_context)
     await coordinator.async_refresh()
     data["coordinator"] = coordinator
@@ -341,6 +352,13 @@ async def async_setup_entry(hass, entry):
                 registry.async_remove_device(device.id)
 
     inventory.listeners = [inventory_changed]
+
+    async def options_updated(hass, entry):
+        """New diagnostic thresholds apply at once, without reloading the integration."""
+        inventory.limits = resolve_limits(entry.options)
+        coordinator.thresholds_changed()
+
+    entry.async_on_unload(entry.add_update_listener(options_updated))
     entry.async_on_unload(coordinator.async_add_listener(prune_devices))
     prune_devices()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -421,7 +439,12 @@ def _live_context(hass, inventory, extra=None):
                 "age": (now - reported).total_seconds(),
                 "changed": (now - state.last_changed).total_seconds(),
             }
-    return {"entities": _entity_ids(hass), "states": states, "shared": shared}
+    return {
+        "entities": _entity_ids(hass),
+        "states": states,
+        "shared": shared,
+        "limits": inventory.limits,
+    }
 
 
 def _error(connection, message, exc):
@@ -545,9 +568,17 @@ def ws_validate(hass, connection, msg):
         record = clean_record(msg["equipment"], inventory.catalog)
         template = template_by_id(inventory.catalog, record["template_id"])
         ctx = _live_context(hass, inventory, record)
-        result = readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"])
+        result = readiness(
+            record,
+            template,
+            ctx["entities"],
+            ctx["states"],
+            ctx["shared"],
+            ctx["limits"]["stale_s"],
+        )
         result["insights"] = summarize(
-            analyze(record, template, ctx["states"]), safety_coverage(record, template)
+            analyze(record, template, ctx["states"], ctx["limits"]),
+            safety_coverage(record, template),
         )
         connection.send_result(msg["id"], result)
     except (ValueError, TypeError) as exc:
@@ -822,7 +853,11 @@ def ws_points_schedule(hass, connection, msg):
         inventory = _inventory(hass)
         ctx = _live_context(hass, inventory)
         content = points_schedule(
-            inventory.items.values(), inventory.catalog, ctx["states"], ctx["shared"]
+            inventory.items.values(),
+            inventory.catalog,
+            ctx["states"],
+            ctx["shared"],
+            ctx["limits"]["stale_s"],
         )
         stamp = dt_util.now().strftime("%Y-%m-%d")
         connection.send_result(
@@ -954,7 +989,14 @@ async def ws_verify_units(hass, connection, msg):
         current = inventory.get(msg["equipment_id"])
         ctx = _live_context(hass, inventory)
         template = template_by_id(inventory.catalog, current["template_id"])
-        result = readiness(current, template, ctx["entities"], ctx["states"], ctx["shared"])
+        result = readiness(
+            current,
+            template,
+            ctx["entities"],
+            ctx["states"],
+            ctx["shared"],
+            ctx["limits"]["stale_s"],
+        )
         tags = [t for t in result["unit_matches"] if not current["bindings"][t]["unit_verified"]]
         if not tags:
             if current["revision"] != msg["expected_revision"]:
@@ -978,6 +1020,23 @@ async def ws_verify_units(hass, connection, msg):
             {"verified": tags, "record": inventory.summary(record, _live_context(hass, inventory))},
         )
     except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): DOMAIN + "/monitoring_sheet", vol.Required("equipment_id"): str}
+)
+@websocket_api.require_admin
+@callback
+def ws_monitoring_sheet(hass, connection, msg):
+    """BAS Wire Sheet monitoring draft for one saved equipment (read, check and display only)."""
+    try:
+        inventory = _inventory(hass)
+        record = inventory.get(msg["equipment_id"])
+        connection.send_result(
+            msg["id"], monitoring_sheet(inventory.catalog, record, inventory.limits)
+        )
+    except (ValueError, TypeError, KeyError) as exc:
         _error(connection, msg, exc)
 
 

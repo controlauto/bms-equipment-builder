@@ -247,7 +247,7 @@ def normalize_unit(value):
     return str(value or "").strip().lower().replace("₂", "2").replace(" ", "")
 
 
-def live_checks(record, template, states=None, shared=None):
+def live_checks(record, template, states=None, shared=None, stale_s=STALE_SECONDS):
     """Live point health, unit comparison and duplicate bindings.
 
     states: {entity_id: {"state", "unit", "age"}} for bound entities that exist.
@@ -298,7 +298,7 @@ def live_checks(record, template, states=None, shared=None):
             point["data_type"] == "analog"
             and point["role"] not in ("setpoint", "command")
             and live.get("age") is not None
-            and live["age"] > STALE_SECONDS
+            and live["age"] > stale_s
         ):
             health["stale"] += 1
             issues.append(
@@ -333,7 +333,7 @@ def live_checks(record, template, states=None, shared=None):
     return {"issues": issues, "health": health, "unit_matches": unit_matches}
 
 
-def readiness(record, template, entities=None, states=None, shared=None):
+def readiness(record, template, entities=None, states=None, shared=None, stale_s=STALE_SECONDS):
     mapped = 0
     known = 0
     issues = []
@@ -421,7 +421,7 @@ def readiness(record, template, entities=None, states=None, shared=None):
                         "message": "SNMP OID must be numeric dotted notation",
                     }
                 )
-    live = live_checks(record, template, states, shared)
+    live = live_checks(record, template, states, shared, stale_s)
     issues.extend(live["issues"])
     passed = sum(
         record.get("checks", {}).get(t["id"], {}).get("result") == "pass" for t in template["tests"]
@@ -852,7 +852,7 @@ def _cell(value):
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
-def points_schedule(items, catalog, states, shared=None):
+def points_schedule(items, catalog, states, shared=None, stale_s=STALE_SECONDS):
     """One row per template point of every active equipment record, as CSV text."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\r\n")
@@ -861,7 +861,7 @@ def points_schedule(items, catalog, states, shared=None):
         if record["archived"]:
             continue
         template = template_by_id(catalog, record["template_id"])
-        result = readiness(record, template, set(states), states, shared)
+        result = readiness(record, template, set(states), states, shared, stale_s)
         status = {}
         for issue in result["issues"]:
             status.setdefault(issue["point"], []).append(issue["message"])
