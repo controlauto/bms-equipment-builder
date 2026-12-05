@@ -128,7 +128,11 @@ async def test_patch_and_verify_units(hass, hass_ws_client, monkeypatch):
             "type": DOMAIN + "/patch",
             "equipment_id": "hx_p",
             "expected_revision": 3,
-            "changes": {"archived": True},
+            "changes": {"template_id": "hx_water"},
         }
     )
     assert not (await client.receive_json())["success"]  # only whitelisted fields
+    archived = await call(
+        client, "patch", equipment_id="hx_p", expected_revision=3, changes={"archived": True}
+    )
+    assert archived["archived"] is True and archived["revision"] == 4
