@@ -29,7 +29,9 @@ jobs:
           ruff check .
           ruff format --check .
       - name: Panel syntax
-        run: node --check custom_components/bms_equipment_builder/frontend/builder.js
+        run: |
+          node --check custom_components/bms_equipment_builder/frontend/builder.js
+          node --check custom_components/bms_equipment_builder/frontend/i18n.js
       - name: JSON files
         run: |
           for f in custom_components/bms_equipment_builder/*.json custom_components/bms_equipment_builder/translations/*.json hacs.json; do
