@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0
+
+- Spanish as a second language for the whole panel: navigation, editor, review, diagnostics,
+  suggestions, history, notices and modals, plus template names, point labels, sequences of
+  operation, commissioning tests and logic blocks. Live diagnostic titles and review messages are
+  translated with their point names. The language follows the Home Assistant user language
+  (Spanish when it starts with `es`); English stays the default.
+- Translations live in `frontend/i18n.js` and are applied to the rendered panel, so new languages
+  can be added without touching the panel code.
+
 ## 1.7.0
 
 - History-based diagnostics from the Home Assistant recorder (every 15 minutes; quiet without the

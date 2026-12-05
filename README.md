@@ -1,6 +1,6 @@
 # BMS Equipment Builder
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.7.0.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.8.0.
 
 > **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers.
 
@@ -89,6 +89,10 @@ The device entities are ordinary Home Assistant entities, so they can be used as
 | Recurring finding | info | The same finding appeared 3 or more times in 24 hours. |
 
 History rules run every 15 minutes and stay quiet when the recorder is not loaded or does not keep the entity.
+
+## Languages
+
+The panel and the Home Assistant entities are available in **English** and **Spanish**. The panel follows your Home Assistant user language (Profile → Language). Equipment names, entity IDs and values are never translated. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Data, privacy and safety
 

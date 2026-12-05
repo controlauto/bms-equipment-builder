@@ -24,7 +24,9 @@ CI runs the same checks plus Home Assistant's `hassfest` and the HACS validation
 
 - **Diagnostic rules** in `insights.py`: each rule reads only bound points, must stay quiet when data is missing, and needs a test with a realistic scenario.
 - **Templates and aliases**: new equipment variants in `catalog.py`, and naming aliases in `wizard.py` so suggestions recognise more BMS conventions.
-- **Translations**: copy `translations/en.json` to your language.
+- **Translations**: entity names and states live in `translations/<lang>.json`; the panel uses
+  `frontend/i18n.js` (an exact-text dictionary plus patterns for dynamic messages). Add your
+  language there and to `detectLanguage`.
 
 ## Pull requests
 
