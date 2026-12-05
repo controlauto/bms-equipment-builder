@@ -1,6 +1,6 @@
 # BMS Equipment Builder
 
-An admin-only Home Assistant integration for building automation engineering. Version 1.4.1.
+An admin-only Home Assistant integration for building automation engineering. Version 1.5.0.
 
 ## Features
 
@@ -39,6 +39,12 @@ Exports are review-only. No active control, credentials, scans, or field deploym
 - **Duplicate bindings.** An entity bound twice in the same equipment, or used by another equipment for a different purpose, is a review item. A shared outdoor-air sensor bound as OAT on several units is expected.
 - **Revision history.** *History* on each row lists the last 10 saved revisions. *Restore* saves an earlier revision as a new one; the current revision stays in the history. A deleted equipment can be re-created the same way.
 - **Points schedule.** *Points schedule (CSV)* downloads every point of every active equipment with binding, live value, units and review status.
+
+## Live diagnostics (1.5)
+
+- **Diagnostics.** Each equipment is checked against engineering rules using only its bound points: safety statuses active, impossible readings (for example -40 °F from an open sensor), your reviewed alarm limits, command/proof and proof/current disagreements, heat exchangers that cannot reach setpoint with the valve fully open after warm-up or overshoot with the valve open, reversed supply/return temperatures, both lead/lag pumps running, and AHU mixed air outside the outdoor/return range. Findings are review aids; nothing is commanded or alarmed.
+- **Safety coverage.** Shows which independent safety statuses of the template are not mapped yet.
+- **Smart suggestions.** Finds candidate entities for every equipment at once, matching the equipment ID, name or controller reference (set the controller reference when a controller uses its own name, for example CV406), point type and unit. Open an equipment to review and save.
 
 ## Support
 

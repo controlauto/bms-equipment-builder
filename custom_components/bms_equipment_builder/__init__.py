@@ -15,6 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .catalog import VERSION, load_catalog
+from .insights import analyze, safety_coverage, summarize
 from .model import (
     clean_record,
     clone_record,
@@ -251,6 +252,9 @@ class Inventory:
             **record,
             "template_name": template["name"],
             "readiness": readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"]),
+            "insights": summarize(
+                analyze(record, template, ctx["states"]), safety_coverage(record, template)
+            ),
         }
 
 
@@ -276,6 +280,7 @@ async def async_setup_entry(hass, entry):
             ws_history,
             ws_restore_revision,
             ws_points_schedule,
+            ws_suggest_all,
             ws_save,
             ws_duplicate,
             ws_export,
@@ -371,6 +376,7 @@ def _live_context(hass, inventory, extra=None):
                 "state": state.state,
                 "unit": state.attributes.get("unit_of_measurement"),
                 "age": (now - reported).total_seconds(),
+                "changed": (now - state.last_changed).total_seconds(),
             }
     return {"entities": _entity_ids(hass), "states": states, "shared": shared}
 
@@ -496,9 +502,11 @@ def ws_validate(hass, connection, msg):
         record = clean_record(msg["equipment"], inventory.catalog)
         template = template_by_id(inventory.catalog, record["template_id"])
         ctx = _live_context(hass, inventory, record)
-        connection.send_result(
-            msg["id"], readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"])
+        result = readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"])
+        result["insights"] = summarize(
+            analyze(record, template, ctx["states"]), safety_coverage(record, template)
         )
+        connection.send_result(msg["id"], result)
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)
 
@@ -777,5 +785,52 @@ def ws_points_schedule(hass, connection, msg):
         connection.send_result(
             msg["id"], {"filename": f"bms-points-schedule-{stamp}.csv", "content": content}
         )
+    except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+def _suggest_all(inventory, entities):
+    """Suggestions for every active equipment, each excluding entities bound elsewhere."""
+    bound = {}
+    for item in inventory.items.values():
+        for binding in item["bindings"].values():
+            if binding.get("entity_id"):
+                bound.setdefault(binding["entity_id"], set()).add(item["id"])
+    report, totals = [], {"equipment": 0, "points": 0, "confident": 0}
+    for item in sorted(inventory.items.values(), key=lambda r: r["id"]):
+        if item["archived"]:
+            continue
+        reserved = {eid for eid, owners in bound.items() if owners - {item["id"]}}
+        rows = suggestions(item, inventory.catalog, entities, reserved)
+        if not rows:
+            continue
+        confident = sum(1 for r in rows if r["unique"])
+        report.append(
+            {"id": item["id"], "name": item["name"], "rows": rows, "confident": confident}
+        )
+        totals["equipment"] += 1
+        totals["points"] += len(rows)
+        totals["confident"] += confident
+    return {"equipment": report, "totals": totals}
+
+
+@websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/suggest_all"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_suggest_all(hass, connection, msg):
+    """Mapping opportunities across the whole inventory. Read-only; nothing is applied."""
+    try:
+        inventory = _inventory(hass)
+        entities = [
+            {
+                "entity_id": s.entity_id,
+                "label": s.name,
+                "unit": s.attributes.get("unit_of_measurement"),
+            }
+            for s in hass.states.async_all()
+            if s.state not in ("unavailable", "unknown")
+        ]
+        result = await hass.async_add_executor_job(_suggest_all, inventory, entities)
+        connection.send_result(msg["id"], result)
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)

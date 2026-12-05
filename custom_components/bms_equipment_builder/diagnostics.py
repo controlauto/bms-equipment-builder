@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from collections import Counter
 
-from . import AUDIT_MAX, DOMAIN, MAX_EQUIPMENT
+from . import AUDIT_MAX, DOMAIN, MAX_EQUIPMENT, _live_context
 from .catalog import VERSION
+from .insights import analyze, safety_coverage
+from .model import template_by_id
 
 
 async def async_get_config_entry_diagnostics(hass, entry):
@@ -18,6 +20,16 @@ async def async_get_config_entry_diagnostics(hass, entry):
     if inventory is None:
         return {"version": VERSION, "loaded": False}
     items = list(inventory.items.values())
+    states = _live_context(hass, inventory)["states"]
+    by_rule, by_severity, safety = Counter(), Counter(), Counter()
+    for item in items:
+        template = template_by_id(inventory.catalog, item["template_id"])
+        for finding in analyze(item, template, states):
+            by_rule[finding["rule"]] += 1
+            by_severity[finding["severity"]] += 1
+        coverage = safety_coverage(item, template)
+        safety["total"] += coverage["total"]
+        safety["mapped"] += coverage["mapped"]
     return {
         "version": VERSION,
         "loaded": bool(data.get("active")),
@@ -38,6 +50,11 @@ async def async_get_config_entry_diagnostics(hass, entry):
             {"id": key, "reason": inventory.quarantine_reasons.get(key, "")}
             for key in sorted(inventory.quarantine)
         ],
+        "insights": {
+            "by_severity": dict(by_severity),
+            "by_rule": dict(by_rule),
+            "safety_points": dict(safety),
+        },
         "history": {
             "equipment": len(inventory.history),
             "snapshots": sum(len(entries) for entries in inventory.history.values()),
