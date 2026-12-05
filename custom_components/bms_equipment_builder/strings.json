@@ -1,1 +1,19 @@
-{"title":"BMS Equipment Builder","config":{"abort":{"already_configured":"BMS Equipment Builder is already configured."},"step":{"user":{"title":"BMS Equipment Builder"}}}}
+{
+  "title": "BMS Equipment Builder",
+  "config": {
+    "abort": {
+      "already_configured": "BMS Equipment Builder is already configured."
+    },
+    "step": {
+      "user": {
+        "title": "BMS Equipment Builder"
+      }
+    }
+  },
+  "issues": {
+    "quarantined_equipment": {
+      "title": "Equipment records in quarantine",
+      "description": "{count} equipment record(s) could not be loaded and were set aside unchanged: {ids}.\n\nOpen **BMS Equipment Builder** to see the reason for each one, then delete it or re-create it. The other records loaded normally."
+    }
+  }
+}

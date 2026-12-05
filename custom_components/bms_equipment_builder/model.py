@@ -1,14 +1,15 @@
 """Pure engineering model, read-only configuration generation and BAS simulations."""
+
 from __future__ import annotations
 
 import base64
-from datetime import datetime, timezone
-from html import escape
 import io
 import json
 import math
 import re
 import zipfile
+from datetime import UTC, datetime
+from html import escape
 
 import yaml
 
@@ -18,15 +19,21 @@ ID = re.compile(r"^[a-z][a-z0-9_]{1,47}$")
 ENTITY = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
 MAX_RECORD_BYTES = 128_000
 
+
 def _text(value, field, limit=160, required=False):
     if value is None:
         value = ""
-    if not isinstance(value, str) or len(value) > limit or any(ord(c) < 32 and c not in "\n\t" for c in value):
+    if (
+        not isinstance(value, str)
+        or len(value) > limit
+        or any(ord(c) < 32 and c not in "\n\t" for c in value)
+    ):
         raise ValueError(f"Invalid {field}")
     value = value.strip()
     if required and not value:
         raise ValueError(f"{field} is required")
     return value
+
 
 def _one_line(value, field, limit=160, required=False):
     value = _text(value, field, limit, required)
@@ -34,8 +41,10 @@ def _one_line(value, field, limit=160, required=False):
         raise ValueError(f"Invalid {field}")
     return value
 
+
 def utc_now():
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
+
 
 def template_by_id(catalog, template_id):
     template = next((t for t in catalog["templates"] if t["id"] == template_id), None)
@@ -43,11 +52,34 @@ def template_by_id(catalog, template_id):
         raise ValueError("Unknown equipment template")
     return template
 
+
 def clean_record(record, catalog):
-    if not isinstance(record, dict) or len(json.dumps(record, allow_nan=False).encode()) > MAX_RECORD_BYTES:
+    if not isinstance(record, dict):
+        raise ValueError("Equipment record must be an object")
+    if len(json.dumps(record, allow_nan=False).encode()) > MAX_RECORD_BYTES:
         raise ValueError("Equipment record exceeds the supported size")
-    allowed = {"id", "name", "template_id", "location", "protocol", "controller", "notes",
-               "bindings", "checks", "archived", "revision", "created", "updated", "schema_version", "project", "lifecycle", "dashboard_url", "monitor_entities", "trend_points", "alarm_reviews"}
+    allowed = {
+        "id",
+        "name",
+        "template_id",
+        "location",
+        "protocol",
+        "controller",
+        "notes",
+        "bindings",
+        "checks",
+        "archived",
+        "revision",
+        "created",
+        "updated",
+        "schema_version",
+        "project",
+        "lifecycle",
+        "dashboard_url",
+        "monitor_entities",
+        "trend_points",
+        "alarm_reviews",
+    }
     if set(record) - allowed:
         raise ValueError("Unexpected equipment fields")
     if record.get("project", "HA-BMS") != "HA-BMS" or record.get("schema_version", 1) != 1:
@@ -70,7 +102,13 @@ def clean_record(record, catalog):
         raise ValueError("Binding references a point outside the template")
     normalized = {}
     for tag, binding in bindings.items():
-        if not isinstance(binding, dict) or set(binding) - {"protocol", "entity_id", "settings", "unit_verified", "notes"}:
+        if not isinstance(binding, dict) or set(binding) - {
+            "protocol",
+            "entity_id",
+            "settings",
+            "unit_verified",
+            "notes",
+        }:
             raise ValueError(f"Invalid binding for {tag}")
         point_protocol = binding.get("protocol", protocol)
         if point_protocol not in PROTOCOLS:
@@ -79,21 +117,32 @@ def clean_record(record, catalog):
         if entity_id and not ENTITY.fullmatch(entity_id):
             raise ValueError(f"Invalid Home Assistant entity ID for {tag}")
         settings = binding.get("settings", {})
-        if not isinstance(settings, dict) or set(settings) - set(PROTOCOLS[point_protocol]["fields"]):
+        if not isinstance(settings, dict) or set(settings) - set(
+            PROTOCOLS[point_protocol]["fields"]
+        ):
             raise ValueError(f"Invalid protocol mapping fields for {tag}")
         values = {k: _one_line(v, k, 300) for k, v in settings.items()}
         verified = binding.get("unit_verified", False)
         if not isinstance(verified, bool):
             raise ValueError(f"Invalid unit verification for {tag}")
-        normalized[tag] = {"protocol": point_protocol, "entity_id": entity_id, "settings": values,
-                           "unit_verified": verified, "notes": _text(binding.get("notes"), "point notes", 1000)}
+        normalized[tag] = {
+            "protocol": point_protocol,
+            "entity_id": entity_id,
+            "settings": values,
+            "unit_verified": verified,
+            "notes": _text(binding.get("notes"), "point notes", 1000),
+        }
     checks = record.get("checks", {})
     test_ids = {t["id"] for t in template["tests"]}
     if not isinstance(checks, dict) or set(checks) - test_ids:
         raise ValueError("Invalid commissioning checklist")
     results = {}
     for key, value in checks.items():
-        if not isinstance(value, dict) or set(value) - {"result", "evidence"} or value.get("result", "pending") not in ("pending", "pass", "fail"):
+        if (
+            not isinstance(value, dict)
+            or set(value) - {"result", "evidence"}
+            or value.get("result", "pending") not in ("pending", "pass", "fail")
+        ):
             raise ValueError("Invalid commissioning result")
         evidence = _text(value.get("evidence"), "test evidence", 2000)
         if value.get("result") in ("pass", "fail") and not evidence:
@@ -125,16 +174,37 @@ def clean_record(record, catalog):
         category = entry.get("category", "point")
         if category not in ("point", "alarm", "status", "setting"):
             raise ValueError("Invalid monitoring category")
-        monitored.append({"entity_id": eid, "label": _one_line(entry.get("label"), "monitor label", 200), "category": category})
+        monitored.append(
+            {
+                "entity_id": eid,
+                "label": _one_line(entry.get("label"), "monitor label", 200),
+                "category": category,
+            }
+        )
     trend_points = record.get("trend_points", [])
-    if not isinstance(trend_points, list) or any(not isinstance(t, str) or t not in template["trends"] or not normalized.get(t, {}).get("entity_id") for t in trend_points) or len(set(trend_points)) != len(trend_points):
+    if (
+        not isinstance(trend_points, list)
+        or any(
+            not isinstance(t, str)
+            or t not in template["trends"]
+            or not normalized.get(t, {}).get("entity_id")
+            for t in trend_points
+        )
+        or len(set(trend_points)) != len(trend_points)
+    ):
         raise ValueError("Invalid reviewed trend points")
     alarm_reviews = record.get("alarm_reviews", {})
     if not isinstance(alarm_reviews, dict) or set(alarm_reviews) - set(points):
         raise ValueError("Invalid alarm review")
     alarms = {}
     for tag, rule in alarm_reviews.items():
-        if not isinstance(rule, dict) or set(rule) != {"low", "high"} or points[tag]["data_type"] != "analog" or not normalized.get(tag, {}).get("unit_verified") or not normalized[tag]["entity_id"]:
+        if (
+            not isinstance(rule, dict)
+            or set(rule) != {"low", "high"}
+            or points[tag]["data_type"] != "analog"
+            or not normalized.get(tag, {}).get("unit_verified")
+            or not normalized[tag]["entity_id"]
+        ):
             raise ValueError("Alarm review requires a unit-reviewed analog signal")
         lo, hi = rule["low"], rule["high"]
         for value in (lo, hi):
@@ -142,17 +212,29 @@ def clean_record(record, catalog):
                 _numeric(value, "alarm threshold")
         if lo is None and hi is None or lo is not None and hi is not None and lo >= hi:
             raise ValueError("Invalid alarm thresholds")
-        alarms[tag] = {"low":lo,"high":hi}
+        alarms[tag] = {"low": lo, "high": hi}
     return {
-        "trend_points":trend_points, "alarm_reviews":alarms,
-        "lifecycle": lifecycle, "dashboard_url": dashboard_url, "monitor_entities": monitored,
-        "schema_version": 1, "project": "HA-BMS", "id": equipment_id,
+        "trend_points": trend_points,
+        "alarm_reviews": alarms,
+        "lifecycle": lifecycle,
+        "dashboard_url": dashboard_url,
+        "monitor_entities": monitored,
+        "schema_version": 1,
+        "project": "HA-BMS",
+        "id": equipment_id,
         "name": name,
-        "template_id": template["id"], "location": _one_line(record.get("location"), "location", 120),
-        "protocol": protocol, "controller": {k: _one_line(controller.get(k), k, 200) for k in ("model", "reference", "endpoint")},
+        "template_id": template["id"],
+        "location": _one_line(record.get("location"), "location", 120),
+        "protocol": protocol,
+        "controller": {
+            k: _one_line(controller.get(k), k, 200) for k in ("model", "reference", "endpoint")
+        },
         "notes": _text(record.get("notes"), "equipment notes", 4000),
-        "bindings": normalized, "checks": results, "archived": archived,
+        "bindings": normalized,
+        "checks": results,
+        "archived": archived,
     }
+
 
 def readiness(record, template, entities=None):
     mapped = 0
@@ -168,49 +250,129 @@ def readiness(record, template, entities=None):
         if not has_binding:
             issues.append({"point": tag, "status": "unbound", "message": "No source assigned"})
         elif entity and entities is not None and entity not in entities:
-            issues.append({"point": tag, "status": "review", "message": "Assigned entity is not present in Home Assistant"})
+            issues.append(
+                {
+                    "point": tag,
+                    "status": "review",
+                    "message": "Assigned entity is not present in Home Assistant",
+                }
+            )
         elif entity:
             known += 1
         if has_binding and point["engineering_unit"] and not binding.get("unit_verified"):
-            issues.append({"point": tag, "status": "review", "message": "Engineering units not verified"})
+            issues.append(
+                {"point": tag, "status": "review", "message": "Engineering units not verified"}
+            )
         if fields and any(fields.values()):
             protocol = binding.get("protocol")
             required = {
                 "bacnet_ip": ("device_instance", "object_type", "object_instance"),
                 "modbus_tcp": ("unit_id", "function_code", "register_address", "data_type"),
                 "modbus_rtu": ("unit_id", "function_code", "register_address", "data_type"),
-                "mqtt": ("topic",), "esphome": ("device_name", "point_name"),
-                "snmp": ("oid",), "bas_wiresheet": ("sheet_id", "block_id", "port"),
+                "mqtt": ("topic",),
+                "esphome": ("device_name", "point_name"),
+                "snmp": ("oid",),
+                "bas_wiresheet": ("sheet_id", "block_id", "port"),
             }.get(protocol, ())
             missing = [key for key in required if not fields.get(key)]
             if missing:
-                issues.append({"point": tag, "status": "review", "message": "Missing protocol fields: " + ", ".join(missing)})
-            bounds = {"device_instance": (0, 4194302), "object_instance": (0, 4194303),
-                      "unit_id": (0, 255), "register_address": (0, 65535), "qos": (0, 2)}
+                issues.append(
+                    {
+                        "point": tag,
+                        "status": "review",
+                        "message": "Missing protocol fields: " + ", ".join(missing),
+                    }
+                )
+            bounds = {
+                "device_instance": (0, 4194302),
+                "object_instance": (0, 4194303),
+                "unit_id": (0, 255),
+                "register_address": (0, 65535),
+                "qos": (0, 2),
+            }
             for key, (low, high) in bounds.items():
                 value = fields.get(key, "")
                 if value and (not value.isdigit() or not low <= int(value) <= high):
-                    issues.append({"point": tag, "status": "review", "message": f"{key} outside documented mapping range"})
-            if protocol in ("modbus_tcp", "modbus_rtu") and fields.get("function_code") and fields["function_code"] not in ("1", "2", "3", "4", "01", "02", "03", "04"):
-                issues.append({"point": tag, "status": "review", "message": "Review Modbus function; only read mappings are intended"})
-            if protocol == "snmp" and fields.get("oid") and not re.fullmatch(r"\.?[0-9]+(?:\.[0-9]+)+", fields["oid"]):
-                issues.append({"point": tag, "status": "review", "message": "SNMP OID must be numeric dotted notation"})
-    passed = sum(record.get("checks", {}).get(t["id"], {}).get("result") == "pass" for t in template["tests"])
-    return {"mapped": mapped, "total": len(template["points"]), "known_entities": known,
-            "tests_passed": passed, "tests_total": len(template["tests"]),
-            "status": "Archived" if record["archived"] else "Existing · review" if record.get("lifecycle") == "existing" else "Commissioning pending" if mapped else "Unbound",
-            "issues": issues, "field_deployment": False}
+                    issues.append(
+                        {
+                            "point": tag,
+                            "status": "review",
+                            "message": f"{key} outside documented mapping range",
+                        }
+                    )
+            if (
+                protocol in ("modbus_tcp", "modbus_rtu")
+                and fields.get("function_code")
+                and fields["function_code"] not in ("1", "2", "3", "4", "01", "02", "03", "04")
+            ):
+                issues.append(
+                    {
+                        "point": tag,
+                        "status": "review",
+                        "message": "Review Modbus function; only read mappings are intended",
+                    }
+                )
+            if (
+                protocol == "snmp"
+                and fields.get("oid")
+                and not re.fullmatch(r"\.?[0-9]+(?:\.[0-9]+)+", fields["oid"])
+            ):
+                issues.append(
+                    {
+                        "point": tag,
+                        "status": "review",
+                        "message": "SNMP OID must be numeric dotted notation",
+                    }
+                )
+    passed = sum(
+        record.get("checks", {}).get(t["id"], {}).get("result") == "pass" for t in template["tests"]
+    )
+    return {
+        "mapped": mapped,
+        "total": len(template["points"]),
+        "known_entities": known,
+        "tests_passed": passed,
+        "tests_total": len(template["tests"]),
+        "status": "Archived"
+        if record["archived"]
+        else "Existing · review"
+        if record.get("lifecycle") == "existing"
+        else "Commissioning pending"
+        if mapped
+        else "Unbound",
+        "issues": issues,
+        "field_deployment": False,
+    }
+
 
 def clone_record(record, new_id, new_name, catalog):
-    clone = {**record, "id": new_id, "name": new_name, "location": "", "protocol": "unassigned",
-             "controller": {}, "bindings": {}, "checks": {}, "archived": False, "monitor_entities": [], "dashboard_url": "", "lifecycle": "draft", "notes": "", "trend_points": [], "alarm_reviews": {}}
+    clone = {
+        **record,
+        "id": new_id,
+        "name": new_name,
+        "location": "",
+        "protocol": "unassigned",
+        "controller": {},
+        "bindings": {},
+        "checks": {},
+        "archived": False,
+        "monitor_entities": [],
+        "dashboard_url": "",
+        "lifecycle": "draft",
+        "notes": "",
+        "trend_points": [],
+        "alarm_reviews": {},
+    }
     return clean_record(clone, catalog)
+
 
 def _json(obj):
     return json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
+
 def _yaml(obj):
     return yaml.safe_dump(obj, sort_keys=False, allow_unicode=True, default_flow_style=False)
+
 
 def _svg(record, template):
     width = 1120
@@ -218,18 +380,34 @@ def _svg(record, template):
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 260" role="img">',
         '<rect width="1120" height="260" rx="14" fill="#101923"/>',
-        '<style>text{font-family:system-ui,sans-serif;fill:#edf4f8}.sub{fill:#9db2c0;font-size:14px}.stage{fill:#dbe9ed;font-size:15px;font-weight:600}</style>',
+        "<style>text{font-family:system-ui,sans-serif;fill:#edf4f8}"
+        ".sub{fill:#9db2c0;font-size:14px}"
+        ".stage{fill:#dbe9ed;font-size:15px;font-weight:600}</style>",
         f'<text x="25" y="34" font-size="23" font-weight="700">{escape(record["name"])}</text>',
         '<text x="25" y="58" class="sub">Engineering schematic · commissioning pending</text>',
     ]
     for i, label in enumerate(stages):
         x = 25 + 218 * i
         if i:
-            parts.append(f'<path d="M {x-28} 143 L {x-5} 143" stroke="#46bba8" stroke-width="3" fill="none"/><path d="M {x-12} 136 L {x-5} 143 L {x-12} 150" stroke="#46bba8" fill="none" stroke-width="2"/>')
-        parts.append(f'<rect x="{x}" y="100" width="190" height="86" rx="9" fill="#1c2c3a" stroke="#476170"/>')
-        parts.append(f'<text x="{x+95}" y="148" text-anchor="middle" class="stage">{escape(label)}</text>')
-    parts.append('<text x="25" y="228" class="sub">Point bindings and safety limits are defined in the engineering point map.</text></svg>')
+            parts.append(
+                f'<path d="M {x - 28} 143 L {x - 5} 143" stroke="#46bba8" '
+                f'stroke-width="3" fill="none"/><path d="M {x - 12} 136 L '
+                f'{x - 5} 143 L {x - 12} 150" stroke="#46bba8" fill="none" '
+                'stroke-width="2"/>'
+            )
+        parts.append(
+            f'<rect x="{x}" y="100" width="190" height="86" rx="9" '
+            'fill="#1c2c3a" stroke="#476170"/>'
+        )
+        parts.append(
+            f'<text x="{x + 95}" y="148" text-anchor="middle" class="stage">{escape(label)}</text>'
+        )
+    parts.append(
+        '<text x="25" y="228" class="sub">Point bindings and safety limits are '
+        "defined in the engineering point map.</text></svg>"
+    )
     return "".join(parts)
+
 
 def _package(record, template):
     # Read-only mirrors are generated only for explicitly assigned, unit-reviewed entities.
@@ -247,7 +425,11 @@ def _package(record, template):
             if p["engineering_unit"]:
                 base["unit_of_measurement"] = p["engineering_unit"]
             sensors.append(base)
-        elif p["data_type"] == "binary" and entity.split(".")[0] in ("binary_sensor", "switch", "input_boolean"):
+        elif p["data_type"] == "binary" and entity.split(".")[0] in (
+            "binary_sensor",
+            "switch",
+            "input_boolean",
+        ):
             base["availability"] = "{{ states('" + entity + "') in ['on','off'] }}"
             base["state"] = "{{ is_state('" + entity + "', 'on') }}"
             binaries.append(base)
@@ -257,10 +439,19 @@ def _package(record, template):
             sensors.append(base)
     data = {}
     if sensors or binaries:
-        data["template"] = [{**({"sensor": sensors} if sensors else {}), **({"binary_sensor": binaries} if binaries else {})}]
+        data["template"] = [
+            {
+                **({"sensor": sensors} if sensors else {}),
+                **({"binary_sensor": binaries} if binaries else {}),
+            }
+        ]
     else:
         data["homeassistant"] = {"customize": {}}
-    return "# Engineering export. Review bindings and enable packages locally when approved. No control services or automations.\n" + _yaml(data)
+    return (
+        "# Engineering export. Review bindings and enable packages locally when "
+        "approved. No control services or automations.\n" + _yaml(data)
+    )
+
 
 def _dashboard(record, template):
     rows = ["| Point | Value / mapping |", "|---|---|"]
@@ -270,18 +461,46 @@ def _dashboard(record, template):
         rows.append(f"| {p['label']} | {value} |")
     return {
         "title": record["name"],
-        "views": [{"title": record["name"], "path": record["id"], "icon": "mdi:factory", "cards": [
-            {"type": "markdown", "content": "## " + record["name"].replace("{", "&#123;").replace("}", "&#125;") + "\nEngineering reference · commissioning pending"},
-            {"type": "picture", "image": f"/local/bms/svg/{record['id']}.svg", "tap_action": {"action": "none"}, "hold_action": {"action": "none"}},
-            {"type": "markdown", "content": "\n".join(rows)},
-            {"type": "markdown", "content": "## Sequence of operation\n" + template["sequence"]},
-        ]}],
+        "views": [
+            {
+                "title": record["name"],
+                "path": record["id"],
+                "icon": "mdi:factory",
+                "cards": [
+                    {
+                        "type": "markdown",
+                        "content": "## "
+                        + record["name"].replace("{", "&#123;").replace("}", "&#125;")
+                        + "\nEngineering reference · commissioning pending",
+                    },
+                    {
+                        "type": "picture",
+                        "image": f"/local/bms/svg/{record['id']}.svg",
+                        "tap_action": {"action": "none"},
+                        "hold_action": {"action": "none"},
+                    },
+                    {"type": "markdown", "content": "\n".join(rows)},
+                    {
+                        "type": "markdown",
+                        "content": "## Sequence of operation\n" + template["sequence"],
+                    },
+                ],
+            }
+        ],
     }
+
 
 def export_bundle(record, template):
     equipment_id = record["id"]
-    points = [{**p, "binding": record["bindings"].get(p["tag"]), "live_value": None,
-               "write_enabled": False} for p in template["points"]]
+    points = [
+        {
+            **p,
+            "binding": record["bindings"].get(p["tag"]),
+            "live_value": None,
+            "write_enabled": False,
+        }
+        for p in template["points"]
+    ]
     alarm_plan = []
     for p in template["points"]:
         conditions = ["unavailable"]
@@ -290,42 +509,110 @@ def export_bundle(record, template):
         if p["role"] == "safety_feedback":
             conditions.append("safety_status_review")
         for condition in conditions:
-            alarm_plan.append({"point": p["tag"], "condition": condition, "enabled": False,
-                               "threshold": record.get("alarm_reviews", {}).get(p["tag"]) if condition == "range_review" else None, "delay_seconds": None, "severity": None,
-                               "entity_id": record["bindings"].get(p["tag"], {}).get("entity_id") or None})
+            alarm_plan.append(
+                {
+                    "point": p["tag"],
+                    "condition": condition,
+                    "enabled": False,
+                    "threshold": record.get("alarm_reviews", {}).get(p["tag"])
+                    if condition == "range_review"
+                    else None,
+                    "delay_seconds": None,
+                    "severity": None,
+                    "entity_id": record["bindings"].get(p["tag"], {}).get("entity_id") or None,
+                }
+            )
     point_tags = {p["tag"] for p in template["points"]}
     for command in point_tags:
         if command.endswith("_CMD") and command[:-4] + "_PROOF" in point_tags:
-            alarm_plan.append({"point": command, "comparison_point": command[:-4] + "_PROOF",
-                               "condition": "command_proof_mismatch", "enabled": False, "delay_seconds": None,
-                               "severity": None, "entity_id": record["bindings"].get(command, {}).get("entity_id") or None})
-    trend_plan = [{"point": p["tag"], "unit": p["engineering_unit"], "enabled": False,
-                   "entity_id": record["bindings"].get(p["tag"], {}).get("entity_id") or None,
-                   "interval_seconds": None, "reviewed_for_dashboard": p["tag"] in record.get("trend_points", [])} for p in template["points"] if p["tag"] in template["trends"]]
-    checks = [{"id": t["id"], "description": t["description"],
-               **record.get("checks", {}).get(t["id"], {"result": "pending", "evidence": ""})} for t in template["tests"]]
+            alarm_plan.append(
+                {
+                    "point": command,
+                    "comparison_point": command[:-4] + "_PROOF",
+                    "condition": "command_proof_mismatch",
+                    "enabled": False,
+                    "delay_seconds": None,
+                    "severity": None,
+                    "entity_id": record["bindings"].get(command, {}).get("entity_id") or None,
+                }
+            )
+    trend_plan = [
+        {
+            "point": p["tag"],
+            "unit": p["engineering_unit"],
+            "enabled": False,
+            "entity_id": record["bindings"].get(p["tag"], {}).get("entity_id") or None,
+            "interval_seconds": None,
+            "reviewed_for_dashboard": p["tag"] in record.get("trend_points", []),
+        }
+        for p in template["points"]
+        if p["tag"] in template["trends"]
+    ]
+    checks = [
+        {
+            "id": t["id"],
+            "description": t["description"],
+            **record.get("checks", {}).get(t["id"], {"result": "pending", "evidence": ""}),
+        }
+        for t in template["tests"]
+    ]
     files = {
         f"bms/equipment/{equipment_id}.json": _json(record),
-        f"bms/point_maps/{equipment_id}.json": _json({"project": "HA-BMS", "equipment": equipment_id, "points": points}),
-        f"bms/soo/{equipment_id}.md": f"# {record['name']} — Sequence of Operation\n\n{template['sequence']}\n\nReview independent safeties and all parameters before commissioning.\n",
-        f"bms/soo/{equipment_id}-logic-plan.json": _json({"schema": "bms-logic-plan/1", "equipment": equipment_id, "blocks": [{"type": b, "bindings": None} for b in template["logic"]], "deployment": "disabled"}),
-        f"bms/commissioning/{equipment_id}.json": _json({"equipment": equipment_id, "approved_for_deployment": False, "tests": checks}),
-        f"bms/commissioning/{equipment_id}-alarms-trends.json": _json({"alarms": alarm_plan, "trends": trend_plan}),
+        f"bms/point_maps/{equipment_id}.json": _json(
+            {"project": "HA-BMS", "equipment": equipment_id, "points": points}
+        ),
+        f"bms/soo/{equipment_id}.md": (
+            f"# {record['name']} — Sequence of "
+            f"Operation\n\n{template['sequence']}\n\nReview independent safeties "
+            "and all parameters before commissioning.\n"
+        ),
+        f"bms/soo/{equipment_id}-logic-plan.json": _json(
+            {
+                "schema": "bms-logic-plan/1",
+                "equipment": equipment_id,
+                "blocks": [{"type": b, "bindings": None} for b in template["logic"]],
+                "deployment": "disabled",
+            }
+        ),
+        f"bms/commissioning/{equipment_id}.json": _json(
+            {"equipment": equipment_id, "approved_for_deployment": False, "tests": checks}
+        ),
+        f"bms/commissioning/{equipment_id}-alarms-trends.json": _json(
+            {"alarms": alarm_plan, "trends": trend_plan}
+        ),
         f"packages/bms/{equipment_id}.yaml": _package(record, template),
         f"dashboards/bms/{equipment_id}.yaml": _yaml(_dashboard(record, template)),
         f"www/bms/svg/{equipment_id}.svg": _svg(record, template),
-        "README.md": "# BMS engineering bundle\nExtract to a review workspace. Inspect each mapping before copying reviewed files to the HA configuration root. Packages contain only optional read-only mirrors. Alarm/trend plans are disabled references. BAS simulation sheets are generated separately in the Builder. No device discovery, credentials, active control or automatic deployment is included.\n",
+        "README.md": (
+            "# BMS engineering bundle\nExtract to a review workspace. Inspect "
+            "each mapping before copying reviewed files to the HA configuration "
+            "root. Packages contain only optional read-only mirrors. "
+            "Alarm/trend plans are disabled references. BAS simulation sheets "
+            "are generated separately in the Builder. No device discovery, "
+            "credentials, active control or automatic deployment is included.\n"
+        ),
     }
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for path, content in files.items():
             archive.writestr(path, content.encode("utf-8"))
-    return {"filename": f"{equipment_id}-bms-engineering.zip", "content": base64.b64encode(buffer.getvalue()).decode(), "files": list(files)}
+    return {
+        "filename": f"{equipment_id}-bms-engineering.zip",
+        "content": base64.b64encode(buffer.getvalue()).decode(),
+        "files": list(files),
+    }
+
 
 def _numeric(value, field):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or abs(value) > 1e9:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or abs(value) > 1e9
+    ):
         raise ValueError(f"Invalid synthetic number: {field}")
     return value
+
 
 def simulation_sheet(catalog, block_type, inputs, params, sheet_id):
     if block_type not in catalog["blocks"] or block_type in ("constant", "status_display"):
@@ -333,7 +620,12 @@ def simulation_sheet(catalog, block_type, inputs, params, sheet_id):
     if not isinstance(sheet_id, str) or not re.fullmatch(r"sim_[a-z0-9_]{1,60}", sheet_id):
         raise ValueError("Invalid simulation sheet ID")
     block = catalog["blocks"][block_type]
-    if not isinstance(inputs, dict) or not isinstance(params, dict) or set(inputs) - {p["id"] for p in block["inputs"]} or set(params) - {p["id"] for p in block["params"]}:
+    if (
+        not isinstance(inputs, dict)
+        or not isinstance(params, dict)
+        or set(inputs) - {p["id"] for p in block["inputs"]}
+        or set(params) - {p["id"] for p in block["params"]}
+    ):
         raise ValueError("Unexpected simulation input or parameter")
     values = {}
     blocks, wires = [], []
@@ -351,16 +643,32 @@ def simulation_sheet(catalog, block_type, inputs, params, sheet_id):
             if not isinstance(val, bool):
                 raise ValueError(f"Expected boolean: {key}")
         else:
-            raise ValueError("This port requires a live sample and is not supported in the isolated simulator")
+            raise ValueError(
+                "This port requires a live sample and is not supported in the isolated simulator"
+            )
         source = f"input_{key}"
-        blocks.append({"id": source, "type": "constant", "position": {"x": 40, "y": 40 + 105*i},
-                       "params": {"value_type": kind, "value": val, "unit": ""}})
-        wires.append({"id": f"w_in_{key}", "from": {"block": source, "port": "value"}, "to": {"block": "logic", "port": key}})
+        blocks.append(
+            {
+                "id": source,
+                "type": "constant",
+                "position": {"x": 40, "y": 40 + 105 * i},
+                "params": {"value_type": kind, "value": val, "unit": ""},
+            }
+        )
+        wires.append(
+            {
+                "id": f"w_in_{key}",
+                "from": {"block": source, "port": "value"},
+                "to": {"block": "logic", "port": key},
+            }
+        )
     for p in block["params"]:
         key = p["id"]
         val = params.get(key, p.get("default"))
         kind = p.get("kind")
         if kind == "number":
+            if val is None:
+                raise ValueError(f"Parameter requires a value: {key}")
             val = _numeric(val, key)
             if val < p.get("min", -1e9) or val > p.get("max", 1e9):
                 raise ValueError(f"Parameter out of range: {key}")
@@ -374,15 +682,39 @@ def simulation_sheet(catalog, block_type, inputs, params, sheet_id):
         elif val is not None and not isinstance(val, (bool, int, float)):
             raise ValueError(f"Invalid parameter: {key}")
         values[key] = val
-    blocks.append({"id": "logic", "type": block_type, "position": {"x": 340, "y": 90}, "params": values})
+    blocks.append(
+        {"id": "logic", "type": block_type, "position": {"x": 340, "y": 90}, "params": values}
+    )
     for i, port in enumerate(block["outputs"]):
         key = port["id"]
         dest = f"display_{key}"
-        blocks.append({"id": dest, "type": "status_display", "position": {"x": 655, "y": 40 + 105*i},
-                       "params": {"label": port["label"] + " (simulation)", "ha_publish": "Off", "ha_unit": ""}})
-        wires.append({"id": f"w_out_{key}", "from": {"block": "logic", "port": key}, "to": {"block": dest, "port": "in"}})
-    return {"schema": "bas-wiresheet/1", "id": sheet_id, "name": "SIMULATION ONLY — " + block["label"],
-            "mode": "monitoring", "blocks": blocks, "wires": wires}
+        blocks.append(
+            {
+                "id": dest,
+                "type": "status_display",
+                "position": {"x": 655, "y": 40 + 105 * i},
+                "params": {
+                    "label": port["label"] + " (simulation)",
+                    "ha_publish": "Off",
+                    "ha_unit": "",
+                },
+            }
+        )
+        wires.append(
+            {
+                "id": f"w_out_{key}",
+                "from": {"block": "logic", "port": key},
+                "to": {"block": dest, "port": "in"},
+            }
+        )
+    return {
+        "schema": "bas-wiresheet/1",
+        "id": sheet_id,
+        "name": "SIMULATION ONLY — " + block["label"],
+        "mode": "monitoring",
+        "blocks": blocks,
+        "wires": wires,
+    }
 
 
 def import_equipment(content, kind, catalog):
@@ -392,8 +724,11 @@ def import_equipment(content, kind, catalog):
     raw = base64.b64decode(content, validate=True)
     if kind == "zip":
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            entries = [item for item in archive.infolist()
-                       if re.fullmatch(r"bms/equipment/[a-z][a-z0-9_]{1,47}\.json", item.filename)]
+            entries = [
+                item
+                for item in archive.infolist()
+                if re.fullmatch(r"bms/equipment/[a-z][a-z0-9_]{1,47}\.json", item.filename)
+            ]
             if len(entries) != 1 or entries[0].file_size > MAX_RECORD_BYTES:
                 raise ValueError("Bundle must contain exactly one supported equipment record")
             raw = archive.read(entries[0])
@@ -403,9 +738,21 @@ def import_equipment(content, kind, catalog):
         raise ValueError("Equipment record exceeds the supported size")
     imported = json.loads(raw.decode("utf-8-sig"))
     if isinstance(imported, dict) and imported.get("project", "HA-BMS") != "HA-BMS":
-        imported = {**imported, "project": "HA-BMS", "location": "", "protocol": "unassigned",
-                    "controller": {}, "bindings": {}, "checks": {}, "monitor_entities": [],
-                    "dashboard_url": "", "lifecycle": "draft", "notes": "", "trend_points": [], "alarm_reviews": {}}
+        imported = {
+            **imported,
+            "project": "HA-BMS",
+            "location": "",
+            "protocol": "unassigned",
+            "controller": {},
+            "bindings": {},
+            "checks": {},
+            "monitor_entities": [],
+            "dashboard_url": "",
+            "lifecycle": "draft",
+            "notes": "",
+            "trend_points": [],
+            "alarm_reviews": {},
+        }
     record = clean_record(imported, catalog)
     # Imported records are a review draft with no operational approval.
     record["archived"] = False

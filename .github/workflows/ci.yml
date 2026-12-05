@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff pytest-homeassistant-custom-component
+      - name: Ruff
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Panel syntax
+        run: node --check custom_components/bms_equipment_builder/frontend/builder.js
+      - name: JSON files
+        run: |
+          for f in custom_components/bms_equipment_builder/*.json custom_components/bms_equipment_builder/translations/*.json hacs.json; do
+            python -m json.tool "$f" > /dev/null || exit 1
+          done
+      - name: Version consistency
+        run: |
+          python - <<'EOF'
+          import json, re
+          version = json.load(open("custom_components/bms_equipment_builder/manifest.json"))["version"]
+          changelog = open("CHANGELOG.md").read()
+          assert re.search(rf"^## {re.escape(version)}\b", changelog, re.M), f"CHANGELOG has no {version} entry"
+          print("version", version)
+          EOF
+      - name: Tests
+        run: pytest -q
