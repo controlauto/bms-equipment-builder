@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0
+
+- Live diagnostics (FDD): read-only engineering rules over each equipment's bound points, shown as
+  badges in the list, a Diagnostics view per equipment and in Review & Export. Rules: safety status
+  active (critical), physically implausible readings (for example -40 °F open sensors), reviewed
+  alarm limits exceeded, command without run proof and proof without command (persisting over
+  2 minutes), proof without motor current and current without proof, heat exchanger not reaching
+  setpoint with the valve fully open after a 20-minute warm-up, supply well above setpoint with the
+  valve open, return warmer than supply with flow, both lead/lag pumps running, and AHU mixed air
+  outside the outdoor/return range with airflow. Process rules are muted while a sensor is faulty.
+- Safety coverage: how many independent safety statuses each template expects and which are not
+  mapped yet.
+- Smarter suggestions: equipment is recognised by ID, name and controller reference in both the
+  entity ID and the friendly name, variant suffixes such as HX405T are accepted, aliases cover
+  common BMS naming, and each candidate explains its evidence. *Smart suggestions* scans the whole
+  inventory at once; nothing is applied until the equipment is reviewed and saved.
+- Diagnostics download adds finding counts by rule and safety coverage totals (no site details).
+
 ## 1.4.1
 
 - Points schedule CSV: plain numbers such as `-40` are no longer prefixed with an apostrophe;

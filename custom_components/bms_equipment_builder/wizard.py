@@ -7,28 +7,80 @@ import re
 from .model import clean_record, template_by_id
 
 ALIASES = {
-    "SAT": ("sat", "supply air temperature", "supply air temp"),
+    "SAT": ("sat", "supply air temperature", "supply air temp", "discharge air temperature"),
     "RAT": ("rat", "return air temperature", "return air temp"),
     "MAT": ("mat", "mixed air temperature", "mixed air temp"),
-    "OAT": ("oat", "outdoor air temperature", "outdoor air temp"),
-    "SWT": ("swt", "supply water temperature", "supply temperature", "supply temp"),
-    "RWT": ("rwt", "return water temperature", "return temperature", "return temp"),
-    "WATER_SP": ("supply setpoint", "supply sp", "water setpoint"),
-    "SF_PROOF": ("supply fan proof", "sf proof"),
-    "SF_CMD": ("supply fan command", "sf command"),
-    "RF_PROOF": ("return fan proof", "rf proof"),
-    "RF_CMD": ("return fan command", "rf command"),
-    "FILTER_DP": ("filter dp", "filters dp", "filter differential pressure"),
-    "WATER_DP": ("water dp", "differential pressure"),
-    "PUMP_A_PROOF": ("pump 1 proof", "pump 1 running", "pump 1 feedback"),
-    "PUMP_B_PROOF": ("pump 2 proof", "pump 2 running", "pump 2 feedback"),
+    "OAT": (
+        "oat",
+        "outdoor air temperature",
+        "outdoor air temp",
+        "outside air temperature",
+        "outside air temp",
+    ),
+    "SWT": (
+        "swt",
+        "supply water temperature",
+        "supply water temp",
+        "supply temperature",
+        "supply temp",
+        "hot water supply",
+    ),
+    "RWT": (
+        "rwt",
+        "return water temperature",
+        "return water temp",
+        "return temperature",
+        "return temp",
+        "hot water return",
+    ),
+    "WATER_SP": (
+        "supply setpoint",
+        "supply sp",
+        "water setpoint",
+        "supply water setpoint",
+        "effective supply setpoint",
+        "calculated supply setpoint",
+        "calc supply sp",
+    ),
+    "SF_PROOF": ("supply fan proof", "sf proof", "fan proof", "supply fan status"),
+    "SF_CMD": ("supply fan command", "sf command", "supply fan", "supply fan run"),
+    "RF_PROOF": ("return fan proof", "rf proof", "return fan status"),
+    "RF_CMD": ("return fan command", "rf command", "return fan"),
+    "OA_DAMPER": ("outdoor air damper", "oa damper", "oad", "outside air damper"),
+    "RA_DAMPER": ("return air damper", "ra damper", "return damper"),
+    "HTG_VALVE_CMD": ("heating valve", "heating command", "hot deck"),
+    "CLG_VALVE_CMD": ("cooling valve", "cooling command", "cold deck"),
+    "FILTER_DP": ("filter dp", "filters dp", "filter differential pressure", "dp filters"),
+    "FREEZE_TRIP": ("freeze", "freezestat", "freeze stat", "low limit"),
+    "STATIC_LIMIT": ("high static", "static limit", "static safety"),
+    "WATER_DP": ("water dp", "differential pressure", "diff pressure"),
+    "PUMP_A_PROOF": ("pump 1 proof", "pump 1 running", "pump 1 feedback", "pump 1 status"),
+    "PUMP_B_PROOF": ("pump 2 proof", "pump 2 running", "pump 2 feedback", "pump 2 status"),
     "PUMP_A_CMD": ("pump 1 command", "pump 1 cmd"),
     "PUMP_B_CMD": ("pump 2 command", "pump 2 cmd"),
     "PUMP_A_AMPS": ("pump 1 current", "pump 1 amps"),
     "PUMP_B_AMPS": ("pump 2 current", "pump 2 amps"),
-    "VALVE_CMD": ("valve command", "valve cmd"),
-    "VALVE_FB": ("valve feedback", "valve position feedback"),
+    "VALVE_CMD": (
+        "valve command",
+        "valve cmd",
+        "heating valve command",
+        "steam valve",
+        "valve output",
+        "valve open",
+    ),
+    "VALVE_FB": ("valve feedback", "valve position feedback", "valve position"),
+    "HIGH_TEMP_TRIP": ("high temp", "high temperature", "overtemp", "high limit"),
+    "LEAD": ("lead pump", "lead select", "lead"),
+    "STEAM_PRESSURE": ("steam pressure", "header pressure"),
+    "DA_LEVEL": ("water level", "da level", "tank level"),
+    "DA_PRESSURE": ("da pressure", "tank pressure"),
+    "DA_TEMP": ("da temperature", "tank temperature"),
 }
+NON_FEEDBACK = re.compile(
+    r"\b(setpoint|sp|cmd|command|override|raw|manual|limit|threshold|kp|ki|kd|gain|"
+    r"minimum|maximum|min|max|deadband|span|fallback)\b"
+)
+DOMAINS = re.compile(r"^(sensor|binary_sensor|number|switch|input_number|input_boolean|select)\.")
 
 
 def words(value):
@@ -39,39 +91,61 @@ def unit(value):
     return str(value or "").strip().lower().replace("₂", "2").replace(" ", "")
 
 
+def equipment_scopes(record):
+    """Compact identifiers an entity must contain: ID, name and controller reference.
+
+    "HX-404" -> "hx404", "DA Tank" -> "datank", controller reference "CV406" -> "cv406".
+    """
+    sources = (record["id"], record["name"], record.get("controller", {}).get("reference", ""))
+    scopes = {words(v).replace(" ", "") for v in sources}
+    return {s for s in scopes if len(s) >= 3}
+
+
+def _in_scope(tokens, scopes):
+    for i in range(min(len(tokens), 12)):
+        for j in range(i + 1, min(len(tokens), i + 4) + 1):
+            joined = "".join(tokens[i:j])
+            for scope in scopes:
+                if joined == scope:
+                    return True
+                # "hx405t" belongs to "hx405": letters after the final digit are a variant suffix,
+                # but "hx4051" is a different unit.
+                if (
+                    scope[-1].isdigit()
+                    and joined.startswith(scope)
+                    and joined[len(scope) :].isalpha()
+                    and len(joined) - len(scope) <= 2
+                ):
+                    return True
+    return False
+
+
 def suggestions(record, catalog, entities, reserved):
+    """Candidate entities for unbound points, scored by evidence. Never applied automatically."""
     record = clean_record(record, catalog)
     t = template_by_id(catalog, record["template_id"])
-    # Explicit scope: the equipment identifier must be present as a complete
-    # token (or consecutive tokens) in the entity ID, never just a similar name.
-    scope = words(record["id"]).replace(" ", "")
+    scopes = equipment_scopes(record)
     used = {v["entity_id"] for v in record["bindings"].values() if v["entity_id"]}
+    pool = []
+    for e in entities:
+        eid = e["entity_id"]
+        if eid in reserved or eid in used or not DOMAINS.match(eid):
+            continue
+        domain, name = eid.split(".", 1)
+        id_words, label_words = words(name), words(e.get("label") or "")
+        by_id = _in_scope(id_words.split(), scopes)
+        by_label = _in_scope(label_words.split(), scopes)
+        if by_id or by_label:
+            pool.append((e, domain, f" {id_words} ", f" {label_words} ", by_id and by_label))
     results = []
     for p in t["points"]:
         tag = p["tag"]
         if record["bindings"].get(tag, {}).get("entity_id"):
             continue
-        candidates = []
         aliases = {words(tag), words(p["label"]), *map(words, ALIASES.get(tag, ()))}
-        for e in entities:
-            eid = e["entity_id"]
-            if (
-                eid in reserved
-                or eid in used
-                or not re.match(
-                    r"^(sensor|binary_sensor|number|switch|input_number|input_boolean|select)\.",
-                    eid,
-                )
-            ):
-                continue
-            domain, name = eid.split(".", 1)
-            toks = words(name).split()
-            if not any(
-                "".join(toks[i:j]) == scope
-                for i in range(min(len(toks), 12))
-                for j in range(i + 1, min(len(toks), i + 4) + 1)
-            ):
-                continue
+        aliases.discard("")
+        candidates = []
+        for e, domain, id_text, label_text, both in pool:
             if p["data_type"] == "binary" and domain not in (
                 "binary_sensor",
                 "switch",
@@ -82,31 +156,42 @@ def suggestions(record, catalog, entities, reserved):
                 continue
             if p["engineering_unit"] and unit(p["engineering_unit"]) != unit(e.get("unit")):
                 continue
-            normalized = " " + words(name) + " "
-            if p["role"] not in ("command", "setpoint") and re.search(
-                r"\b(setpoint|sp|cmd|command|override|raw|manual|limit|threshold|kp|ki)\b",
-                normalized,
-            ):
+            text = id_text + label_text
+            if p["role"] not in ("command", "setpoint") and NON_FEEDBACK.search(text):
                 continue
-            matches = [a for a in aliases if a and " " + a + " " in normalized]
+            if p["role"] == "setpoint" and not re.search(r"\b(setpoint|sp)\b", text):
+                continue
+            matches = [a for a in aliases if f" {a} " in id_text or f" {a} " in label_text]
             if not matches:
                 continue
+            evidence = max(len(a.split()) for a in matches)
+            reasons = ["name: " + max(matches, key=len)]
+            if p["engineering_unit"]:
+                reasons.append("unit " + p["engineering_unit"])
+            if both:
+                evidence += 1
+                reasons.append("equipment in ID and name")
             candidates.append(
                 {
-                    "entity_id": eid,
-                    "label": e.get("label", eid),
+                    "entity_id": e["entity_id"],
+                    "label": e.get("label", e["entity_id"]),
                     "unit": e.get("unit"),
-                    "score": max(len(a.split()) for a in matches),
+                    "score": evidence,
+                    "reasons": reasons,
                 }
             )
         candidates.sort(key=lambda x: (-x["score"], x["entity_id"]))
         if candidates:
+            top = candidates[0]["score"]
             results.append(
                 {
                     "tag": tag,
                     "label": p["label"],
+                    "role": p["role"],
                     "candidates": candidates[:5],
-                    "unique": len(candidates) == 1,
+                    # Unique: one candidate, or one that clearly outranks the rest.
+                    "unique": len(candidates) == 1
+                    or (len(candidates) > 1 and top - candidates[1]["score"] >= 2),
                 }
             )
     # Never suggest the same source as a unique match for two points.
