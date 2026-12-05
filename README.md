@@ -1,6 +1,6 @@
 # BMS Equipment Builder
 
-An admin-only Home Assistant integration for building automation engineering. Version 1.5.1.
+An admin-only Home Assistant integration for building automation engineering. Version 1.5.2.
 
 ## Features
 
@@ -45,6 +45,10 @@ Exports are review-only. No active control, credentials, scans, or field deploym
 - **Diagnostics.** Each equipment is checked against engineering rules using only its bound points: safety statuses active, impossible readings (for example -40 °F from an open sensor), your reviewed alarm limits, command/proof and proof/current disagreements, heat exchangers that cannot reach setpoint with the valve fully open after warm-up or overshoot with the valve open, reversed supply/return temperatures, both lead/lag pumps running, and AHU mixed air outside the outdoor/return range. Findings are review aids; nothing is commanded or alarmed.
 - **Safety coverage.** Shows which independent safety statuses of the template are not mapped yet.
 - **Smart suggestions.** Finds candidate entities for every equipment at once, matching the equipment ID, name or controller reference (set the controller reference when a controller uses its own name, for example CV406), point type and unit. Open an equipment to review and save.
+
+## Automation API (1.5.2)
+
+Administrators can make small, revision-checked changes over the WebSocket API without resending a whole record: `bms_equipment_builder/patch` (`equipment_id`, `expected_revision`, `changes` with `bindings`, `controller`, `location`, `notes` or `lifecycle`) and `bms_equipment_builder/verify_units` (`equipment_id`, `expected_revision`), which verifies only units that match the live entity.
 
 ## Support
 

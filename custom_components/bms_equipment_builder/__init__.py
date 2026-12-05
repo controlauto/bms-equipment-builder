@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 from pathlib import Path
 
@@ -281,6 +282,8 @@ async def async_setup_entry(hass, entry):
             ws_restore_revision,
             ws_points_schedule,
             ws_suggest_all,
+            ws_patch,
+            ws_verify_units,
             ws_save,
             ws_duplicate,
             ws_export,
@@ -832,5 +835,107 @@ async def ws_suggest_all(hass, connection, msg):
         ]
         result = await hass.async_add_executor_job(_suggest_all, inventory, entities)
         connection.send_result(msg["id"], result)
+    except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+PATCH_FIELDS = ("bindings", "controller", "location", "notes", "lifecycle")
+PATCH_BINDING_FIELDS = ("protocol", "entity_id", "settings", "unit_verified", "notes")
+
+
+def apply_patch(record, changes):
+    """Merge a partial change into a saved record; validation happens on save."""
+    if not isinstance(changes, dict) or not changes or set(changes) - set(PATCH_FIELDS):
+        raise ValueError("Patch may only change: " + ", ".join(PATCH_FIELDS))
+    merged = {
+        k: copy.deepcopy(v)
+        for k, v in record.items()
+        if k not in ("revision", "created", "updated")
+    }
+    for tag, change in (changes.get("bindings") or {}).items():
+        if change is None:
+            merged["bindings"].pop(tag, None)
+            continue
+        if not isinstance(change, dict) or set(change) - set(PATCH_BINDING_FIELDS):
+            raise ValueError(f"Invalid binding patch for {tag}")
+        merged["bindings"][tag] = {**merged["bindings"].get(tag, {}), **change}
+    if "controller" in changes:
+        if not isinstance(changes["controller"], dict):
+            raise ValueError("Invalid controller patch")
+        merged["controller"] = {**merged.get("controller", {}), **changes["controller"]}
+    for key in ("location", "notes", "lifecycle"):
+        if key in changes:
+            merged[key] = changes[key]
+    return merged
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/patch",
+        vol.Required("equipment_id"): str,
+        vol.Required("expected_revision"): vol.All(int, vol.Range(min=1)),
+        vol.Required("changes"): dict,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_patch(hass, connection, msg):
+    """Partial update of one equipment (bindings, controller, location, notes, lifecycle)."""
+    try:
+        inventory = _inventory(hass)
+        current = inventory.get(msg["equipment_id"])
+        merged = apply_patch(current, msg["changes"])
+        record = await inventory.save(merged, msg["expected_revision"])
+        user = _user(connection)
+        detail = ", ".join(
+            [f"binding {t}" for t in (msg["changes"].get("bindings") or {})]
+            + [k for k in msg["changes"] if k != "bindings"]
+        )
+        inventory.record_event(f"updated ({detail})", record["id"], user, record["revision"])
+        inventory.remember(record, user)
+        connection.send_result(msg["id"], inventory.summary(record, _live_context(hass, inventory)))
+    except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/verify_units",
+        vol.Required("equipment_id"): str,
+        vol.Required("expected_revision"): vol.All(int, vol.Range(min=1)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_verify_units(hass, connection, msg):
+    """Mark units verified only where the live entity unit equals the template unit."""
+    try:
+        inventory = _inventory(hass)
+        current = inventory.get(msg["equipment_id"])
+        ctx = _live_context(hass, inventory)
+        template = template_by_id(inventory.catalog, current["template_id"])
+        result = readiness(current, template, ctx["entities"], ctx["states"], ctx["shared"])
+        tags = [t for t in result["unit_matches"] if not current["bindings"][t]["unit_verified"]]
+        if not tags:
+            if current["revision"] != msg["expected_revision"]:
+                raise ValueError("Revision conflict. Reload the equipment and try again.")
+            connection.send_result(
+                msg["id"], {"verified": [], "record": inventory.summary(current, ctx)}
+            )
+            return
+        merged = apply_patch(current, {"bindings": {t: {"unit_verified": True} for t in tags}})
+        record = await inventory.save(merged, msg["expected_revision"])
+        user = _user(connection)
+        inventory.record_event(
+            f"units verified against live entities ({len(tags)})",
+            record["id"],
+            user,
+            record["revision"],
+        )
+        inventory.remember(record, user)
+        connection.send_result(
+            msg["id"],
+            {"verified": tags, "record": inventory.summary(record, _live_context(hass, inventory))},
+        )
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)

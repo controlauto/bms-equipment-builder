@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.2
+
+- `patch` WebSocket command: partial, revision-checked update of one equipment (bindings per point,
+  controller, location, notes, lifecycle). Fields not mentioned are kept.
+- `verify_units` WebSocket command: marks `unit_verified` only where the live entity unit equals the
+  template unit, decided by the server from live states; recorded in the activity trail.
+
 ## 1.5.1
 
 Suggestion engine tuned on the first production run:
