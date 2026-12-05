@@ -12,3 +12,4 @@ pythonpath = ["."]
 # HTML template literals read better unwrapped.
 "custom_components/bms_equipment_builder/report.py" = ["E501"]
 "custom_components/bms_equipment_builder/pid.py" = ["E501"]
+"custom_components/bms_equipment_builder/art.py" = ["E501"]
