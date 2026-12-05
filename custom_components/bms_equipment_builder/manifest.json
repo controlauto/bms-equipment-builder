@@ -1,7 +1,9 @@
 {
   "domain": "bms_equipment_builder",
   "name": "BMS Equipment Builder",
-  "version": "1.6.0",
+  "codeowners": [
+    "@controlauto"
+  ],
   "config_flow": true,
   "dependencies": [
     "frontend",
@@ -9,12 +11,10 @@
     "panel_custom",
     "websocket_api"
   ],
-  "iot_class": "local_push",
-  "integration_type": "service",
-  "requirements": [],
-  "codeowners": [
-    "@controlauto"
-  ],
   "documentation": "https://github.com/controlauto/bms-equipment-builder",
-  "issue_tracker": "https://github.com/controlauto/bms-equipment-builder/issues"
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/controlauto/bms-equipment-builder/issues",
+  "requirements": [],
+  "version": "1.6.0"
 }
