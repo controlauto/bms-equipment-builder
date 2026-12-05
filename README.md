@@ -65,6 +65,14 @@ actions:
       message: "{{ trigger.event.data.detail }}"
 ```
 
+### P&ID views and system dashboards
+
+**Create dashboard** on an equipment builds a new monitoring dashboard with a P&ID of the equipment. Every template has its own drawing, and the drawing follows the template's points. Live values sit next to their symbols, trends are under the drawing, and every point is listed below.
+
+If another dashboard already shows the equipment with a local drawing (`/local/...` floorplan card), the Builder reuses that drawing. A value is placed only where that view binds an element to exactly the point's entity. Elements shared by several entities are shown for review in the preview, and you decide whether to place them. The dashboard links back to the original view.
+
+Select two or more equipment in **Equipment Manager → System view** to build one dashboard with an overview and a tab per equipment. You choose the order, and you confirm each connection port to port (for example *HX secondary supply → AHU heating coil supply*). Nothing is ever inferred from names or from being selected together. Without confirmed connections, the equipment is shown grouped.
+
 ### BAS Wire Sheet, dashboards and Node-RED
 
 The device entities are ordinary Home Assistant entities, so they can be used as inputs in BAS Wire Sheet sheets, Lovelace cards, Node-RED flows, template sensors and statistics like any other entity.
@@ -106,7 +114,7 @@ The panel and the Home Assistant entities are available in **English** and **Spa
 
 ## WebSocket API
 
-All commands require an administrator. Main ones: `list`, `save`, `patch` (partial, revision-checked), `verify_units`, `delete`, `duplicate`, `history`, `restore_revision`, `backup`, `import_many` (with `dry_run`), `suggest`, `suggest_all`, `points_schedule`, `activity`, `export`, `validate`, `report`, `monitoring_sheet`. Prefix each with `bms_equipment_builder/`.
+All commands require an administrator. Main ones: `list`, `save`, `patch` (partial, revision-checked), `verify_units`, `delete`, `duplicate`, `history`, `restore_revision`, `backup`, `import_many` (with `dry_run`), `suggest`, `suggest_all`, `points_schedule`, `activity`, `export`, `validate`, `report`, `monitoring_sheet`, `dashboard_preview`, `systems`, `system_save`, `system_delete`, `system_preview`. Prefix each with `bms_equipment_builder/`.
 
 ## Contributing
 
