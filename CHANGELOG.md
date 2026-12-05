@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1
+
+- Preview a native monitoring diagram for any equipment template, with mapped states,
+  explicit unmapped readings and reviewed Recorder trends.
+- Select multiple active records in Equipment Manager to create a combined system overview
+  with an equipment tab per record. Original dashboard links open the existing site views.
+
 ## 1.6.0
 
 Community release: everything the Builder knows is now available across Home Assistant.

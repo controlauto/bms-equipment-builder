@@ -100,3 +100,18 @@ Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [MIT](LICENSE)
+
+## Process and system dashboards
+
+Save an equipment record and choose **Create native dashboard** to preview its process view.
+Map the existing dashboard URL to retain direct access to the original operator graphic.
+**Original view** opens that local operator screen directly. If its configuration contains
+a floorplan card using a local SVG, the preview also includes the original artwork as a
+static reference. Site actions, functions, bindings and stylesheets are not imported.
+The generated live diagram shows the template's monitoring points and the actual states of assigned entities.
+Unmapped points are marked explicitly. Equipment details include the full point schedule.
+
+In Equipment Manager, use **Select for system** on two or more active records, then
+**Preview system P&ID**. The combined overview follows selection order. Each unit also has
+its own detail tab. Confirm creation after reviewing the preview. Equipment selection alone
+does not establish piping connections. Existing dashboard paths are protected against overwrite.

@@ -6,6 +6,8 @@ import re
 
 from .model import clean_record, template_by_id
 
+from .pid import process_card
+
 ALIASES = {
     "SAT": ("sat", "supply air temperature", "supply air temp", "discharge air temperature"),
     "RAT": ("rat", "return air temperature", "return air temp"),
@@ -227,7 +229,7 @@ def suggestions(record, catalog, entities, reserved):
 
 
 def dashboard_config(record, template):
-    """Native Lovelace config: only markdown and history, never controls."""
+    """Native monitoring panel with process graphics and reviewed Recorder history."""
     rows = ["| Point | Live value |", "|---|---|"]
     trend = []
     for p in template["points"]:
@@ -274,15 +276,77 @@ def dashboard_config(record, template):
                 "entities": trend[i : i + 6],
             }
         )
+    diagram = process_card(record, template)
+    panel = [diagram]
+    if url := record.get("dashboard_url"):
+        panel.append({"type": "markdown", "content": f"[Open original equipment view]({url})"})
+    panel.extend(c for c in cards if c["type"] == "history-graph")
     return {
         "views": [
             {
-                "title": "Equipment overview",
+                "title": "P&ID",
                 "path": "overview",
+                "type": "panel",
+                "icon": "mdi:pipe",
+                "cards": [{"type": "vertical-stack", "cards": panel}],
+            },
+            {
+                "title": "Equipment details",
+                "path": "details",
                 "icon": "mdi:factory",
                 "cards": cards,
-            }
+            },
         ]
+    }
+
+
+def system_dashboard(records, catalog):
+    """One system overview, plus the full process view and details of each selected record."""
+    from hashlib import sha256
+
+    ids = [r["id"] for r in records]
+    if len(ids) < 2 or len(set(ids)) != len(ids):
+        raise ValueError("Select at least two distinct equipment records")
+    if any(r["archived"] for r in records):
+        raise ValueError("Archived equipment")
+    overview, views = [], []
+    for record in records:
+        template = template_by_id(catalog, record["template_id"])
+        process, details = dashboard_config(record, template)["views"]
+        pane = process["cards"][0]["cards"]
+        overview.extend(c for c in pane if c["type"] != "history-graph")
+        views.append(
+            {
+                "title": record["name"],
+                "path": "unit-" + record["id"].replace("_", "-"),
+                "type": "panel",
+                "cards": [
+                    {
+                        "type": "vertical-stack",
+                        "cards": [
+                            *pane,
+                            *(c for c in details["cards"] if c["type"] != "history-graph"),
+                        ],
+                    }
+                ],
+            }
+        )
+    digest = sha256("|".join(sorted(ids)).encode()).hexdigest()[:16]
+    return {
+        "title": "System P&ID",
+        "url_path": "bms-system-" + digest,
+        "config": {
+            "views": [
+                {
+                    "title": "System overview",
+                    "path": "overview",
+                    "icon": "mdi:pipe",
+                    "type": "panel",
+                    "cards": [{"type": "vertical-stack", "cards": overview}],
+                },
+                *views,
+            ]
+        },
     }
 
 

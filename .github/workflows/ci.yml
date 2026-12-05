@@ -30,6 +30,8 @@ jobs:
           ruff format --check .
       - name: Panel syntax
         run: node --check custom_components/bms_equipment_builder/frontend/builder.js
+      - name: Original view tests
+        run: node --test tests/original-views.test.mjs
       - name: JSON files
         run: |
           for f in custom_components/bms_equipment_builder/*.json custom_components/bms_equipment_builder/translations/*.json hacs.json; do

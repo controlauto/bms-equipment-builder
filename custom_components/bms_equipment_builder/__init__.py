@@ -31,7 +31,7 @@ from .model import (
     template_by_id,
     utc_now,
 )
-from .wizard import dashboard_config, suggestions, template_sheet
+from .wizard import dashboard_config, suggestions, system_dashboard, template_sheet
 
 DOMAIN = "bms_equipment_builder"
 PANEL = "bms-equipment-builder"
@@ -306,6 +306,7 @@ async def async_setup_entry(hass, entry):
             ws_import_many,
             ws_suggest,
             ws_dashboard_preview,
+            ws_system_dashboard_preview,
             ws_template_sheet,
         ):
             websocket_api.async_register_command(hass, command)
@@ -675,6 +676,24 @@ def ws_dashboard_preview(hass, connection, msg):
                 "config": dashboard_config(record, template),
             },
         )
+    except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/system_dashboard_preview",
+        vol.Required("equipment_ids"): vol.All([str], vol.Length(min=2, max=MAX_EQUIPMENT)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_system_dashboard_preview(hass, connection, msg):
+    try:
+        inventory = _inventory(hass)
+        records = [inventory.get(key) for key in msg["equipment_ids"]]
+        result = await hass.async_add_executor_job(system_dashboard, records, inventory.catalog)
+        connection.send_result(msg["id"], result)
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)
 
