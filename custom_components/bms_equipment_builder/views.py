@@ -467,6 +467,8 @@ def reuse_drawing(source, svg_text, css_text, record, template, accepted=()):
             anchor = "middle"
         elif status in ("verified", "accepted"):
             blank.add(chosen)
+        # Two points on the same element (e.g. a pump's command and proof) are stacked.
+        y += 24 * sum(1 for a in anchors.values() if a.get("element") == chosen)
         anchors[tag] = {
             "tag": tag,
             "label": p["label"],

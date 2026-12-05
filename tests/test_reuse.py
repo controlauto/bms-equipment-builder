@@ -118,6 +118,14 @@ def test_reuse_places_only_verified_points():
     assert d["source"] == {"link": "/lovelace/hx-9", "title": "HX-9"}
 
 
+def test_points_sharing_an_element_are_stacked():
+    r = record()
+    r["bindings"]["PUMP_A_CMD"] = {"entity_id": "binary_sensor.hx9_pa_cmd"}
+    a = views.reuse_drawing(source(), SVG, None, r, HX)["anchors"]
+    assert a["PUMP_A_CMD"]["element"] == a["PUMP_A_PROOF"]["element"] == "pump1"
+    assert a["PUMP_A_PROOF"]["y"] - a["PUMP_A_CMD"]["y"] == 24
+
+
 def test_candidate_is_placed_once_accepted():
     d = views.reuse_drawing(source(), SVG, None, record(), HX, accepted={"PUMP_A_PROOF"})
     assert d["anchors"]["PUMP_A_PROOF"]["status"] == "accepted"
