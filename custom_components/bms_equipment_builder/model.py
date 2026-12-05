@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import csv
 import io
 import json
 import math
@@ -236,7 +237,103 @@ def clean_record(record, catalog):
     }
 
 
-def readiness(record, template, entities=None):
+STALE_SECONDS = 3600
+# Points that are legitimately shared by several equipment records (one building sensor).
+SHARED_TAGS = frozenset({"OAT"})
+OFFLINE_STATES = ("unavailable", "unknown")
+
+
+def normalize_unit(value):
+    return str(value or "").strip().lower().replace("₂", "2").replace(" ", "")
+
+
+def live_checks(record, template, states=None, shared=None):
+    """Live point health, unit comparison and duplicate bindings.
+
+    states: {entity_id: {"state", "unit", "age"}} for bound entities that exist.
+    shared: {entity_id: [(equipment_id, tag), ...]} over active saved records.
+    """
+    states = states or {}
+    shared = shared or {}
+    issues, unit_matches = [], []
+    health = {"online": 0, "offline": 0, "stale": 0}
+    seen = {}
+    for point in template["points"]:
+        tag = point["tag"]
+        entity = record["bindings"].get(tag, {}).get("entity_id")
+        if not entity:
+            continue
+        if entity in seen:
+            issues.append(
+                {
+                    "point": tag,
+                    "status": "review",
+                    "message": f"Same entity is also bound to {seen[entity]} in this equipment",
+                }
+            )
+        seen.setdefault(entity, tag)
+        others = [
+            f"{eq}/{other_tag}"
+            for eq, other_tag in shared.get(entity, [])
+            if eq != record["id"] and (other_tag != tag or tag not in SHARED_TAGS)
+        ]
+        if others:
+            issues.append(
+                {
+                    "point": tag,
+                    "status": "review",
+                    "message": "Entity is also bound to " + ", ".join(sorted(others)[:5]),
+                }
+            )
+        live = states.get(entity)
+        if live is None:
+            continue
+        if live["state"] in OFFLINE_STATES:
+            health["offline"] += 1
+            issues.append(
+                {"point": tag, "status": "offline", "message": f"Entity is {live['state']}"}
+            )
+            continue
+        if (
+            point["data_type"] == "analog"
+            and point["role"] not in ("setpoint", "command")
+            and live.get("age") is not None
+            and live["age"] > STALE_SECONDS
+        ):
+            health["stale"] += 1
+            issues.append(
+                {
+                    "point": tag,
+                    "status": "stale",
+                    "message": f"No update for {int(live['age'] // 60)} min",
+                }
+            )
+        else:
+            health["online"] += 1
+        expected = point["engineering_unit"]
+        if expected and live.get("unit") is None and point["data_type"] == "analog":
+            issues.append(
+                {
+                    "point": tag,
+                    "status": "review",
+                    "message": f"Entity reports no unit; template expects {expected}",
+                }
+            )
+        elif expected and live.get("unit") is not None:
+            if normalize_unit(live["unit"]) == normalize_unit(expected):
+                unit_matches.append(tag)
+            else:
+                issues.append(
+                    {
+                        "point": tag,
+                        "status": "review",
+                        "message": f"Entity reports {live['unit']}; template expects {expected}",
+                    }
+                )
+    return {"issues": issues, "health": health, "unit_matches": unit_matches}
+
+
+def readiness(record, template, entities=None, states=None, shared=None):
     mapped = 0
     known = 0
     issues = []
@@ -324,10 +421,14 @@ def readiness(record, template, entities=None):
                         "message": "SNMP OID must be numeric dotted notation",
                     }
                 )
+    live = live_checks(record, template, states, shared)
+    issues.extend(live["issues"])
     passed = sum(
         record.get("checks", {}).get(t["id"], {}).get("result") == "pass" for t in template["tests"]
     )
     return {
+        "health": live["health"],
+        "unit_matches": live["unit_matches"],
         "mapped": mapped,
         "total": len(template["points"]),
         "known_entities": known,
@@ -715,6 +816,69 @@ def simulation_sheet(catalog, block_type, inputs, params, sheet_id):
         "blocks": blocks,
         "wires": wires,
     }
+
+
+SCHEDULE_COLUMNS = (
+    "equipment_id",
+    "equipment_name",
+    "location",
+    "template",
+    "tag",
+    "label",
+    "data_type",
+    "role",
+    "expected_unit",
+    "protocol",
+    "entity_id",
+    "live_state",
+    "live_unit",
+    "unit_verified",
+    "point_status",
+)
+
+
+def _cell(value):
+    """Plain-text CSV cell; neutralise spreadsheet formulas (CSV injection)."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def points_schedule(items, catalog, states, shared=None):
+    """One row per template point of every active equipment record, as CSV text."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(SCHEDULE_COLUMNS)
+    for record in sorted(items, key=lambda r: r["id"]):
+        if record["archived"]:
+            continue
+        template = template_by_id(catalog, record["template_id"])
+        result = readiness(record, template, set(states), states, shared)
+        status = {}
+        for issue in result["issues"]:
+            status.setdefault(issue["point"], []).append(issue["message"])
+        for point in template["points"]:
+            binding = record["bindings"].get(point["tag"], {})
+            entity = binding.get("entity_id", "")
+            live = states.get(entity, {}) if entity else {}
+            row = (
+                record["id"],
+                record["name"],
+                record["location"],
+                template["name"],
+                point["tag"],
+                point["label"],
+                point["data_type"],
+                point["role"],
+                point["engineering_unit"] or "",
+                binding.get("protocol", record["protocol"]) if binding else record["protocol"],
+                entity,
+                live.get("state", ""),
+                live.get("unit") or "",
+                "yes" if binding.get("unit_verified") else "no",
+                "; ".join(status.get(point["tag"], ["OK"])),
+            )
+            writer.writerow([_cell(value) for value in row])
+    return buffer.getvalue()
 
 
 def import_equipment(content, kind, catalog):
