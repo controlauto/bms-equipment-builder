@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0
+
+- Live point health: the equipment list shows how many mapped points are offline
+  (`unavailable`/`unknown`) or stale (analog feedback without a report for over 1 hour; setpoints
+  and commands are never marked stale). Details appear as review items.
+- Unit check against the live entity: flags a unit different from the template (for example °C
+  instead of °F) or an analog entity that reports no unit.
+- One-click review aid: "Mark N matching units as verified" sets `unit_verified` only where the
+  live unit equals the template unit; the change stays in the editor until it is saved.
+- Duplicate binding detection: an entity bound twice in one equipment, or to another equipment's
+  point, is flagged. One outdoor-air sensor shared as OAT by several units is expected and not
+  flagged.
+- Revision history: the last 10 saved revisions of each equipment are kept in a separate store
+  (existing records get a baseline on first start). Any earlier revision can be restored as a new
+  revision, and a deleted equipment can be re-created from its history.
+- Points schedule: download every active equipment point with its binding, live value, units and
+  review status as CSV (spreadsheet formulas are neutralised).
+
 ## 1.3.0
 
 - Preserve invalid inventory entries in Store v1 and list them separately, with the reason, for

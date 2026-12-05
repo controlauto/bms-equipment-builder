@@ -1,6 +1,6 @@
 # BMS Equipment Builder
 
-An admin-only Home Assistant integration for building automation engineering. Version 1.3.0.
+An admin-only Home Assistant integration for building automation engineering. Version 1.4.0.
 
 ## Features
 
@@ -31,6 +31,14 @@ Exports are review-only. No active control, credentials, scans, or field deploym
 - **Backup and restore.** *Download inventory backup* saves every record, plus quarantined entries for reference. Importing the backup file restores only records that are missing. Keep backups private: they contain site data.
 - **Diagnostics.** Settings → Devices & services → BMS Equipment Builder → Download diagnostics gives counts, quarantine reasons and recent actions without names, locations, notes, bindings or user names.
 - **Rollback to 1.2.0.** Inventory records keep the 1.2.0 format. Delete quarantined entries before downgrading: 1.2.0 cannot load a store that contains them.
+
+## Live review (1.4)
+
+- **Point health.** The equipment list tags equipment with offline (`unavailable`/`unknown`) or stale points. Stale means an analog feedback point has not reported for more than an hour; setpoints and commands are never marked stale.
+- **Units.** Review items flag a live unit that differs from the template, or an analog entity without a unit. In Review & Export, *Mark N matching units as verified* marks only the points whose live unit matches; save the equipment to keep it.
+- **Duplicate bindings.** An entity bound twice in the same equipment, or used by another equipment for a different purpose, is a review item. A shared outdoor-air sensor bound as OAT on several units is expected.
+- **Revision history.** *History* on each row lists the last 10 saved revisions. *Restore* saves an earlier revision as a new one; the current revision stays in the history. A deleted equipment can be re-created the same way.
+- **Points schedule.** *Points schedule (CSV)* downloads every point of every active equipment with binding, live value, units and review status.
 
 ## Support
 

@@ -12,6 +12,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .catalog import VERSION, load_catalog
 from .model import (
@@ -19,6 +20,7 @@ from .model import (
     clone_record,
     export_bundle,
     import_equipment,
+    points_schedule,
     readiness,
     simulation_sheet,
     template_by_id,
@@ -34,6 +36,7 @@ MAX_EQUIPMENT = 500
 AUDIT_MAX = 200
 ISSUE_QUARANTINE = "quarantined_equipment"
 BACKUP_SCHEMA = "bms-equipment-inventory/1"
+HISTORY_MAX = 10
 
 
 class Inventory:
@@ -42,11 +45,13 @@ class Inventory:
         self.store = Store(hass, 1, f"{DOMAIN}.inventory")
         # Separate store: inventory records keep their 1.2.0 shape, so a rollback still loads.
         self.audit_store = Store(hass, 1, f"{DOMAIN}.audit")
+        self.history_store = Store(hass, 1, f"{DOMAIN}.history")
         self.catalog = catalog
         self.items = {}
         self.quarantine = {}
         self.quarantine_reasons = {}
         self.audit = []
+        self.history = {}
         self.lock = asyncio.Lock()
 
     async def load_audit(self):
@@ -89,6 +94,45 @@ class Inventory:
                 "ids": ", ".join(ids[:10]) + (" …" if len(ids) > 10 else ""),
             },
         )
+
+    async def load_history(self):
+        data = await self.history_store.async_load()
+        if isinstance(data, dict) and isinstance(data.get("equipment"), dict):
+            self.history = {
+                key: [e for e in entries if isinstance(e, dict) and "record" in e][-HISTORY_MAX:]
+                for key, entries in data["equipment"].items()
+                if isinstance(entries, list)
+            }
+        # Baseline: every record has at least its current revision on file.
+        for key, record in self.items.items():
+            if not any(e.get("revision") == record["revision"] for e in self.history.get(key, [])):
+                self.remember(record, "baseline")
+
+    @callback
+    def remember(self, record, user):
+        """Keep a snapshot of a saved revision (last HISTORY_MAX per equipment)."""
+        entry = {"revision": record["revision"], "saved": record["updated"], "user": user}
+        entries = [
+            e for e in self.history.get(record["id"], []) if e["revision"] != entry["revision"]
+        ]
+        self.history[record["id"]] = [*entries, {**entry, "record": dict(record)}][-HISTORY_MAX:]
+        orphans = sorted(
+            (k for k in self.history if k not in self.items),
+            key=lambda k: self.history[k][-1]["saved"],
+        )
+        for key in orphans[: max(0, len(self.history) - MAX_EQUIPMENT - 100)]:
+            del self.history[key]
+        self.history_store.async_delay_save(lambda: {"equipment": self.history}, 2)
+
+    def snapshot(self, equipment_id, revision):
+        for entry in self.history.get(equipment_id, []):
+            if entry["revision"] == revision:
+                return {
+                    k: v
+                    for k, v in entry["record"].items()
+                    if k not in ("revision", "created", "updated")
+                }
+        raise ValueError("Revision not found in history")
 
     def backup(self):
         return {
@@ -201,12 +245,12 @@ class Inventory:
             raise ValueError("Equipment not found")
         return record
 
-    def summary(self, record, entity_ids):
+    def summary(self, record, ctx):
         template = template_by_id(self.catalog, record["template_id"])
         return {
             **record,
             "template_name": template["name"],
-            "readiness": readiness(record, template, entity_ids),
+            "readiness": readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"]),
         }
 
 
@@ -217,6 +261,7 @@ async def async_setup_entry(hass, entry):
         inventory = Inventory(hass, catalog)
         await inventory.load()
         await inventory.load_audit()
+        await inventory.load_history()
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
         )
@@ -228,6 +273,9 @@ async def async_setup_entry(hass, entry):
             ws_delete,
             ws_backup,
             ws_activity,
+            ws_history,
+            ws_restore_revision,
+            ws_points_schedule,
             ws_save,
             ws_duplicate,
             ws_export,
@@ -299,6 +347,34 @@ def _entity_ids(hass):
     return set(hass.states.async_entity_ids())
 
 
+def _live_context(hass, inventory, extra=None):
+    """Entity ids, live state of bound entities and bindings shared across equipment."""
+    shared = {}
+    for item in inventory.items.values():
+        if item["archived"]:
+            continue
+        for tag, binding in item["bindings"].items():
+            if binding.get("entity_id"):
+                shared.setdefault(binding["entity_id"], []).append((item["id"], tag))
+    now = dt_util.utcnow()
+    states = {}
+    for record in [*inventory.items.values(), *([extra] if extra else [])]:
+        for binding in record["bindings"].values():
+            entity = binding.get("entity_id")
+            if not entity or entity in states:
+                continue
+            state = hass.states.get(entity)
+            if state is None:
+                continue
+            reported = getattr(state, "last_reported", None) or state.last_updated
+            states[entity] = {
+                "state": state.state,
+                "unit": state.attributes.get("unit_of_measurement"),
+                "age": (now - reported).total_seconds(),
+            }
+    return {"entities": _entity_ids(hass), "states": states, "shared": shared}
+
+
 def _error(connection, message, exc):
     connection.send_error(message["id"], "invalid", str(exc))
 
@@ -319,12 +395,12 @@ def ws_catalog(hass, connection, msg):
 def ws_list(hass, connection, msg):
     try:
         inventory = _inventory(hass)
-        ids = _entity_ids(hass)
+        ctx = _live_context(hass, inventory)
         items = sorted(inventory.items.values(), key=lambda item: item["name"].casefold())
         connection.send_result(
             msg["id"],
             {
-                "items": [inventory.summary(item, ids) for item in items],
+                "items": [inventory.summary(item, ctx) for item in items],
                 "count": len(items),
                 "quarantined": [
                     {
@@ -361,7 +437,8 @@ async def ws_save(hass, connection, msg):
         else:
             action = "updated"
         inventory.record_event(action, record["id"], _user(connection), record["revision"])
-        connection.send_result(msg["id"], inventory.summary(record, _entity_ids(hass)))
+        inventory.remember(record, _user(connection))
+        connection.send_result(msg["id"], inventory.summary(record, _live_context(hass, inventory)))
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)
 
@@ -386,7 +463,8 @@ async def ws_duplicate(hass, connection, msg):
         inventory.record_event(
             "duplicated from " + msg["equipment_id"], saved["id"], _user(connection), 1
         )
-        connection.send_result(msg["id"], inventory.summary(saved, _entity_ids(hass)))
+        inventory.remember(saved, _user(connection))
+        connection.send_result(msg["id"], inventory.summary(saved, _live_context(hass, inventory)))
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)
 
@@ -417,7 +495,10 @@ def ws_validate(hass, connection, msg):
         inventory = _inventory(hass)
         record = clean_record(msg["equipment"], inventory.catalog)
         template = template_by_id(inventory.catalog, record["template_id"])
-        connection.send_result(msg["id"], readiness(record, template, _entity_ids(hass)))
+        ctx = _live_context(hass, inventory, record)
+        connection.send_result(
+            msg["id"], readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"])
+        )
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)
 
@@ -482,6 +563,7 @@ async def ws_import_many(hass, connection, msg):
         if result["saved"]:
             for equipment_id in result["ids"]:
                 inventory.record_event("imported", equipment_id, _user(connection), 1)
+                inventory.remember(inventory.items[equipment_id], _user(connection))
         connection.send_result(msg["id"], result)
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)
@@ -614,4 +696,86 @@ def ws_activity(hass, connection, msg):
         events = _inventory(hass).audit[-msg["limit"] :]
         connection.send_result(msg["id"], {"events": list(reversed(events))})
     except ValueError as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): DOMAIN + "/history", vol.Required("equipment_id"): str}
+)
+@websocket_api.require_admin
+@callback
+def ws_history(hass, connection, msg):
+    """Saved revisions of one equipment record, newest first (no record bodies)."""
+    try:
+        inventory = _inventory(hass)
+        current = inventory.items.get(msg["equipment_id"])
+        entries = inventory.history.get(msg["equipment_id"], [])
+        connection.send_result(
+            msg["id"],
+            {
+                "equipment_id": msg["equipment_id"],
+                "current_revision": current["revision"] if current else None,
+                "revisions": [
+                    {
+                        "revision": e["revision"],
+                        "saved": e["saved"],
+                        "user": e["user"],
+                        "name": e["record"].get("name", ""),
+                        "archived": e["record"].get("archived", False),
+                        "mapped": sum(
+                            1
+                            for b in e["record"].get("bindings", {}).values()
+                            if b.get("entity_id")
+                        ),
+                    }
+                    for e in reversed(entries)
+                ],
+            },
+        )
+    except ValueError as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/restore_revision",
+        vol.Required("equipment_id"): str,
+        vol.Required("revision"): vol.All(int, vol.Range(min=1)),
+        vol.Required("expected_revision"): vol.All(int, vol.Range(min=0)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_restore_revision(hass, connection, msg):
+    """Save an earlier revision as a new revision; a deleted record is re-created."""
+    try:
+        inventory = _inventory(hass)
+        content = inventory.snapshot(msg["equipment_id"], msg["revision"])
+        record = await inventory.save(content, msg["expected_revision"])
+        user = _user(connection)
+        inventory.record_event(
+            f"reverted to rev {msg['revision']}", record["id"], user, record["revision"]
+        )
+        inventory.remember(record, user)
+        connection.send_result(msg["id"], inventory.summary(record, _live_context(hass, inventory)))
+    except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/points_schedule"})
+@websocket_api.require_admin
+@callback
+def ws_points_schedule(hass, connection, msg):
+    """Points schedule of every active record as CSV text, with live values."""
+    try:
+        inventory = _inventory(hass)
+        ctx = _live_context(hass, inventory)
+        content = points_schedule(
+            inventory.items.values(), inventory.catalog, ctx["states"], ctx["shared"]
+        )
+        stamp = dt_util.now().strftime("%Y-%m-%d")
+        connection.send_result(
+            msg["id"], {"filename": f"bms-points-schedule-{stamp}.csv", "content": content}
+        )
+    except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)

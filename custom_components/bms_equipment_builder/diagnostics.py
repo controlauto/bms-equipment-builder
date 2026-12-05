@@ -38,6 +38,10 @@ async def async_get_config_entry_diagnostics(hass, entry):
             {"id": key, "reason": inventory.quarantine_reasons.get(key, "")}
             for key in sorted(inventory.quarantine)
         ],
+        "history": {
+            "equipment": len(inventory.history),
+            "snapshots": sum(len(entries) for entries in inventory.history.values()),
+        },
         "activity": {
             "retained": len(inventory.audit),
             "limit": AUDIT_MAX,
