@@ -1,6 +1,8 @@
 """1.10.0: individual P&ID views for every template (synthetic equipment only)."""
 
+import base64
 import json
+import re
 import xml.dom.minidom
 
 import pytest
@@ -70,7 +72,7 @@ def test_water_to_water_hx_has_two_water_circuits_and_no_steam():
 )
 def test_pump_stations_draw_pumps_in_parallel(template_id, pumps):
     drawing = render(rec(template_id), tpl(template_id))
-    assert drawing["svg"].count('data-pump="pump_') == pumps
+    assert drawing["svg"].count('data-art="pump_') == pumps
     xs = {s["x"] for s in drawing["symbols"].values()}
     assert len(xs) == 1  # same column: in parallel between the two headers
 
@@ -83,8 +85,13 @@ def test_steam_hx_acceptance():
     r["trend_points"] = ["SWT", "RWT", "VALVE_CMD"]
     drawing = views.generic_drawing(r, t)
     svg = drawing["svg"]
-    assert 'class="pipe steam" d="M1170 120 H640 V250"' in svg  # steam line through the valve
-    assert '<g class="valve"><path class="vbody" d="M626 164' in svg  # valve body at x=640
+    steam = re.search(r'class="pipe steam" d="M1170 110 H([\d.]+) V([\d.]+)"', svg)
+    assert steam, "steam line from the supply into the shell"
+    vx = float(steam.group(1))
+    body = re.search(r'<g class="valve"><path class="vbody" d="M([\d.]+) ([\d.]+)', svg)
+    assert float(body.group(1)) + 14 == vx  # valve body centred on the steam line
+    assert 110 < float(body.group(2)) + 16 < float(steam.group(2))  # between header and shell
+    assert 'class="art hx"' in svg  # shell-and-tube exchanger
     assert 'class="pipe condensate"' in svg and 'class="trap"' in svg
     a = drawing["anchors"]
     assert a["VALVE_CMD"]["label"] == "Valve command"
@@ -161,3 +168,51 @@ def test_ports_follow_variants():
     assert steam["steam_in"]["medium"] == "steam"
     assert steam["condensate_out"]["medium"] == "condensate"
     assert steam["secondary_supply_out"]["direction"] == "out"
+
+
+def _decode(uri):
+    return base64.b64decode(uri.split(",", 1)[1]).decode()
+
+
+def test_running_and_fault_looks_come_only_from_proof_and_fault():
+    t = tpl("pump_duplex")
+    r = rec(t["id"], "P1_CMD", "P1_PROOF", "P1_FAULT", "P2_CMD")
+    elements = views.overlay(views.generic_drawing(r, t), views.bindings_of(r, t))
+    looks = [e for e in elements if e["type"] == "conditional"]
+    assert [c["conditions"][0]["entity"] for c in looks] == [
+        "sensor.unit_1_p1_proof",
+        "sensor.unit_1_p1_fault",
+    ]
+    run, fault = (_decode(c["elements"][0]["image"]) for c in looks)
+    assert 'class="art run"' in run and 'class="art fault"' in fault
+    assert 'viewBox="0 0 ' in run and 'width="' in run  # intrinsic size, origin at 0,0
+    for c in looks:
+        el = c["elements"][0]
+        assert el["type"] == "image" and el["tap_action"] == {"action": "none"}
+        assert el["style"]["transform"] == "translate(-50%, -50%)"
+
+
+def test_symbols_are_detailed_artwork():
+    svg = render(rec("hx_steam"), tpl("hx_steam"))["svg"]
+    for part in (
+        'class="cast"',
+        'class="motor"',
+        'class="guard"',
+        'class="eye"',
+        'class="tube"',
+        'class="baffle"',
+        'class="saddle"',
+    ):
+        assert part in svg, part
+    assert 'class="prop"' in render(rec("tower_single"), tpl("tower_single"))["svg"]
+    assert 'class="ring"' in render(rec("ahu_cool"), tpl("ahu_cool"))["svg"]
+
+
+def test_preview_marks_only_mapped_points():
+    t = tpl("hx_steam")
+    r = rec(t["id"], "SWT")
+    d = views.generic_drawing(r, t)
+    assert d["anchors"]["SWT"]["status"] == "template"
+    assert d["anchors"]["VALVE_FB"]["status"] == "unmapped"
+    preview = _decode(views.preview_svg(d))
+    assert ">SWT<" in preview and ">VALVE_FB<" not in preview

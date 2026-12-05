@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.1
+
+- **Detailed equipment artwork** in generated P&IDs:
+  - pumps: end-suction pump on a baseplate with volute, impeller window, bolted flanges, bearing frame, coupling guard and TEFC motor with fins, terminal box and fan cover;
+  - fans: centrifugal fan with scroll housing, wheel, belt drive and spring isolators; cooling towers get an axial fan stack;
+  - heat exchangers: shell-and-tube with channel heads, girth flanges, saddles, nozzles and a cut-away of tubes and baffles.
+- Pump branches show an isolation valve on the suction and a check valve on the discharge. Steam enters the top shell nozzle through the control valve, and condensate leaves the bottom nozzle through the trap.
+- **Run and fault looks**: while a mapped run proof is on, the pump or fan is redrawn in green; while a mapped fault is on, in red. This uses a native conditional image, so a command alone never turns a symbol green.
+- Subtle drawing grid, as in hand-made BMS drawings.
+
 ## 1.10.0
 
 - **P&ID view per equipment** for all 26 templates. The drawing follows the template's own

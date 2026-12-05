@@ -19,7 +19,7 @@ from html import escape
 import re
 import xml.etree.ElementTree as ET
 
-from . import pid
+from . import art, pid
 
 READ_DOMAINS = ("sensor.", "binary_sensor.")
 LABEL_STYLE = {
@@ -86,6 +86,32 @@ def _status_icon(entity_id, x, y, width, height, icon, color, title):
     }
 
 
+def _symbol_look(sym, state, entity, title, width, height):
+    """The symbol redrawn in its run or fault look, shown only while the entity is on."""
+    look = art.symbol_overlay(sym["kind"], state, sym.get("scale", 1.0), sym.get("mirror", False))
+    cx = sym["x"] + look["x0"] + look["w"] / 2
+    cy = sym["y"] + look["y0"] + look["h"] / 2
+    return {
+        "type": "conditional",
+        "conditions": [{"condition": "state", "entity": entity, "state": "on"}],
+        "elements": [
+            {
+                "type": "image",
+                "image": look["image"],
+                "title": title,
+                "style": {
+                    "left": _pct(cx, width),
+                    "top": _pct(cy, height),
+                    "width": _pct(look["w"], width),
+                    "transform": "translate(-50%, -50%)",
+                    "pointer-events": "none",
+                },
+                **tap(None),
+            }
+        ],
+    }
+
+
 def overlay(drawing, bindings):
     """picture-elements elements for a drawing: state labels on anchors and status icons."""
     w, h = drawing["width"], drawing["height"]
@@ -98,32 +124,21 @@ def overlay(drawing, bindings):
     for sym in drawing.get("symbols", {}).values():
         proof = bindings.get(sym.get("proof") or "")
         fault = bindings.get(sym.get("fault") or "")
-        if proof:  # running is shown only from a mapped run proof, never from a command
-            elements.append(
-                _status_icon(
-                    proof,
-                    sym["x"] + 26,
-                    sym["y"] - 26,
-                    w,
-                    h,
-                    "mdi:check-circle",
-                    "#34d399",
-                    "Run proof on",
+        looks = [(proof, "run", "Run proof on"), (fault, "fault", "Fault")]
+        for entity, state, title in looks:
+            if not entity:  # running only from a mapped run proof, never from a command
+                continue
+            if sym.get("kind") in art.BOXES:
+                elements.append(_symbol_look(sym, state, entity, title, w, h))
+            else:
+                icon, color, dx = (
+                    ("mdi:check-circle", "#34d399", 26)
+                    if state == "run"
+                    else ("mdi:alert-circle", "#f87171", -26)
                 )
-            )
-        if fault:
-            elements.append(
-                _status_icon(
-                    fault,
-                    sym["x"] - 26,
-                    sym["y"] - 26,
-                    w,
-                    h,
-                    "mdi:alert-circle",
-                    "#f87171",
-                    "Fault",
+                elements.append(
+                    _status_icon(entity, sym["x"] + dx, sym["y"] - 26, w, h, icon, color, title)
                 )
-            )
     return elements
 
 
@@ -200,7 +215,7 @@ def equipment_cards(record, template, drawing, source=None):
 def generic_drawing(record, template):
     drawing = pid.render(record, template)
     for a in drawing["anchors"].values():
-        a["status"] = "template"
+        a["status"] = "template" if a.get("entity_id") else "unmapped"
     drawing["image"] = data_uri(drawing["svg"])
     return drawing
 

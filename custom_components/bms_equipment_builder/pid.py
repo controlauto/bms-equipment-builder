@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from html import escape
 
+from . import art
+
 W, H = 1200, 700
 SLOT_TOP = 584
 BG = "#0d151d"
@@ -145,49 +147,59 @@ class Sheet:
         if name:
             self.text(x + (52 if vertical else 24), y - (0 if vertical else 34), name, "etag")
 
+    def check_valve(self, x, y, vertical=False):
+        """Swing check valve (flow left to right, or bottom to top when vertical)."""
+        rot = ' transform="rotate(-90 %s %s)"' % (x, y) if vertical else ""
+        self.add(
+            f'<g class="cv"{rot}><path class="cvf" d="M{x - 13} {y - 10} L{x} {y} L{x - 13} {y + 10} Z"/>'
+            f'<path d="M{x + 13} {y - 10} L{x} {y} L{x + 13} {y + 10} Z"/></g>'
+        )
+
+    def gate_valve(self, x, y, vertical=False):
+        if vertical:
+            body = f"M{x - 10} {y - 12} L{x + 10} {y + 12} H{x - 10} L{x + 10} {y - 12} Z"
+            stem = f'<line x1="{x}" y1="{y}" x2="{x + 18}" y2="{y}"/><line x1="{x + 18}" y1="{y - 8}" x2="{x + 18}" y2="{y + 8}"/>'
+        else:
+            body = f"M{x - 12} {y - 10} L{x + 12} {y + 10} V{y - 10} L{x - 12} {y + 10} Z"
+            stem = f'<line x1="{x}" y1="{y}" x2="{x}" y2="{y - 18}"/><line x1="{x - 8}" y1="{y - 18}" x2="{x + 8}" y2="{y - 18}"/>'
+        self.add(f'<g class="cv"><path d="{body}"/>{stem}</g>')
+
     def trap(self, x, y):
         self.add(
             f'<g class="trap"><rect x="{x - 14}" y="{y - 14}" width="28" height="28" rx="3"/>'
             f'<text x="{x}" y="{y + 5}">T</text></g>'
         )
 
-    def pump(self, x, y, key, name, cmd=None, proof=None, fault=None, amps=None):
-        """Centrifugal pump. Running is shown only from a mapped run proof, never a command."""
-        self.add(
-            f'<g class="pump" data-pump="{_e(key)}"><circle class="casing" cx="{x}" cy="{y}" '
-            f'r="24"/><path class="impeller" d="M{x - 12} {y + 16} L{x + 22} {y - 8}"/>'
-            f'<path class="outlet" d="M{x} {y - 24} H{x + 26}"/></g>'
-        )
-        self.text(x, y + 44, name, "ptag", "middle")
+    def _machine(self, kind, x, y, key, name, cmd, proof, fault, scale, mirror, label_dy):
+        body = {"pump": art.pump_body, "fan": art.fan_body, "axial": art.axial_body}[kind]()
+        self.add(art.place(body, x, y, scale, mirror, "idle", key))
+        if name:
+            self.text(x, y + label_dy, name, "ptag", "middle")
         self.symbols[key] = {
-            "kind": "pump",
+            "kind": kind,
             "x": x,
             "y": y,
+            "scale": scale,
+            "mirror": mirror,
             "proof": proof if proof in self.points else None,
             "command": cmd if cmd in self.points else None,
             "fault": fault if fault in self.points else None,
         }
 
-    def fan(self, x, y, key, name, cmd=None, proof=None, fault=None):
-        self.add(
-            f'<g class="fan" data-fan="{_e(key)}"><circle class="casing" cx="{x}" cy="{y}" r="30"/>'
-            + "".join(
-                f'<path class="blade" transform="rotate({a} {x} {y})" '
-                f'd="M{x} {y} q8 -14 0 -26 q-8 12 0 26z"/>'
-                for a in (0, 120, 240)
-            )
-            + "</g>"
-        )
+    def pump(self, x, y, key, name, cmd=None, proof=None, fault=None, scale=0.8, mirror=False):
+        """End-suction pump; (x, y) = volute. Suction on the left (right if mirrored), discharge
+        up. Running is shown only from a mapped run proof, never from a command."""
+        self._machine("pump", x, y, key, name, cmd, proof, fault, scale, mirror, 62 * scale + 14)
+        side = 1 if mirror else -1
+        return {"suction": (x + side * 40 * scale, y), "discharge": (x, y - 57 * scale)}
+
+    def fan(self, x, y, key, name, cmd=None, proof=None, fault=None, scale=0.55, mirror=False):
+        self._machine("fan", x, y, key, name, cmd, proof, fault, scale, mirror, 100 * scale + 14)
+
+    def axial(self, x, y, key, name, cmd=None, proof=None, fault=None, scale=1.0):
+        self._machine("axial", x, y, key, "", cmd, proof, fault, scale, False, 0)
         if name:
-            self.text(x, y + 50, name, "ptag", "middle")
-        self.symbols[key] = {
-            "kind": "fan",
-            "x": x,
-            "y": y,
-            "proof": proof if proof in self.points else None,
-            "command": cmd if cmd in self.points else None,
-            "fault": fault if fault in self.points else None,
-        }
+            self.text(x + 84 * scale, y - 4, name, "ptag")
 
     def coil(self, x, y, kind, name):
         color = {"heat": "#a6553f", "cool": "#3997c6", "steam": "#a6763f"}[kind]
@@ -273,8 +285,11 @@ class Sheet:
         return (
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" '
             f'class="pidsvg" font-family="Roboto, Segoe UI, sans-serif">'
-            f"<style>{CSS}</style>"
+            f"<style>{CSS}{art.ART_CSS}</style>{art.DEFS}"
             f'<rect class="bg" x="0" y="0" width="{W}" height="{height}"/>'
+            f'<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">'
+            f'<path d="M40 0 H0 V40" fill="none" stroke="#132030" stroke-width="1"/></pattern>'
+            f'<rect x="0" y="0" width="{W}" height="{height}" fill="url(#grid)" opacity=".55"/>'
             f'<text class="title" x="28" y="40">{_e(title)}</text>'
             f'<text class="sub" x="28" y="62">Generated P&amp;ID · monitoring only · values live '
             f"in Home Assistant</text>"
@@ -296,6 +311,8 @@ CSS = """
 .sig{fill:none;stroke:#6b7f93;stroke-width:1.5;stroke-dasharray:5 4}
 .valve .vbody{fill:#1b2733;stroke:#cbd5e1;stroke-width:2;stroke-linejoin:round}
 .valve .stem{stroke:#cbd5e1;stroke-width:2.5}.valve .act{fill:#1b2733;stroke:#cbd5e1;stroke-width:2}
+.cv path,.cv line{fill:#0d151d;stroke:#7d8fa1;stroke-width:2}.cv .cvf{fill:#7d8fa1}
+.sidelbl{fill:#6b7f93;font-size:10px;font-weight:700;letter-spacing:.08em}
 .trap rect{fill:#0d151d;stroke:#7d8fa1;stroke-width:2}.trap text{fill:#9fb0c0;font-size:13px;text-anchor:middle;font-weight:700}
 .pump .casing,.fan .casing{fill:#1b2733;stroke:#6f8899;stroke-width:2.5}
 .pump .impeller,.pump .outlet{stroke:#6f8899;stroke-width:3;fill:none}
@@ -317,69 +334,81 @@ def _hx(s):
     steam = tid == "hx_steam"
     water = tid == "hx_water"
     primary = "steam" if steam else "hot_water" if water else "primary"
-    # Heat exchanger shell
-    s.vessel(470, 250, 260, 110, "")
-    s.text(690, 392, "Heat exchanger", "etag", "start")
-    s.text(600, 276, "TUBES · SECONDARY WATER", "lbl", "middle")
+    # Shell-and-tube exchanger: secondary water in the tubes, primary medium in the shell.
+    body, nz = art.heat_exchanger(620, 250, 200, 104, primary)
+    s.add(body)
+    s.text(560, 236, "TUBES · SECONDARY WATER", "sidelbl")
     s.text(
-        600,
-        344,
+        872,
+        412,
         "SHELL · STEAM" if steam else "SHELL · PRIMARY WATER" if water else "SHELL · PRIMARY",
-        "lbl",
-        "middle",
+        "sidelbl",
+        "end",
     )
-    # Primary supply with control valve (on the primary line, above the shell)
-    s.pipe("M1170 120 H640 V250", primary, (1000, 108, "l"))
+    s.text(700, 436, "Heat exchanger", "etag", "start")
+    # Primary supply through the control valve into the top shell nozzle
+    sx, sy = nz["shell_in"]
+    s.pipe(f"M1170 110 H{sx} V{sy}", primary, (1000, 98, "l"))
     s.text(
         1170,
-        100,
+        96,
         "Steam supply" if steam else "Primary hot water supply" if water else "Primary supply",
         "lbl",
         "end",
     )
-    s.valve(640, 180, vertical=True, name="")
-    s.text(600, 186, "CV", "etag", "end")
-    s.box("VALVE_CMD", 716, 150, 160, label="Valve command")
-    s.box("VALVE_FB", 884, 150, 190, label="Valve position (measured)")
+    s.valve(sx, 170, vertical=True, name="")
+    s.text(sx - 26, 176, "CV", "etag", "end")
+    s.box("VALVE_CMD", 806, 128, 156, label="Valve command")
+    s.box("VALVE_FB", 968, 128, 196, label="Valve position (measured)")
+    # Primary leaving the bottom shell nozzle: condensate through a trap, or primary return
+    bx, by = nz["shell_out"]
     if steam:
-        # Condensate through a trap
-        s.pipe("M560 360 V470 H40", "condensate", (60, 460, "l"))
-        s.trap(560, 420)
-        s.text(40, 490, "Condensate return", "lbl")
+        s.pipe(f"M{bx} {by} V560 H40", "condensate", (70, 548, "l"))
+        s.trap(bx, 500)
+        s.text(40, 576, "Condensate return", "lbl")
     else:
-        s.pipe("M560 360 V470 H40", primary, (60, 460, "l"))
-        s.text(40, 490, "Primary water return" if water else "Primary return", "lbl")
-    # Secondary loop: return in, two pumps in parallel, through the tubes, supply out
-    s.pipe("M40 300 H140", "water", (124, 322, "r"))
-    s.text(40, 280, "Return from building", "lbl")
-    s.pipe("M140 300 V200 H200 M140 300 V400 H200", "water")
-    s.pipe("M290 200 H340 V300 M290 400 H340 V300 H470", "water")
-    s.pipe("M730 300 H1170", "water", (1160, 288, "r"))
+        s.pipe(f"M{bx} {by} V560 H40", primary, (70, 548, "l"))
+        s.text(40, 576, "Primary water return" if water else "Primary return", "lbl")
+    # Secondary loop: return header, two pumps in parallel, discharge header into the tubes
+    tx, ty = nz["tube_in"]
+    s.pipe("M40 300 H190", "water", (150, 322, "r"))
+    s.text(40, 284, "Return from building", "lbl")
+    pa = s.pump(300, 220, "pump_a", "", "PUMP_A_CMD", "PUMP_A_PROOF")
+    pb = s.pump(300, 430, "pump_b", "", "PUMP_B_CMD", "PUMP_B_PROOF")
+    s.text(258, 285, "P-A", "ptag")
+    s.text(258, 495, "P-B", "ptag")
+    for p in (pa, pb):
+        sx_, sy_ = p["suction"]
+        dx, dy = p["discharge"]
+        s.pipe(f"M190 300 V{sy_} H{sx_}", "water")
+        s.pipe(f"M{dx} {dy} V{dy - 18} H500 V{ty} H{tx}", "water")
+        s.gate_valve(228, sy_)
+        s.check_valve(420, dy - 18)
+    ox, oy = nz["tube_out"]
+    s.pipe(f"M{ox} {oy} H1170", "water", (1160, 288, "r"))
     s.text(1170, 330, "Supply to building", "lbl", "end")
-    s.pump(245, 200, "pump_a", "Pump A", "PUMP_A_CMD", "PUMP_A_PROOF")
-    s.pump(245, 400, "pump_b", "Pump B", "PUMP_B_CMD", "PUMP_B_PROOF")
-    s.box("PUMP_A_CMD", 170, 96, 140, "Pump A command")
-    s.box("PUMP_A_PROOF", 316, 96, 140, "Pump A run proof")
-    s.box("PUMP_A_AMPS", 316, 146, 140, "Pump A current")
-    s.box("PUMP_B_CMD", 170, 470 + 40, 140, "Pump B command")
-    s.box("PUMP_B_PROOF", 316, 470 + 40, 140, "Pump B run proof")
-    s.box("PUMP_B_AMPS", 316, 420, 140, "Pump B current")
-    # Instruments on supply and return
-    s.signal(1000, 300, 1000, 340)
-    s.inst(1000, 362, "TT", "SWT")
-    s.box("SWT", 1030, 340, 150, "Supply temp")
-    s.signal(1080, 300, 1080, 260)
-    s.inst(1080, 238, "TSH", "TRIP")
-    s.box("HIGH_TEMP_TRIP", 1030, 400, 150, "High temp trip")
-    s.box("WATER_SP", 1030, 456, 150, "Supply setpoint")
-    s.signal(100, 300, 100, 340)
-    s.inst(100, 362, "TT", "RWT")
-    s.box("RWT", 40, 392, 140, "Return temp")
-    s.inst(880, 380, "PDT", "DP")
-    s.signal(880, 358, 880, 300)
-    s.box("WATER_DP", 820, 410, 150, "Diff. pressure")
-    s.box("OAT", 1030, 512, 150, "Outdoor air")
-    s.box("LEAD", 760, 512, 150, "Lead pump")
+    s.box("PUMP_A_CMD", 150, 96, 130, "Pump A command")
+    s.box("PUMP_A_PROOF", 286, 96, 130, "Pump A run proof")
+    s.box("PUMP_A_AMPS", 422, 96, 120, "Pump A current")
+    s.box("PUMP_B_CMD", 150, 506, 130, "Pump B command")
+    s.box("PUMP_B_PROOF", 286, 506, 130, "Pump B run proof")
+    s.box("PUMP_B_AMPS", 422, 506, 120, "Pump B current")
+    # Instruments
+    s.signal(1000, 300, 1000, 336)
+    s.inst(1000, 358, "TT", "SWT")
+    s.box("SWT", 1030, 336, 150, "Supply temp")
+    s.signal(1080, 300, 1080, 262)
+    s.inst(1080, 240, "TSH", "TRIP")
+    s.box("HIGH_TEMP_TRIP", 1030, 392, 150, "High temp trip")
+    s.box("WATER_SP", 1030, 448, 150, "Supply setpoint")
+    s.signal(110, 300, 110, 336)
+    s.inst(110, 358, "TT", "RWT")
+    s.box("RWT", 40, 390, 140, "Return temp")
+    s.inst(920, 380, "PDT", "DP")
+    s.signal(920, 358, 920, 300)
+    s.box("WATER_DP", 860, 448, 150, "Diff. pressure")
+    s.box("OAT", 1030, 504, 150, "Outdoor air")
+    s.box("LEAD", 860, 504, 150, "Lead pump")
 
 
 def _ahu(s):
@@ -426,8 +455,8 @@ def _ahu(s):
     s.box("SF_CMD", 760, 236, 120, "SF command")
     s.box("SF_PROOF", 884, 236, 140, "SF run proof")
     s.box("VFD_SPEED", 786, 490, 130, "VFD speed")
-    s.fan(600, 120, "return_fan", "", "RF_CMD", "RF_PROOF")
-    s.text(560, 82, "Return fan", "ptag", "end")
+    s.fan(770, 120, "return_fan", "", "RF_CMD", "RF_PROOF", scale=0.45, mirror=True)
+    s.text(720, 92, "Return fan", "ptag", "end")
     s.box("RF_CMD", 640, 50, 125, "RF command")
     s.box("RF_PROOF", 770, 50, 125, "RF run proof")
     s.inst(960, 450, "TT", "SAT")
@@ -442,7 +471,7 @@ def _ahu(s):
     s.box("DUCT_STATIC_SP", 1058, 540, 130, "Duct static SP")
     s.inst(960, 120, "TT", "RAT")
     s.box("RAT", 900, 50, 125, "Return air")
-    s.box("OCC_MODE", 1030, 50, 140, "Occupancy")
+    s.box("OCC_MODE", 1030, 34, 140, "Occupancy")
     s.box("VAV_REQUESTS", 922, 540, 130, "VAV requests")
 
 
@@ -476,56 +505,74 @@ def _vav(s):
 
 def _pumps(s):
     n = 3 if s.has("P3_CMD") else 2 if s.has("P2_CMD") else 1
-    ys = {1: [300], 2: [240, 400], 3: [200, 320, 440]}[n]
-    s.pipe("M40 300 H200", "water", (150, 324, "r"))
-    s.text(40, 280, "Suction header", "lbl")
+    ys = {1: [330], 2: [250, 420], 3: [200, 330, 460]}[n]
+    s.pipe("M40 330 H190", "water", (150, 352, "r"))
+    s.text(40, 314, "Suction header", "lbl")
     if n > 1:
-        s.pipe(f"M200 {ys[0]} V{ys[-1]}", "water")
-        s.pipe(f"M560 {ys[-1]} V{ys[0]}", "water")
-    s.pipe(f"M560 {ys[0]} V120 H1170", "water", (1150, 108, "r"))
+        s.pipe(f"M190 {ys[0]} V{ys[-1]}", "water")
     s.text(1170, 150, "Discharge header to system", "lbl", "end")
     for i, y in enumerate(ys, start=1):
         p = f"P{i}"
-        s.pipe(f"M200 {y} H336 M384 {y} H560", "water")
-        s.pump(360, y, f"pump_{i}", f"Pump {i}", f"{p}_CMD", f"{p}_PROOF", f"{p}_FAULT")
+        pump = s.pump(300, y, f"pump_{i}", "", f"{p}_CMD", f"{p}_PROOF", f"{p}_FAULT")
+        sx, sy = pump["suction"]
+        dx, dy = pump["discharge"]
+        s.pipe(f"M190 {sy} H{sx}", "water")
+        s.gate_valve(226, sy)
+        s.pipe(f"M{dx} {dy} V{dy - 16} H560", "water")
+        s.check_valve(470, dy - 16)
+        s.text(256, y + 64, f"P-{i}", "ptag")
         by = y - 23
-        s.box(f"{p}_CMD", 600, by, 120, f"{p} command")
-        s.box(f"{p}_PROOF", 724, by, 120, f"{p} run proof")
-        s.box(f"{p}_FAULT", 848, by, 110, f"{p} fault")
-        s.box(f"{p}_AMPS", 962, by, 100, f"{p} current")
-        s.box(f"{p}_RUNTIME", 1066, by, 110, f"{p} runtime")
+        s.box(f"{p}_CMD", 600, by, 116, f"{p} command")
+        s.box(f"{p}_PROOF", 720, by, 116, f"{p} run proof")
+        s.box(f"{p}_FAULT", 840, by, 100, f"{p} fault")
+        s.box(f"{p}_AMPS", 944, by, 100, f"{p} current")
+        s.box(f"{p}_RUNTIME", 1048, by, 122, f"{p} runtime")
+    top = ys[0] - 73
+    s.pipe(f"M560 {ys[-1] - 73} V110 H1170", "water", (1150, 98, "r"))
     if s.has("SPEED_CMD", "SPEED_FB"):
-        vy = max(100, ys[0] - 150)
-        s.device(60, vy, 120, 50, "VFD", "")
-        s.signal(180, vy + 25, 340, ys[0] - 18)
-        s.text(120, vy - 10, "Speed drive · Pump 1" if n > 1 else "Speed drive", "lbl", "middle")
-        s.box("SPEED_CMD", 600, 500, 140, "Speed command")
-        s.box("SPEED_FB", 744, 500, 140, "Speed feedback")
-    s.inst(1000, 120, "PT", "DIS")
-    s.box("PRESSURE", 860, 46, 150, "Discharge pressure")
-    s.box("LEAD", 1020, 46, 150, "Lead pump")
+        vy = 104 if n > 1 else 150
+        s.device(40, vy, 110, 48, "VFD", "")
+        s.text(95, vy - 8, "Speed drive · P-1" if n > 1 else "Speed drive", "lbl", "middle")
+        s.signal(150, vy + 24, 395, ys[0] - 22)
+        s.box("SPEED_CMD", 600, 520 if n < 3 else 540, 140, "Speed command")
+        s.box("SPEED_FB", 744, 520 if n < 3 else 540, 140, "Speed feedback")
+    s.inst(1000, 110 if top > 110 else 110, "PT", "DIS")
+    s.box("PRESSURE", 740, 44, 150, "Discharge pressure")
+    s.box("LEAD", 1020, 44, 150, "Lead pump")
 
 
 def _chiller(s):
     variable = s.template["id"] == "chiller_variable_primary"
     s.device(500, 230, 220, 170, "Chiller", "Evaporator · Condenser")
     # Chilled water to and from the load
-    s.pipe("M500 270 H40", "chilled_water", (60, 294, "l"))
-    s.pipe("M40 400 H500", "chilled_water", (90, 388, "r"))
-    s.text(40, 250, "CHW supply to load", "lbl")
+    s.text(40, 198, "CHW supply to load", "lbl")
     s.text(40, 430, "CHW return from load", "lbl")
-    s.pump(380, 400, "primary_pump", "Primary pump", None, "PRIMARY_PROOF")
-    s.pipe("M260 270 V400", "chilled_water")
+    primary = s.pump(380, 400, "primary_pump", "", None, "PRIMARY_PROOF", scale=0.7)
+    psx, psy = primary["suction"]
+    pdx, pdy = primary["discharge"]
+    s.pipe(f"M40 400 H{psx}", "chilled_water", (90, 388, "r"))
+    s.pipe(f"M{pdx} {pdy} V340 H500", "chilled_water")
+    s.text(330, 456, "Primary pump", "ptag", "middle")
     if variable:
-        s.valve(260, 335, vertical=True, name="")
-        s.text(296, 316, "Bypass valve", "lbl")
+        s.pipe("M500 270 H200 V214 H40", "chilled_water", (70, 202, "l"))
+        s.pipe("M200 270 V400", "chilled_water")
+        s.valve(200, 335, vertical=True, name="")
+        s.text(236, 316, "Bypass valve", "lbl")
     else:
-        s.text(268, 340, "Decoupler", "lbl")
-        s.pump(140, 270, "secondary_pump", "Secondary pump", None, "SECONDARY_PROOF")
-    s.inst(200, 215, "FT", "FLOW")
-    s.signal(200, 237, 200, 266)
-    s.inst(440, 215, "TT", "CHWS")
-    s.signal(440, 237, 440, 266)
+        secondary = s.pump(
+            380, 270, "secondary_pump", "", None, "SECONDARY_PROOF", scale=0.7, mirror=True
+        )
+        ssx, ssy = secondary["suction"]
+        sdx, sdy = secondary["discharge"]
+        s.pipe(f"M500 270 H{ssx}", "chilled_water")
+        s.pipe(f"M{sdx} {sdy} V214 H40", "chilled_water", (70, 202, "l"))
+        s.text(300, 326, "Secondary pump", "ptag", "middle")
+        s.pipe("M200 214 V400", "chilled_water")
+        s.text(208, 360, "Decoupler", "lbl")
+    s.inst(120, 262, "FT", "FLOW")
+    s.signal(120, 240, 120, 218)
+    s.inst(466, 222, "TT", "CHWS")
+    s.signal(466, 244, 466, 266)
     s.box("SECONDARY_PROOF", 40, 140, 140, "Secondary proof")
     s.box("CHW_FLOW", 186, 140, 120, "CHW flow")
     s.box("CHWS", 312, 140, 130, "CHW supply")
@@ -558,9 +605,9 @@ def _tower(s):
         x0 = 380 + c * 300
         s.vessel(x0, 220, 240, 220, f"Cell {c + 1}", "vessel", rx=10)
         key = "fan" if c == 0 else "fan_2"
-        s.fan(
+        s.axial(
             x0 + 120,
-            150,
+            186,
             key,
             "Fan" if c == 0 else "Fan 2",
             *(("FAN_CMD", "FAN_PROOF") if c == 0 else (None, "CELL2_PROOF", "CELL2_FAULT")),
@@ -646,14 +693,17 @@ def _steam(s):
     s.pipe("M1170 470 H920 V420", "condensate", (1150, 458, "l"))
     s.text(1170, 500, "Condensate return", "lbl", "end")
     s.box("CONDENSATE_STATUS", 990, 510, 160, "Condensate pump")
-    ys = [470, 540] if feedwater2 else [500]
-    s.pipe(f"M700 420 V{ys[-1]}", "water")
+    ys = [480, 590] if feedwater2 else [500]
     for i, y in enumerate(ys, start=1):
-        s.pipe(f"M700 {y} H520 M460 {y} H190 V370", "water")
         proof = "FEEDWATER_PROOF" if i == 1 else "FW_PUMP2_PROOF"
-        s.pump(490, y, f"feedwater_{i}", f"FW pump {i}", None, proof)
-        s.box(proof, 250, y - 70 if i == 1 else y + 8, 150, f"FW pump {i} proof")
-    s.text(200, 560, "Feedwater to boiler", "lbl")
+        pump = s.pump(500, y, f"feedwater_{i}", "", None, proof, scale=0.7, mirror=True)
+        sx, sy = pump["suction"]
+        dx, dy = pump["discharge"]
+        s.pipe(f"M700 420 V{sy} H{sx}", "water")
+        s.pipe(f"M{dx} {dy} V{dy - 12} H190 V370", "water")
+        s.text(376, y + 6, f"FW pump {i}", "ptag", "end")
+        s.box(proof, 40, y - 40, 130, f"FW pump {i} proof")
+    s.text(198, 440, "Feedwater to boiler", "lbl")
 
 
 def _vfd(s):
