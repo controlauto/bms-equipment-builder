@@ -4,7 +4,7 @@ Thanks for helping make BMS Equipment Builder useful for more buildings.
 
 ## Ground rules
 
-- **Read-only.** The integration must never command equipment, write setpoints or bypass interlocks. Pull requests that add control actions will not be merged. The safety tests in `tests/test_safety.py` enforce this for exports, dashboards and test benches.
+- **Guarded writes only.** All writes go through `control.py`: administrators only, entities of the equipment only, never safety, interlock or protection entities, never locked equipment, value checks and an audit entry for every write. Never add a path that writes around it or bypasses interlocks. Exports and test benches stay reference-only (`tests/test_safety.py`).
 - **No site data.** Do not commit real equipment records, entity IDs, IP addresses, hostnames, building names or exports. Use generic examples (`hx_9`, `sensor.unit_1_swt`).
 - **Records stay compatible.** Inventory records keep schema version 1. Add new data in separate stores so older releases can still load the inventory.
 

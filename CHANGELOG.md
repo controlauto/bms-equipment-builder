@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.11.0
+
+- **Operate mode.** An administrator can now write the commands, setpoints and settings of an equipment: start/stop and enables, setpoints, valve manual mode and position, and tuning (gains, rates, delays, bands).
+  - **Panel:** *Operate* on each equipment lists the writable entities with their current value and limits. Every write shows the current and the new value and waits for confirmation.
+  - **P&ID dashboards:** binary commands are underlined. Tapping one asks "*label*: on → off?" and writes through the guarded `bms_equipment_builder.write` service. Other writable values open the Operate dialog.
+- **Guardrails that cannot be switched off from the panel:**
+  - Only administrators, and only entities that belong to the equipment.
+  - These are never writable:
+    - safety points;
+    - interlocks, trips and alarm or protection limits;
+    - the thresholds that declare a fault (proof current and delay, minimum-OK pressure);
+    - sensor calibration and scaling;
+    - alarm setpoints written as low/high setpoints;
+    - equipment listed under **Locked equipment** in the integration options.
+  - Values are checked against the entity's own limits and options. Each write is one Home Assistant service call with the operator's context, recorded in the activity trail with the value before and after.
+- **Edit entities everywhere.** *Edit entity* renames an entity ID (and its name). The preview lists every place that mentions the ID. Applying it updates the Home Assistant entity (recorder history moves with it), Builder records, storage dashboards and YAML (configuration, automations, scripts, scenes, packages, YAML dashboards).
+  - Each YAML file is backed up first as `*.bms-<time>.bak`.
+  - Automations, scripts, scenes and templates are reloaded.
+  - Only the exact ID is replaced. Node-RED flows and other integrations' storage are listed for manual update.
+- New: WebSocket `operate_points`, `write`, `entity_preview`, `entity_apply`; service `bms_equipment_builder.write`; option `locked_equipment`.
+
 ## 1.10.1
 
 - **Detailed equipment artwork** in generated P&IDs:

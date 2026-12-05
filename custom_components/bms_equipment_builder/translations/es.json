@@ -25,7 +25,8 @@
           "oscillation_window_minutes": "Ventana de oscilación",
           "oscillation_swing_pct": "Variación mínima de oscilación",
           "hx_capacity_band_f": "Banda de capacidad bajo el setpoint",
-          "hx_overheat_band_f": "Banda de sobrecalentamiento sobre el setpoint"
+          "hx_overheat_band_f": "Banda de sobrecalentamiento sobre el setpoint",
+          "locked_equipment": "Equipos bloqueados"
         },
         "data_description": {
           "stale_minutes": "Un punto analógico sin muestras nuevas durante este tiempo se reporta como desactualizado.",
@@ -37,7 +38,8 @@
           "oscillation_window_minutes": "Ventana de historial usada para contar las inversiones.",
           "oscillation_swing_pct": "Variación mínima entre puntos de giro que cuenta como inversión.",
           "hx_capacity_band_f": "Suministro esta cantidad bajo el setpoint con la válvula abierta al 100 % se reporta como sin alcanzar el setpoint.",
-          "hx_overheat_band_f": "Suministro esta cantidad sobre el setpoint con la válvula abierta se reporta como sobrecalentamiento."
+          "hx_overheat_band_f": "Suministro esta cantidad sobre el setpoint con la válvula abierta se reporta como sobrecalentamiento.",
+          "locked_equipment": "IDs de equipos, separados por comas, que nunca se pueden escribir desde el Builder (por ejemplo equipos en commissioning)."
         }
       }
     }
@@ -72,6 +74,30 @@
     "binary_sensor": {
       "problem": {
         "name": "Problema"
+      }
+    }
+  },
+  "services": {
+    "write": {
+      "name": "Escribir punto de equipo",
+      "description": "Escritura protegida a una entidad de un equipo: solo administradores, nunca entidades de seguridad, interlock o protección, nunca equipos bloqueados. Queda en la bitácora.",
+      "fields": {
+        "equipment_id": {
+          "name": "Equipo",
+          "description": "ID del equipo en BMS Equipment Builder."
+        },
+        "entity_id": {
+          "name": "Entidad",
+          "description": "Entidad que pertenece al equipo."
+        },
+        "command": {
+          "name": "Comando",
+          "description": "on, off, toggle, set o press."
+        },
+        "value": {
+          "name": "Valor",
+          "description": "Valor para set (número, opción o posición)."
+        }
       }
     }
   }

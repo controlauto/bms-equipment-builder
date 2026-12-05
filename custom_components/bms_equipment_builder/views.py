@@ -112,15 +112,75 @@ def _symbol_look(sym, state, entity, title, width, height):
     }
 
 
-def overlay(drawing, bindings):
-    """picture-elements elements for a drawing: state labels on anchors and status icons."""
+PANEL_PATH = "/bms-equipment-builder"
+
+
+def operate_link(equipment_id, entity_id):
+    return f"{PANEL_PATH}?operate={equipment_id}&entity={entity_id}"
+
+
+def _binary_switch(entity, label, equipment_id, x, y, w, h, anchor):
+    """Two conditional labels: tapping asks 'label: on → off?' (or off → on) and writes
+    through the guarded bms_equipment_builder.write service."""
+    out = []
+    for current, target in (("on", "off"), ("off", "on")):
+        el = _label(entity, x, y, w, h, anchor)
+        el["style"] = {**el["style"], "cursor": "pointer", "text-decoration": "underline dotted"}
+        el["tap_action"] = {
+            "action": "perform-action",
+            "perform_action": "bms_equipment_builder.write",
+            "data": {"equipment_id": equipment_id, "entity_id": entity, "command": target},
+            "confirmation": {"text": f"{label}: {current} → {target}?"},
+        }
+        out.append(
+            {
+                "type": "conditional",
+                "conditions": [{"condition": "state", "entity": entity, "state": current}],
+                "elements": [el],
+            }
+        )
+    out.append(
+        {
+            "type": "conditional",
+            "conditions": [{"condition": "state", "entity": entity, "state_not": ["on", "off"]}],
+            "elements": [{**_label(entity, x, y, w, h, anchor), **tap(None)}],
+        }
+    )
+    return out
+
+
+def overlay(drawing, bindings, operate=None, equipment_id=None):
+    """picture-elements elements for a drawing: state labels on anchors and status looks.
+
+    operate: {entity_id: writable item} from control.writable_points (Operate mode). Binary
+    commands toggle with a confirmation; other writable values open the panel's dialog.
+    """
+    operate = operate or {}
     w, h = drawing["width"], drawing["height"]
     elements = []
     for tag, a in drawing["anchors"].items():
         entity = bindings.get(tag)
         if not entity or a.get("status") in ("candidate", "unplaced"):
             continue
-        elements.append(_label(entity, a["x"], a["y"], w, h, a.get("anchor", "start")))
+        anchor = a.get("anchor", "start")
+        item = operate.get(entity)
+        if item and item["kind"] == "binary" and equipment_id:
+            elements += _binary_switch(
+                entity, a["label"], equipment_id, a["x"], a["y"], w, h, anchor
+            )
+            continue
+        label = _label(entity, a["x"], a["y"], w, h, anchor)
+        if item and equipment_id:
+            label["style"] = {
+                **label["style"],
+                "cursor": "pointer",
+                "text-decoration": "underline dotted",
+            }
+            label["tap_action"] = {
+                "action": "navigate",
+                "navigation_path": operate_link(equipment_id, entity),
+            }
+        elements.append(label)
     for sym in drawing.get("symbols", {}).values():
         proof = bindings.get(sym.get("proof") or "")
         fault = bindings.get(sym.get("fault") or "")
@@ -151,8 +211,9 @@ def bindings_of(record, template):
     }
 
 
-def equipment_cards(record, template, drawing, source=None):
+def equipment_cards(record, template, drawing, source=None, operate=None):
     """Cards of one equipment view: header, drawing, trends below it, then the point list."""
+    operate = operate or {}
     bindings = bindings_of(record, template)
     header = [f"## {record['name']}", f"{template['name']}"]
     if record.get("location"):
@@ -168,9 +229,14 @@ def equipment_cards(record, template, drawing, source=None):
         {
             "type": "picture-elements",
             "image": drawing["image"],
-            "elements": overlay(drawing, bindings),
+            "elements": overlay(drawing, bindings, operate, record["id"]),
         },
     ]
+    if operate:
+        cards[0]["content"] += (
+            f"\n\n**Operate**: underlined values can be changed after confirmation · "
+            f"[Open operate panel]({PANEL_PATH}?operate={record['id']})"
+        )
     trend = [
         bindings[t]
         for t in record.get("trend_points") or template.get("trends") or []
@@ -192,7 +258,13 @@ def equipment_cards(record, template, drawing, source=None):
         if not entity:
             unmapped.append(p["label"])
             continue
-        rows.append({"type": "simple-entity", "entity": entity, "name": p["label"], **tap(entity)})
+        row = {"type": "simple-entity", "entity": entity, "name": p["label"], **tap(entity)}
+        if entity in operate:
+            row["tap_action"] = {
+                "action": "navigate",
+                "navigation_path": operate_link(record["id"], entity),
+            }
+        rows.append(row)
         status = drawing["anchors"].get(p["tag"], {}).get("status")
         if status in ("candidate", "unplaced"):
             off_drawing.append(p["label"])
@@ -220,7 +292,7 @@ def generic_drawing(record, template):
     return drawing
 
 
-def equipment_view(record, template, drawing, source=None, path=None):
+def equipment_view(record, template, drawing, source=None, path=None, operate=None):
     return {
         "title": record["name"],
         "path": path or "overview",
@@ -685,7 +757,7 @@ def system_overview(system, members):
     return {"svg": svg, "width": width, "height": height, "boxes": boxes, "box": (bw, bh)}
 
 
-def system_config(system, members, drawings, health, url_path):
+def system_config(system, members, drawings, health, url_path, operate=None):
     """Lovelace config: overview tab plus one tab per equipment, each from its own record."""
     over = system_overview(system, members)
     w, h = over["width"], over["height"]
@@ -737,5 +809,14 @@ def system_config(system, members, drawings, health, url_path):
     ]
     for record, template in members:
         drawing, source = drawings[record["id"]]
-        views.append(equipment_view(record, template, drawing, source, path=record["id"]))
+        views.append(
+            equipment_view(
+                record,
+                template,
+                drawing,
+                source,
+                path=record["id"],
+                operate=(operate or {}).get(record["id"]),
+            )
+        )
     return {"title": system["name"], "views": views}

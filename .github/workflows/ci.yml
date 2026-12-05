@@ -33,6 +33,7 @@ jobs:
           node --check custom_components/bms_equipment_builder/frontend/builder.js
           node --check custom_components/bms_equipment_builder/frontend/i18n.js
           node --check custom_components/bms_equipment_builder/frontend/systems.js
+          node --check custom_components/bms_equipment_builder/frontend/operate.js
       - name: JSON files
         run: |
           for f in custom_components/bms_equipment_builder/*.json custom_components/bms_equipment_builder/translations/*.json hacs.json; do

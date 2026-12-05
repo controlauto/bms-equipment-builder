@@ -25,7 +25,8 @@
           "oscillation_window_minutes": "Oscillation window",
           "oscillation_swing_pct": "Oscillation minimum swing",
           "hx_capacity_band_f": "Capacity band below setpoint",
-          "hx_overheat_band_f": "Overheat band above setpoint"
+          "hx_overheat_band_f": "Overheat band above setpoint",
+          "locked_equipment": "Locked equipment"
         },
         "data_description": {
           "stale_minutes": "An analog point with no new sample for this long is reported as stale.",
@@ -37,7 +38,8 @@
           "oscillation_window_minutes": "History window used to count the reversals.",
           "oscillation_swing_pct": "Smallest swing between turning points that counts as a reversal.",
           "hx_capacity_band_f": "Supply this far below setpoint with the valve fully open is reported as not reaching setpoint.",
-          "hx_overheat_band_f": "Supply this far above setpoint with the valve open is reported as overheating."
+          "hx_overheat_band_f": "Supply this far above setpoint with the valve open is reported as overheating.",
+          "locked_equipment": "Equipment IDs, comma separated, that can never be written from the Builder (for example equipment under commissioning)."
         }
       }
     }
@@ -72,6 +74,30 @@
     "binary_sensor": {
       "problem": {
         "name": "Problem"
+      }
+    }
+  },
+  "services": {
+    "write": {
+      "name": "Write equipment point",
+      "description": "Guarded write to an entity of an equipment: administrators only, never safety, interlock or protection entities, never locked equipment. Recorded in the activity trail.",
+      "fields": {
+        "equipment_id": {
+          "name": "Equipment",
+          "description": "Equipment ID in BMS Equipment Builder."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Entity that belongs to the equipment."
+        },
+        "command": {
+          "name": "Command",
+          "description": "on, off, toggle, set or press."
+        },
+        "value": {
+          "name": "Value",
+          "description": "Value for set (number, option or position)."
+        }
       }
     }
   }

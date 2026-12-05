@@ -13,3 +13,5 @@
 details{margin:8px 0}summary{cursor:pointer;font-weight:650}
 .section-title{margin:22px 0 8px}
 @media(max-width:640px){.sys-add,.grid.two{grid-template-columns:1fr}}
+
+tr.focus td{background:#21363f}

@@ -2,7 +2,7 @@
 
 Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.8.0.
 
-> **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers.
+> **Guarded by design.** The Builder writes only what an administrator confirms, only to entities that belong to the equipment, and never to safety, interlock or protection entities. It never bypasses interlocks. Independent safeties stay in your field devices and controllers.
 
 ## Highlights
 
@@ -64,6 +64,14 @@ actions:
       title: "{{ trigger.event.data.equipment_name }}: {{ trigger.event.data.title }}"
       message: "{{ trigger.event.data.detail }}"
 ```
+
+### Operate mode
+
+**Operate** on an equipment lists the commands, setpoints and settings that belong to it, with their current value and limits. Every write shows the current and the new value and asks for confirmation. On generated P&IDs, binary commands are underlined and ask "*on → off?*" before writing. Writes are for administrators only, are checked against the entity limits and are recorded in the activity trail.
+
+Some entities are never writable: safety points, interlocks, trips, alarm and protection limits, fault-detection thresholds and sensor calibration. Equipment listed under **Locked equipment** (Settings → Devices & services → BMS Equipment Builder → Configure) cannot be written at all.
+
+**Edit entity** renames an entity and carries the new ID into the Builder records, storage dashboards and YAML (automations, scripts, scenes, packages), backing up every file first and reloading what changed. The preview shows every place before anything is written.
 
 ### P&ID views and system dashboards
 

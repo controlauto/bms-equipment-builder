@@ -1,0 +1,24 @@
+write:
+  fields:
+    equipment_id:
+      required: true
+      selector:
+        text:
+    entity_id:
+      required: true
+      selector:
+        entity:
+    command:
+      required: true
+      selector:
+        select:
+          options:
+            - "on"
+            - "off"
+            - "toggle"
+            - "set"
+            - "press"
+    value:
+      required: false
+      selector:
+        text:

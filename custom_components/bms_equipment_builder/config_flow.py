@@ -45,6 +45,9 @@ def thresholds_schema(current):
         fields[vol.Required(key, default=value)] = selector.NumberSelector(
             selector.NumberSelectorConfig(**config)
         )
+    fields[vol.Optional("locked_equipment", default=str(current.get("locked_equipment", "")))] = (
+        selector.TextSelector()
+    )
     return vol.Schema(fields)
 
 
@@ -53,9 +56,13 @@ class ThresholdsOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:
-            return self.async_create_entry(
-                data={key: int(value) for key, value in user_input.items() if key in OPTIONS}
+            data = {key: int(value) for key, value in user_input.items() if key in OPTIONS}
+            data["locked_equipment"] = ",".join(
+                x.strip()
+                for x in str(user_input.get("locked_equipment", "")).split(",")
+                if x.strip()
             )
+            return self.async_create_entry(data=data)
         return self.async_show_form(
             step_id="init", data_schema=thresholds_schema(dict(self.config_entry.options))
         )

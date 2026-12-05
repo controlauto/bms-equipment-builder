@@ -11,6 +11,7 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import (
     device_registry as dr,
     entity_registry as er,
@@ -35,7 +36,7 @@ from .model import (
     template_by_id,
     utc_now,
 )
-from . import views
+from . import control, rename, views
 from .systems import clean_system, composition
 from .wizard import dashboard_config, monitoring_sheet, suggestions, template_sheet
 
@@ -68,6 +69,7 @@ class Inventory:
         self.history = {}
         self.listeners = []
         self.limits = resolve_limits()
+        self.locked = frozenset()
         self.lock = asyncio.Lock()
 
     @callback
@@ -362,8 +364,13 @@ async def async_setup_entry(hass, entry):
             ws_system_save,
             ws_system_delete,
             ws_system_preview,
+            ws_operate_points,
+            ws_write,
+            ws_entity_preview,
+            ws_entity_apply,
         ):
             websocket_api.async_register_command(hass, command)
+        _register_write_service(hass)
     else:
         inventory = data["inventory"]
         async with inventory.lock:
@@ -377,6 +384,7 @@ async def async_setup_entry(hass, entry):
             data["catalog"] = catalog
     inventory.sync_repair()
     inventory.limits = resolve_limits(entry.options)
+    inventory.locked = locked_from(entry.options)
     coordinator = BuilderCoordinator(hass, entry, inventory, _live_context)
     await coordinator.async_refresh()
     data["coordinator"] = coordinator
@@ -400,6 +408,7 @@ async def async_setup_entry(hass, entry):
     async def options_updated(hass, entry):
         """New diagnostic thresholds apply at once, without reloading the integration."""
         inventory.limits = resolve_limits(entry.options)
+        inventory.locked = locked_from(entry.options)
         coordinator.thresholds_changed()
 
     entry.async_on_unload(entry.add_update_listener(options_updated))
@@ -811,9 +820,10 @@ async def ws_dashboard_preview(hass, connection, msg):
             hass, record, template, set(msg["accepted"]), generic=msg["generic"]
         )
         reference = dashboard_config(record, template)["views"][0]
+        operate = _operate_map(hass, inv, record, template)
         config = {
             "views": [
-                views.equipment_view(record, template, drawing, source),
+                views.equipment_view(record, template, drawing, source, operate=operate),
                 {**reference, "title": "Reference", "path": "reference", "icon": "mdi:book"},
             ]
         }
@@ -923,7 +933,14 @@ async def ws_system_preview(hass, connection, msg):
                 "composition": composition(system, inv.items, inv.catalog),
                 "overview": views.data_uri(overview["svg"]),
                 "pid": pids,
-                "config": views.system_config(system, members, drawings, health, url_path),
+                "config": views.system_config(
+                    system,
+                    members,
+                    drawings,
+                    health,
+                    url_path,
+                    {r["id"]: _operate_map(hass, inv, r, t) for r, t in members},
+                ),
             },
         )
     except (ValueError, TypeError, KeyError) as exc:
@@ -1287,4 +1304,185 @@ def ws_report(hass, connection, msg):
             msg["id"], {"filename": f"{record['id']}-report-{stamp}.html", "content": html}
         )
     except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+def _operate_map(hass, inv, record, template):
+    points = control.writable_points(record, template, _states_of(hass, record), inv.locked)
+    return {p["entity_id"]: p for p in points}
+
+
+def locked_from(options):
+    """Equipment IDs the administrator locked against writes (options, comma separated)."""
+    raw = (options or {}).get("locked_equipment", "")
+    return frozenset(x.strip() for x in str(raw).split(",") if x.strip())
+
+
+def _states_of(hass, record):
+    return {e: hass.states.get(e) for e in control._entities(record)}
+
+
+def _user_info(connection_or_user):
+    user = getattr(connection_or_user, "user", connection_or_user)
+    return {"id": getattr(user, "id", None), "name": getattr(user, "name", None) or "unknown"}
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): DOMAIN + "/operate_points", vol.Required("equipment_id"): str}
+)
+@websocket_api.require_admin
+@callback
+def ws_operate_points(hass, connection, msg):
+    """Writable entities of one equipment with their state and limits."""
+    try:
+        inv = _inventory(hass)
+        record = inv.get(msg["equipment_id"])
+        template = template_by_id(inv.catalog, record["template_id"])
+        connection.send_result(
+            msg["id"],
+            {
+                "equipment_id": record["id"],
+                "locked": record["id"] in inv.locked,
+                "points": control.writable_points(
+                    record, template, _states_of(hass, record), inv.locked
+                ),
+            },
+        )
+    except (ValueError, TypeError, KeyError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/write",
+        vol.Required("equipment_id"): str,
+        vol.Required("entity_id"): str,
+        vol.Required("command"): vol.In(["on", "off", "toggle", "set", "press"]),
+        vol.Optional("value"): vol.Any(str, int, float, None),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_write(hass, connection, msg):
+    """One guarded write, confirmed by the operator in the panel."""
+    try:
+        result = await control.write(
+            hass,
+            _inventory(hass),
+            msg["equipment_id"],
+            msg["entity_id"],
+            msg["command"],
+            msg.get("value"),
+            _user_info(connection),
+        )
+        connection.send_result(msg["id"], result)
+    except (ValueError, TypeError, KeyError, HomeAssistantError) as exc:
+        _error(connection, msg, exc)
+
+
+def _register_write_service(hass):
+    """bms_equipment_builder.write for dashboard taps: same guardrails, administrators only."""
+    if hass.services.has_service(DOMAIN, "write"):
+        return
+
+    async def handle(call):
+        user = (
+            await hass.auth.async_get_user(call.context.user_id) if call.context.user_id else None
+        )
+        if user is None or not user.is_admin:
+            raise Unauthorized()
+        await control.write(
+            hass,
+            _inventory(hass),
+            call.data["equipment_id"],
+            call.data["entity_id"],
+            call.data["command"],
+            call.data.get("value"),
+            _user_info(user),
+        )
+
+    hass.services.async_register(
+        DOMAIN,
+        "write",
+        handle,
+        schema=vol.Schema(
+            {
+                vol.Required("equipment_id"): str,
+                vol.Required("entity_id"): str,
+                vol.Required("command"): vol.In(["on", "off", "toggle", "set", "press"]),
+                vol.Optional("value"): vol.Any(str, int, float, None),
+            }
+        ),
+    )
+
+
+async def _dashboard_stores(hass):
+    """Storage-mode dashboards that can be saved: {url_path: (store, config)}."""
+    data = hass.data.get("lovelace")
+    dashboards = getattr(data, "dashboards", None)
+    if dashboards is None and isinstance(data, dict):
+        dashboards = data.get("dashboards")
+    out = {}
+    for url_path, dashboard in (dashboards or {}).items():
+        if getattr(dashboard, "mode", None) != "storage" or not hasattr(dashboard, "async_save"):
+            continue
+        try:
+            config = await dashboard.async_load(False)
+        except Exception:
+            continue
+        if isinstance(config, dict):
+            out[url_path or "lovelace"] = (dashboard, config)
+    return out
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/entity_preview",
+        vol.Required("entity_id"): str,
+        vol.Optional("new_entity_id"): vol.Any(str, None),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_entity_preview(hass, connection, msg):
+    """Every place that mentions an entity ID, before renaming it. Nothing is written."""
+    try:
+        result = await rename.preview(
+            hass,
+            _inventory(hass),
+            await _dashboard_stores(hass),
+            msg["entity_id"],
+            msg.get("new_entity_id"),
+        )
+        connection.send_result(msg["id"], result)
+    except (ValueError, TypeError, KeyError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/entity_apply",
+        vol.Required("entity_id"): str,
+        vol.Optional("new_entity_id"): vol.Any(str, None),
+        vol.Optional("name"): vol.Any(str, None),
+        vol.Optional("icon"): vol.Any(str, None),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_entity_apply(hass, connection, msg):
+    """Edit the entity and carry a new entity ID into records, dashboards and YAML."""
+    try:
+        result = await rename.apply(
+            hass,
+            _inventory(hass),
+            await _dashboard_stores(hass),
+            msg["entity_id"],
+            msg.get("new_entity_id"),
+            msg.get("name"),
+            msg.get("icon"),
+            _user_info(connection)["name"],
+        )
+        connection.send_result(msg["id"], result)
+    except (ValueError, TypeError, KeyError, HomeAssistantError) as exc:
         _error(connection, msg, exc)

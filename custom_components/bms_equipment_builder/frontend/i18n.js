@@ -339,6 +339,32 @@ const ES = {
   "Preview first": "Genera primero la vista previa",
   "Preview updated with the accepted links. Nothing was created yet.": "Vista previa actualizada con los vínculos aceptados. Aún no se creó nada.",
   "Create the new dashboard": "¿Crear el dashboard nuevo",
+  // Operate mode (1.11.0)
+  "Operate": "Operar",
+  "Turn on": "Encender",
+  "Turn off": "Apagar",
+  "Press": "Pulsar",
+  "Set": "Fijar",
+  "Edit entity": "Editar entidad",
+  "Confirm write": "Confirmar escritura",
+  "Confirm": "Confirmar",
+  "Now": "Ahora",
+  "Type": "Tipo",
+  "Change": "Cambio",
+  "On / off": "Encendido / apagado",
+  "Number": "Número",
+  "Option": "Opción",
+  "Position %": "Posición %",
+  "Commands, setpoints and settings of this equipment. Safety, interlock and protection entities are never listed. Every write is confirmed and recorded.": "Comandos, setpoints y ajustes de este equipo. Las entidades de seguridad, interlock y protección nunca aparecen. Cada escritura se confirma y queda registrada.",
+  "This equipment is locked in the integration options. Nothing can be written.": "Este equipo está bloqueado en las opciones de la integración. No se puede escribir nada.",
+  "No writable points.": "No hay puntos escribibles.",
+  "New entity ID": "Nuevo ID de entidad",
+  "Name": "Nombre",
+  "Keep current name": "Mantener el nombre actual",
+  "Preview changes": "Vista previa de cambios",
+  "Apply everywhere": "Aplicar en todo el sistema",
+  "Entity updated.": "Entidad actualizada.",
+  "Enter a value": "Ingresa un valor",
 };
 
 // Catalog: template names, point labels, test descriptions, sequences and logic blocks.
@@ -771,6 +797,10 @@ Object.assign(ES, {
 });
 
 const ES_PATTERNS = [
+  [/^Operate · (.+)$/, (m, x) => `Operar · ${x}`],
+  [/^Written: (\S+) (.+) → (.+)$/, (m, e, a, b) => `Escrito: ${e} ${a} → ${b}`],
+  [/^Renamed to (\S+): (\d+) records, (\d+) dashboards, (\d+) files updated(.*)$/, (m, e, r, d, f, rest) => `Renombrada a ${e}: ${r} registros, ${d} dashboards y ${f} archivos actualizados` + (rest.includes("Restart") ? ". Reinicia Home Assistant para recargar los paquetes." : ".")],
+  [/^Will update: (\d+) equipment records, (\d+) dashboards, (\d+) YAML files \(each backed up first\)\.$/, (m, r, d, f) => `Se actualizarán: ${r} registros de equipos, ${d} dashboards y ${f} archivos YAML (cada uno se respalda antes).`],
   [/^System view \((\d+)\)$/, (m, n) => `Vista de sistema (${n})`],
   [/^System saved \(revision (\d+)\)\.$/, (m, n) => `Sistema guardado (revisión ${n}).`],
   [/^Created and verified monitoring dashboard: (.+)$/, (m, x) => `Dashboard de monitoreo creado y verificado: ${x}`],
