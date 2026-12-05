@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.1
+
+Suggestion engine tuned on the first production run:
+
+- Measured analog values are only suggested from `sensor` entities; `number` entities are
+  writable settings.
+- Commands are never suggested from settings such as manual, maximum, minimum or limit values.
+- HA alarm-panel entities are not offered as independent safety devices, and other alarm signals
+  for safety points are marked for review instead of confident.
+
 ## 1.5.0
 
 - Live diagnostics (FDD): read-only engineering rules over each equipment's bound points, shown as

@@ -96,3 +96,34 @@ def test_reserved_and_setpoint_rules():
     assert "SWT" not in rows  # a setpoint is never offered for a feedback point
     reserved = {"sensor.boiler_room_hx405t_outdoor_air_temperature"}
     assert "OAT" not in by_tag(suggestions(record, CATALOG, entities, reserved))
+
+
+def test_lessons_from_production_suggestions():
+    """False positives seen on the real inventory on 2026-12-05 must not come back."""
+    ahu = {"id": "ahu411", "name": "AHU-411", "template_id": "ahu_economizer"}
+    speed = ent(
+        "number.building_400_ahu411_supply_fan_vfd_speed", "AHU411 Supply Fan VFD Speed", "Hz"
+    )
+    assert "VFD_SPEED" not in by_tag(suggestions(ahu, CATALOG, [speed], set()))
+
+    hx = {"id": "hx504", "name": "HX-504", "template_id": "hx_leadlag"}
+    alarm_panel = ent(
+        "binary_sensor.chiller_plant_industrial_alarm_panel_hx504_supply_high_temperature",
+        "Industrial Alarm Panel HX504 Supply High Temperature",
+    )
+    assert "HIGH_TEMP_TRIP" not in by_tag(suggestions(hx, CATALOG, [alarm_panel], set()))
+
+    hx503 = {"id": "hx503", "name": "HX-503", "template_id": "hx_leadlag"}
+    settings = [
+        ent("number.hx503_manual_steam_valve", "HX503 Manual Steam Valve", "%"),
+        ent("number.hx503_steam_valve_maximum", "HX503 Steam Valve Maximum", "%"),
+    ]
+    assert "VALVE_CMD" not in by_tag(suggestions(hx503, CATALOG, settings, set()))
+
+    ahu304 = {"id": "ahu304", "name": "AHU-304", "template_id": "ahu_economizer"}
+    freeze = ent("binary_sensor.ahu304_freeze_alarm", "AHU304 Freeze Alarm")
+    row = by_tag(suggestions(ahu304, CATALOG, [freeze], set()))["FREEZE_TRIP"]
+    assert not row["unique"] and row["candidates"][0]["needs_review"]
+
+    fan = ent("switch.ahu304_hxs_a304_fan_enable", "AHU304-HXs AHU-304 Supply Fan Enable")
+    assert by_tag(suggestions(ahu304, CATALOG, [fan], set()))["SF_CMD"]["unique"]
