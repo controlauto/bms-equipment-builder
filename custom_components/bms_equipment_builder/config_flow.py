@@ -1,5 +1,7 @@
 """Single instance setup for the BMS equipment library."""
+
 from homeassistant import config_entries
+
 
 class EquipmentBuilderConfigFlow(config_entries.ConfigFlow, domain="bms_equipment_builder"):
     VERSION = 1
