@@ -837,9 +837,18 @@ SCHEDULE_COLUMNS = (
 )
 
 
+NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+
+
 def _cell(value):
-    """Plain-text CSV cell; neutralise spreadsheet formulas (CSV injection)."""
+    """Plain-text CSV cell; neutralise spreadsheet formulas (CSV injection).
+
+    Plain numbers such as -40 or +12.5 are left as numbers; anything else that starts
+    with a formula character is prefixed with an apostrophe.
+    """
     text = "" if value is None else str(value)
+    if NUMBER.fullmatch(text):
+        return text
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1
+
+- Points schedule CSV: plain numbers such as `-40` are no longer prefixed with an apostrophe;
+  formula-like text is still neutralised.
+
 ## 1.4.0
 
 - Live point health: the equipment list shows how many mapped points are offline
