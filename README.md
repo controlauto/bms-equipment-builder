@@ -1,65 +1,102 @@
 # BMS Equipment Builder
 
-An admin-only Home Assistant integration for building automation engineering. Version 1.5.2.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.6.0.
 
-## Features
+> **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers.
 
-- 26 reusable equipment templates covering AHUs, heat exchangers, pump groups, chillers, cooling towers, steam systems, VFDs and alarms.
-- Protocol metadata and point mapping to existing Home Assistant entities.
-- Existing equipment inventory with read-only live states and links to existing dashboards.
-- Revision-controlled local inventory, non-overwriting batch import, duplication, commissioning checklists, and portable engineering ZIP exports.
-- Isolated simulations using the optional BAS Wire Sheet integration (native runtime tested against 0.12.1). No controller deployment.
+## Highlights
+
+- **26 equipment templates** with standard point lists, sequences of operation, commissioning checklists and safety points.
+- **Point mapping to existing entities** from any integration (BACnet, Modbus, MQTT, ESPHome, SNMP, templates…), with **smart suggestions** that recognise equipment by ID, name or controller reference, point type and unit, and explain why.
+- **Live diagnostics (FDD)**: safety trips, impossible readings, command/proof and proof/current disagreements, heat exchanger capacity and overheat, reversed supply/return, both lead/lag pumps running, AHU mixed air outside OA/RA range, and your own reviewed alarm limits.
+- **Native Home Assistant devices** for every equipment, with health, coverage and problem entities, plus **events** when a finding appears or clears.
+- **Engineering hygiene**: unit verification against live entities, safety coverage, duplicate binding detection, point health (offline / stale), revision history with restore, activity trail, quarantine of damaged records with a Repairs warning, inventory backup and restore, points schedule CSV, diagnostics download.
+- **Exports**: equipment JSON, point map, sequence of operation, commissioning checklist, disabled alarm/trend plans, read-only YAML package, dashboard and SVG schematic. Native read-only dashboards can be created from the panel.
+- **BAS Wire Sheet** (optional): isolated simulation of control blocks and template test benches, saved as monitoring-only drafts.
 
 ## Installation
 
-Add this GitHub repository to Home Assistant Marketplace as a custom integration repository, install, and follow the Marketplace's restart instructions if needed. Add **BMS Equipment Builder** under Settings → Devices & services → Add integration. Open its sidebar panel as an administrator.
+1. In Home Assistant, open **Marketplace** (HACS) → ⋮ → *Custom repositories*, add `https://github.com/controlauto/bms-equipment-builder` as an **Integration**, and download it.
+2. Restart Home Assistant.
+3. **Settings → Devices & services → Add integration → BMS Equipment Builder.**
+4. Open **BMS Equipment Builder** in the sidebar (administrators only).
 
-Requires Home Assistant 2026.12.0 or later. BAS Wire Sheet is optional, required only for the Logic Lab.
+Requires Home Assistant 2026.12 or later. BAS Wire Sheet is optional and only needed for the Logic Lab and test benches.
 
-## Existing equipment
+## Quick start
 
-Use the Equipment Manager to create a record, select an equipment template, and map existing entity IDs. The Monitor tab uses live Home Assistant states; it does not execute services. Existing dashboard paths are local links. A missing entity stays unavailable. Equipment records are engineering references, not proof of commissioning.
+1. **New equipment** → choose a template → enter ID and name. If a controller names its entities differently from the equipment (for example the equipment is `RTU-7` and its controller entities say `CV7`), put that name in *Controller reference*.
+2. **Map points**: use *Suggest*, review each candidate and its reasons, then save. *Smart suggestions* in the header scans the whole inventory.
+3. **Review & Export**: *Mark N matching units as verified* checks units against the live entities; *Validate mapping* lists review items and live diagnostics.
+4. Watch the equipment list: badges show offline/stale points, findings and safety coverage. *Diagnostics* opens the details.
 
-Administrators may validate an array of equipment records using the WebSocket command `bms_equipment_builder/import_many` with `dry_run: true` before saving with `dry_run: false`. Existing IDs are never overwritten. Keep site-specific files private.
+## In Home Assistant
 
-Exports are review-only. No active control, credentials, scans, or field deployment are included. Review units, safety interlocks and local procedures independently before using any engineering export.
+Every active equipment becomes a **device** (manufacturer *BMS Equipment Builder*, model = template) with:
 
-## Operations (1.3)
+| Entity | Type | Meaning |
+|---|---|---|
+| Health | sensor (enum) | `ok`, `info`, `warning` or `critical` — the worst live finding. Attributes list the findings and point health. |
+| Problem | binary sensor (problem) | On while any warning or critical finding is active. |
+| Findings | sensor | Number of active findings. |
+| Mapping coverage | sensor (%) | Mapped template points; attributes give mapped, total and units verified. |
+| Safety coverage | sensor (%) | Mapped independent safety statuses; attributes list the missing ones. |
 
-- **Quarantine.** A stored record that no longer validates (for example after a template change) is set aside unchanged instead of blocking the integration. Its reason appears in the panel and the log, and Settings → Repairs shows a warning until it is deleted or re-created.
-- **Recent activity.** Every inventory change is recorded with time, user and revision (last 200 events) and shown under the equipment list.
-- **Backup and restore.** *Download inventory backup* saves every record, plus quarantined entries for reference. Importing the backup file restores only records that are missing. Keep backups private: they contain site data.
-- **Diagnostics.** Settings → Devices & services → BMS Equipment Builder → Download diagnostics gives counts, quarantine reasons and recent actions without names, locations, notes, bindings or user names.
-- **Rollback to 1.2.0.** Inventory records keep the 1.2.0 format. Delete quarantined entries before downgrading: 1.2.0 cannot load a store that contains them.
+Entities update when a bound point changes (debounced) and every minute. Archiving or deleting equipment removes its device.
 
-## Live review (1.4)
+### Events
 
-- **Point health.** The equipment list tags equipment with offline (`unavailable`/`unknown`) or stale points. Stale means an analog feedback point has not reported for more than an hour; setpoints and commands are never marked stale.
-- **Units.** Review items flag a live unit that differs from the template, or an analog entity without a unit. In Review & Export, *Mark N matching units as verified* marks only the points whose live unit matches; save the equipment to keep it.
-- **Duplicate bindings.** An entity bound twice in the same equipment, or used by another equipment for a different purpose, is a review item. A shared outdoor-air sensor bound as OAT on several units is expected.
-- **Revision history.** *History* on each row lists the last 10 saved revisions. *Restore* saves an earlier revision as a new one; the current revision stays in the history. A deleted equipment can be re-created the same way.
-- **Points schedule.** *Points schedule (CSV)* downloads every point of every active equipment with binding, live value, units and review status.
+- `bms_equipment_builder_finding` — `equipment_id`, `equipment_name`, `rule`, `severity`, `title`, `detail`, `points`
+- `bms_equipment_builder_finding_cleared` — `equipment_id`, `rule`, `title`
 
-## Live diagnostics (1.5)
+Example automation: notify on critical findings.
 
-- **Diagnostics.** Each equipment is checked against engineering rules using only its bound points: safety statuses active, impossible readings (for example -40 °F from an open sensor), your reviewed alarm limits, command/proof and proof/current disagreements, heat exchangers that cannot reach setpoint with the valve fully open after warm-up or overshoot with the valve open, reversed supply/return temperatures, both lead/lag pumps running, and AHU mixed air outside the outdoor/return range. Findings are review aids; nothing is commanded or alarmed.
-- **Safety coverage.** Shows which independent safety statuses of the template are not mapped yet.
-- **Smart suggestions.** Finds candidate entities for every equipment at once, matching the equipment ID, name or controller reference (set the controller reference when a controller uses its own name, for example CV406), point type and unit. Open an equipment to review and save.
+```yaml
+triggers:
+  - trigger: event
+    event_type: bms_equipment_builder_finding
+    event_data:
+      severity: critical
+actions:
+  - action: notify.notify
+    data:
+      title: "{{ trigger.event.data.equipment_name }}: {{ trigger.event.data.title }}"
+      message: "{{ trigger.event.data.detail }}"
+```
 
-## Automation API (1.5.2)
+### BAS Wire Sheet, dashboards and Node-RED
 
-Administrators can make small, revision-checked changes over the WebSocket API without resending a whole record: `bms_equipment_builder/patch` (`equipment_id`, `expected_revision`, `changes` with `bindings`, `controller`, `location`, `notes` or `lifecycle`) and `bms_equipment_builder/verify_units` (`equipment_id`, `expected_revision`), which verifies only units that match the live entity.
+The device entities are ordinary Home Assistant entities, so they can be used as inputs in BAS Wire Sheet sheets, Lovelace cards, Node-RED flows, template sensors and statistics like any other entity.
 
-## Support
+## Diagnostic rules
 
-Open an issue with a sanitized reproduction and the diagnostics file. Never attach credentials, production configuration or inventory backups.
+| Rule | Severity | When |
+|---|---|---|
+| Safety status active | critical | A bound independent safety point reports a trip. |
+| Implausible reading | warning | Outside the physical range for the unit (for example -40 °F from an open sensor). Mutes process rules for that equipment. |
+| Reviewed limit | warning | Above/below a limit you entered in Review & Export. |
+| Command without proof / proof without command | warning | Disagreement persisting over 2 minutes. |
+| Proof without current / current without proof | warning | Run proof and motor current disagree. |
+| HX not reaching setpoint | warning | Supply > 10 °F below setpoint at ≥ 95 % valve after 20 minutes of proven flow. |
+| HX overheat | warning | Supply > 15 °F above setpoint with the valve open and flow proven. |
+| Return warmer than supply | warning | Return > supply + 5 °F with flow proven (swapped or mislocated sensors). |
+| Both pumps running | info | Lead and lag proven on for over 10 minutes. |
+| Mixed air out of range | warning | MAT outside OAT…RAT ± 5 °F after 10 minutes of airflow. |
 
-## Version 1.2 — Equipment Creation Wizard
+## Data, privacy and safety
 
-The wizard proposes existing HA entities matching the exact equipment identity, point type and engineering unit. Unique matches can be applied as a batch after review. Ambiguous matches remain selectable, and entities assigned to other inventory records are excluded. All suggested bindings remain unverified until reviewed.
+- Records, activity and revision history are stored in Home Assistant's `.storage` (`bms_equipment_builder.*`). Back them up with Home Assistant backups or *Download inventory backup*.
+- *Download diagnostics* contains counts, rules and quarantine reasons only — no names, locations, notes, bindings or user names — so it is safe to attach to an issue. Never attach inventory backups or exports: they contain site data.
+- Findings are engineering review aids, not a life-safety or alarm system.
 
-In Review & Export, choose recorded analog trends and enter optional reviewed alarm ranges. Alarm ranges are inactive engineering references, not live alarm rules. After saving a record, create a new native read-only dashboard (markdown and Recorder history only, admin-only, never overwriting an existing dashboard) after confirming the preview, or download its configuration as JSON for review.
+## WebSocket API
 
-The SOO step offers a template BAS test bench. Enter explicit synthetic inputs for required ports. The generated native monitoring-only graph contains isolated block circuits, not a commissioned sequence. It must pass BAS Wire Sheet validation before it can be saved as a new monitoring-only BAS Wire Sheet draft or downloaded as JSON. It is never deployed, committed or connected to live entities.
+All commands require an administrator. Main ones: `list`, `save`, `patch` (partial, revision-checked), `verify_units`, `delete`, `duplicate`, `history`, `restore_revision`, `backup`, `import_many` (with `dry_run`), `suggest`, `suggest_all`, `points_schedule`, `activity`, `export`, `validate`. Prefix each with `bms_equipment_builder/`.
 
-Existing inventory records remain compatible. No configuration migration is required.
+## Contributing
+
+Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Equipment templates and diagnostic rules from other sites are especially valuable.
+
+## License
+
+[MIT](LICENSE)

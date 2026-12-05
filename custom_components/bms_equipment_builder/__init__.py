@@ -11,11 +11,14 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import callback
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .catalog import VERSION, load_catalog
+from .const import PLATFORMS, SIGNAL_INVENTORY
+from .coordinator import BuilderCoordinator
 from .insights import analyze, safety_coverage, summarize
 from .model import (
     clean_record,
@@ -54,7 +57,14 @@ class Inventory:
         self.quarantine_reasons = {}
         self.audit = []
         self.history = {}
+        self.listeners = []
         self.lock = asyncio.Lock()
+
+    @callback
+    def changed(self):
+        """Notify listeners (native entities) after any inventory write."""
+        for listener in list(self.listeners):
+            listener()
 
     async def load_audit(self):
         data = await self.audit_store.async_load()
@@ -195,6 +205,7 @@ class Inventory:
             await self.store.async_save({"items": {**items, **quarantine}})
             self.items, self.quarantine = items, quarantine
             self.quarantine_reasons.pop(key, None)
+        self.changed()
 
     async def save(self, record, expected_revision, *, duplicate=False):
         record = clean_record(record, self.catalog)
@@ -213,7 +224,8 @@ class Inventory:
             next_items = {**self.items, record["id"]: record}
             await self.store.async_save({"items": {**next_items, **self.quarantine}})
             self.items = next_items
-            return record
+        self.changed()
+        return record
 
     async def import_many(self, records, dry_run=False):
         if not isinstance(records, list) or not 1 <= len(records) <= 100:
@@ -239,7 +251,8 @@ class Inventory:
             }
             await self.store.async_save({"items": {**next_items, **self.quarantine}})
             self.items = next_items
-            return {"count": len(ids), "ids": ids, "saved": True}
+        self.changed()
+        return {"count": len(ids), "ids": ids, "saved": True}
 
     def get(self, equipment_id):
         record = self.items.get(equipment_id)
@@ -308,6 +321,28 @@ async def async_setup_entry(hass, entry):
                 raise
             data["catalog"] = catalog
     inventory.sync_repair()
+    coordinator = BuilderCoordinator(hass, entry, inventory, _live_context)
+    await coordinator.async_refresh()
+    data["coordinator"] = coordinator
+
+    @callback
+    def inventory_changed():
+        hass.async_create_task(coordinator.async_request_refresh())
+        async_dispatcher_send(hass, SIGNAL_INVENTORY)
+
+    @callback
+    def prune_devices():
+        """Remove devices of equipment that was archived or deleted."""
+        registry = dr.async_get(hass)
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+            ids = {i[1] for i in device.identifiers if i[0] == DOMAIN}
+            if ids and not ids & set(coordinator.data or {}):
+                registry.async_remove_device(device.id)
+
+    inventory.listeners = [inventory_changed]
+    entry.async_on_unload(coordinator.async_add_listener(prune_devices))
+    prune_devices()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL,
@@ -323,11 +358,15 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     data = hass.data.get(DOMAIN)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if data:
         data["active"] = False
+        data["inventory"].listeners = []
+        if data.get("coordinator"):
+            data["coordinator"].async_shutdown_tracking()
     ir.async_delete_issue(hass, DOMAIN, ISSUE_QUARANTINE)
     frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
-    return True
+    return unloaded
 
 
 def _inventory(hass):

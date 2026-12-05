@@ -1,0 +1,21 @@
+name: Feature or template request
+description: Suggest a feature, equipment template or diagnostic rule
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to achieve?
+    validations:
+      required: true
+  - type: textarea
+    id: equipment
+    attributes:
+      label: Equipment, points or rule involved (generic names)
+  - type: checkboxes
+    id: readonly
+    attributes:
+      label: Scope
+      options:
+        - label: I understand the integration stays read-only (no commands or setpoint writes).
+          required: true
