@@ -114,7 +114,7 @@ The panel and the Home Assistant entities are available in **English** and **Spa
 
 ## WebSocket API
 
-All commands require an administrator. Main ones: `list`, `save`, `patch` (partial, revision-checked), `verify_units`, `delete`, `duplicate`, `history`, `restore_revision`, `backup`, `import_many` (with `dry_run`), `suggest`, `suggest_all`, `points_schedule`, `activity`, `export`, `validate`, `report`, `monitoring_sheet`, `dashboard_preview`, `systems`, `system_save`, `system_delete`, `system_preview`. Prefix each with `bms_equipment_builder/`.
+All commands require an administrator. Main ones: `list`, `save`, `patch` (partial, revision-checked), `verify_units`, `delete`, `duplicate`, `history`, `restore_revision`, `backup`, `import_many` (with `dry_run`), `suggest`, `suggest_all`, `points_schedule`, `activity`, `export`, `validate`, `report`, `monitoring_sheet`, `dashboard_preview`, `systems`, `system_save`, `system_delete`, `system_preview`, `info`, `points_status`, `capture_evidence`, `dashboard_plan`, `diagnostics`. `info` lists which commands only read and which write, for MCP bridges and other clients that confirm writes. Prefix each with `bms_equipment_builder/`.
 
 ## Contributing
 

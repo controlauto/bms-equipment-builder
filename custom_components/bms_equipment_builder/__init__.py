@@ -35,7 +35,7 @@ from .model import (
     template_by_id,
     utc_now,
 )
-from . import views
+from . import admin, views
 from .systems import clean_system, composition
 from .wizard import dashboard_config, monitoring_sheet, suggestions, template_sheet
 
@@ -381,6 +381,7 @@ async def async_setup_entry(hass, entry):
             ws_system_save,
             ws_system_delete,
             ws_system_preview,
+            *admin.COMMANDS,
         ):
             websocket_api.async_register_command(hass, command)
     else:
@@ -514,14 +515,35 @@ def ws_catalog(hass, connection, msg):
         _error(connection, msg, exc)
 
 
-@websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/list"})
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/list",
+        vol.Optional("query"): vol.All(str, vol.Length(max=80)),
+        vol.Optional("include_archived", default=True): bool,
+    }
+)
 @websocket_api.require_admin
 @callback
 def ws_list(hass, connection, msg):
     try:
         inventory = _inventory(hass)
         ctx = _live_context(hass, inventory)
-        items = sorted(inventory.items.values(), key=lambda item: item["name"].casefold())
+        query = (msg.get("query") or "").casefold()
+        items = sorted(
+            (
+                item
+                for item in inventory.items.values()
+                if (msg.get("include_archived", True) or not item["archived"])
+                and (
+                    not query
+                    or any(
+                        query in str(item.get(k, "")).casefold()
+                        for k in ("id", "name", "location", "template_id")
+                    )
+                )
+            ),
+            key=lambda item: item["name"].casefold(),
+        )
         connection.send_result(
             msg["id"],
             {
@@ -811,32 +833,34 @@ def _pid_summary(drawing, source, record, template):
 async def ws_dashboard_preview(hass, connection, msg):
     """New monitoring dashboard for one saved equipment: P&ID view plus reference view."""
     try:
-        inv = _inventory(hass)
-        record = inv.get(msg["equipment_id"])
-        if record["archived"]:
-            raise ValueError("Archived equipment")
-        template = template_by_id(inv.catalog, record["template_id"])
-        drawing, source = await _drawing(
-            hass, record, template, set(msg["accepted"]), generic=msg["generic"]
+        result = await equipment_dashboard(
+            hass, _inventory(hass), msg["equipment_id"], msg["accepted"], msg["generic"]
         )
-        reference = dashboard_config(record, template)["views"][0]
-        config = {
-            "views": [
-                views.equipment_view(record, template, drawing, source),
-                {**reference, "title": "Reference", "path": "reference", "icon": "mdi:book"},
-            ]
-        }
-        connection.send_result(
-            msg["id"],
-            {
-                "url_path": "bms-eq-" + record["id"].replace("_", "-"),
-                "title": record["name"],
-                "config": config,
-                "pid": _pid_summary(drawing, source, record, template),
-            },
-        )
+        connection.send_result(msg["id"], result)
     except (ValueError, TypeError, KeyError) as exc:
         _error(connection, msg, exc)
+
+
+async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=False):
+    """url_path, title, config and P&ID review of one equipment's monitoring dashboard."""
+    record = inv.get(equipment_id)
+    if record["archived"]:
+        raise ValueError("Archived equipment")
+    template = template_by_id(inv.catalog, record["template_id"])
+    drawing, source = await _drawing(hass, record, template, set(accepted), generic=generic)
+    reference = dashboard_config(record, template)["views"][0]
+    config = {
+        "views": [
+            views.equipment_view(record, template, drawing, source),
+            {**reference, "title": "Reference", "path": "reference", "icon": "mdi:book"},
+        ]
+    }
+    return {
+        "url_path": "bms-eq-" + record["id"].replace("_", "-"),
+        "title": record["name"],
+        "config": config,
+        "pid": _pid_summary(drawing, source, record, template),
+    }
 
 
 @websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/systems"})
@@ -900,43 +924,46 @@ async def ws_system_delete(hass, connection, msg):
 async def ws_system_preview(hass, connection, msg):
     """Composition, overview and dashboard config of a system (saved or not); nothing is written."""
     try:
-        inv = _inventory(hass)
-        system = clean_system(
-            {k: v for k, v in msg["system"].items() if k not in ("revision", "updated")},
-            inv.items,
-            inv.catalog,
-        )
-        sources = views.view_sources(await _lovelace_configs(hass))
-        registry = er.async_get(hass)
-        members, drawings, health, pids = [], {}, {}, {}
-        for eid in system["members"]:
-            record = inv.items[eid]
-            template = template_by_id(inv.catalog, record["template_id"])
-            members.append((record, template))
-            drawing, source = await _drawing(
-                hass, record, template, set(msg["accepted"].get(eid, [])), sources
-            )
-            drawings[eid] = (drawing, source)
-            pids[eid] = _pid_summary(drawing, source, record, template)
-            entity = registry.async_get_entity_id("sensor", DOMAIN, f"{eid}_health")
-            if entity:
-                health[eid] = entity
-        url_path = "bms-sys-" + system["id"].replace("_", "-")
-        overview = views.system_overview(system, members)
-        connection.send_result(
-            msg["id"],
-            {
-                "system": system,
-                "url_path": url_path,
-                "title": system["name"],
-                "composition": composition(system, inv.items, inv.catalog),
-                "overview": views.data_uri(overview["svg"]),
-                "pid": pids,
-                "config": views.system_config(system, members, drawings, health, url_path),
-            },
-        )
+        result = await system_dashboard(hass, _inventory(hass), msg["system"], msg["accepted"])
+        connection.send_result(msg["id"], result)
     except (ValueError, TypeError, KeyError) as exc:
         _error(connection, msg, exc)
+
+
+async def system_dashboard(hass, inv, raw_system, accepted=None):
+    """Validated system, composition, overview and dashboard config; nothing is written."""
+    accepted = accepted or {}
+    system = clean_system(
+        {k: v for k, v in raw_system.items() if k not in ("revision", "updated")},
+        inv.items,
+        inv.catalog,
+    )
+    sources = views.view_sources(await _lovelace_configs(hass))
+    registry = er.async_get(hass)
+    members, drawings, health, pids = [], {}, {}, {}
+    for eid in system["members"]:
+        record = inv.items[eid]
+        template = template_by_id(inv.catalog, record["template_id"])
+        members.append((record, template))
+        drawing, source = await _drawing(
+            hass, record, template, set(accepted.get(eid, [])), sources
+        )
+        drawings[eid] = (drawing, source)
+        pids[eid] = _pid_summary(drawing, source, record, template)
+        entity = registry.async_get_entity_id("sensor", DOMAIN, f"{eid}_health")
+        if entity:
+            health[eid] = entity
+    url_path = "bms-sys-" + system["id"].replace("_", "-")
+    overview = views.system_overview(system, members)
+    return {
+        "system": system,
+        "url_path": url_path,
+        "title": system["name"],
+        "composition": composition(system, inv.items, inv.catalog),
+        "overview": views.data_uri(overview["svg"]),
+        "pid": pids,
+        "config": views.system_config(system, members, drawings, health, url_path),
+    }
 
 
 @websocket_api.websocket_command(
@@ -1142,7 +1169,8 @@ async def ws_suggest_all(hass, connection, msg):
         _error(connection, msg, exc)
 
 
-PATCH_FIELDS = ("bindings", "controller", "location", "notes", "lifecycle")
+PATCH_FIELDS = ("bindings", "controller", "location", "notes", "lifecycle", "archived", "checks")
+PATCH_CHECK_FIELDS = ("result", "evidence")
 PATCH_BINDING_FIELDS = ("protocol", "entity_id", "settings", "unit_verified", "notes")
 
 
@@ -1169,6 +1197,19 @@ def apply_patch(record, changes):
     for key in ("location", "notes", "lifecycle"):
         if key in changes:
             merged[key] = changes[key]
+    if "archived" in changes:
+        if not isinstance(changes["archived"], bool):
+            raise ValueError("archived must be true or false")
+        merged["archived"] = changes["archived"]
+    for test, change in (changes.get("checks") or {}).items():
+        if not isinstance(change, dict) or set(change) - set(PATCH_CHECK_FIELDS):
+            raise ValueError(f"Invalid checklist patch for {test}")
+        merged.setdefault("checks", {})
+        merged["checks"][test] = {
+            **{"result": "pending", "evidence": ""},
+            **merged["checks"].get(test, {}),
+            **change,
+        }
     return merged
 
 
@@ -1190,11 +1231,17 @@ async def ws_patch(hass, connection, msg):
         merged = apply_patch(current, msg["changes"])
         record = await inventory.save(merged, msg["expected_revision"])
         user = _user(connection)
-        detail = ", ".join(
-            [f"binding {t}" for t in (msg["changes"].get("bindings") or {})]
-            + [k for k in msg["changes"] if k != "bindings"]
-        )
-        inventory.record_event(f"updated ({detail})", record["id"], user, record["revision"])
+        changes = msg["changes"]
+        if set(changes) == {"archived"}:
+            action = "archived" if changes["archived"] else "restored"
+        else:
+            detail = ", ".join(
+                [f"binding {t}" for t in (changes.get("bindings") or {})]
+                + [f"check {t}" for t in (changes.get("checks") or {})]
+                + [k for k in changes if k not in ("bindings", "checks")]
+            )
+            action = f"updated ({detail})"
+        inventory.record_event(action, record["id"], user, record["revision"])
         inventory.remember(record, user)
         connection.send_result(msg["id"], inventory.summary(record, _live_context(hass, inventory)))
     except (ValueError, TypeError) as exc:

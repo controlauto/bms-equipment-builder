@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.0
+
+Administrative commands for MCP clients and other tools. Everything stays `require_admin`, nothing commands equipment, and no command starts timers or polling.
+
+- `info`: version and the read/write classification of every command (`read_commands`, `write_commands`).
+- `list`: optional `query` (ID, name, location, template) and `include_archived`.
+- `patch`: can now archive or restore (`archived`) and edit checklist results and evidence (`checks`), with the same revision check as every save. The activity trail records *archived* and *restored*.
+- `points_status`: each template point with its kind (command or feedback) and status: `ok`, `unmapped`, `missing` (entity does not exist), `unavailable`, plus a `zero` flag for a valid 0.
+- `capture_evidence`: stores a live snapshot of the bound points as checklist evidence, revision-checked; the result is unchanged.
+- `dashboard_plan`: the exact dashboard that would be created for an equipment or a system, and whether its path already exists. The caller creates new paths only, with Home Assistant's own lovelace commands; existing dashboards are never overwritten.
+- `diagnostics`: the integration diagnostics through WebSocket.
+- `dashboard_preview` and `system_preview` share their builders with `dashboard_plan`; their replies are unchanged.
 ## 1.10.2
 
 - Faster refresh: the map of bound entities and of bindings shared between equipment is built once and reused until the inventory changes (every save, delete, import or reload replaces it). Live states are still read on every refresh, so P&IDs, diagnostics, alarms and trends are unchanged.
