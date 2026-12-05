@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .catalog import VERSION, load_catalog
 from .const import PLATFORMS, SIGNAL_INVENTORY
-from .coordinator import BuilderCoordinator
+from .coordinator import BuilderCoordinator, equipment_status
 from .insights import analyze, safety_coverage, summarize
 from .model import (
     clean_record,
@@ -297,6 +297,7 @@ async def async_setup_entry(hass, entry):
             ws_suggest_all,
             ws_patch,
             ws_verify_units,
+            ws_report,
             ws_save,
             ws_duplicate,
             ws_export,
@@ -975,6 +976,37 @@ async def ws_verify_units(hass, connection, msg):
         connection.send_result(
             msg["id"],
             {"verified": tags, "record": inventory.summary(record, _live_context(hass, inventory))},
+        )
+    except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): DOMAIN + "/report", vol.Required("equipment_id"): str}
+)
+@websocket_api.require_admin
+@callback
+def ws_report(hass, connection, msg):
+    """Standalone HTML engineering report for one equipment."""
+    from .report import equipment_report
+
+    try:
+        inventory = _inventory(hass)
+        record = inventory.get(msg["equipment_id"])
+        template = template_by_id(inventory.catalog, record["template_id"])
+        ctx = _live_context(hass, inventory)
+        coordinator = (hass.data.get(DOMAIN) or {}).get("coordinator")
+        status = (coordinator.data or {}).get(record["id"]) if coordinator else None
+        if status is None:
+            status = equipment_status(record, template, ctx)
+        activity = [e for e in inventory.audit if e.get("equipment_id") == record["id"]][-20:]
+        generated = dt_util.now().strftime("%Y-%m-%d %H:%M %Z")
+        html = equipment_report(
+            record, template, status, ctx["states"], list(reversed(activity)), generated
+        )
+        stamp = dt_util.now().strftime("%Y-%m-%d")
+        connection.send_result(
+            msg["id"], {"filename": f"{record['id']}-report-{stamp}.html", "content": html}
         )
     except (ValueError, TypeError) as exc:
         _error(connection, msg, exc)

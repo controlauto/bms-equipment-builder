@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0
+
+- History-based diagnostics from the Home Assistant recorder (every 15 minutes; quiet without the
+  recorder): **short cycling** (6+ starts of a pump, fan, drive, chiller or boiler in an hour) and
+  **loop oscillation** (6+ reversals of at least 5 % on a valve, damper or speed command in 30
+  minutes).
+- **Frozen sensor** (info): a feedback temperature unchanged for 12 hours.
+- **Recurring finding** (info): the same finding appeared 3+ times in 24 hours.
+- **Equipment report**: one-click standalone HTML (health, diagnostics, coverage, points with live
+  values and unit checks, commissioning checklist, sequence, recent changes), printable.
+- **Live commissioning evidence**: *Capture live evidence* fills a checklist row with a timestamped
+  snapshot of the equipment's bound points; the engineer still sets the result and saves.
+- Suggestions also consider the entities listed in the equipment's monitoring, and may offer an
+  outdoor-air sensor already shared by other equipment for OAT.
+
 ## 1.6.0
 
 Community release: everything the Builder knows is now available across Home Assistant.
