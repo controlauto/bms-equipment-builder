@@ -80,6 +80,12 @@ NON_FEEDBACK = re.compile(
     r"\b(setpoint|sp|cmd|command|override|raw|manual|limit|threshold|kp|ki|kd|gain|"
     r"minimum|maximum|min|max|deadband|span|fallback)\b"
 )
+# Writable settings are never the live command itself.
+SETTING = re.compile(
+    r"\b(manual|maximum|minimum|max|min|limit|fallback|deadband|span|gain|kp|ki|kd|threshold)\b"
+)
+# HA-side alarm aggregators derive from sensors; they are not independent safety devices.
+SOFTWARE_ALARM = re.compile(r"\b(alarm panel|industrial alarm)\b")
 DOMAINS = re.compile(r"^(sensor|binary_sensor|number|switch|input_number|input_boolean|select)\.")
 
 
@@ -154,12 +160,19 @@ def suggestions(record, catalog, entities, reserved):
                 continue
             if p["data_type"] == "analog" and domain not in ("sensor", "number", "input_number"):
                 continue
+            # A measured value comes from a sensor; number entities are writable settings.
+            if p["role"] == "feedback" and p["data_type"] == "analog" and domain != "sensor":
+                continue
             if p["engineering_unit"] and unit(p["engineering_unit"]) != unit(e.get("unit")):
                 continue
             text = id_text + label_text
             if p["role"] not in ("command", "setpoint") and NON_FEEDBACK.search(text):
                 continue
             if p["role"] == "setpoint" and not re.search(r"\b(setpoint|sp)\b", text):
+                continue
+            if p["role"] == "command" and SETTING.search(text):
+                continue
+            if p["role"] == "safety_feedback" and SOFTWARE_ALARM.search(text):
                 continue
             matches = [a for a in aliases if f" {a} " in id_text or f" {a} " in label_text]
             if not matches:
@@ -171,6 +184,9 @@ def suggestions(record, catalog, entities, reserved):
             if both:
                 evidence += 1
                 reasons.append("equipment in ID and name")
+            needs_review = p["role"] == "safety_feedback" and " alarm " in text
+            if needs_review:
+                reasons.append("alarm signal: confirm it is the independent safety device")
             candidates.append(
                 {
                     "entity_id": e["entity_id"],
@@ -178,6 +194,7 @@ def suggestions(record, catalog, entities, reserved):
                     "unit": e.get("unit"),
                     "score": evidence,
                     "reasons": reasons,
+                    "needs_review": needs_review,
                 }
             )
         candidates.sort(key=lambda x: (-x["score"], x["entity_id"]))
@@ -190,8 +207,11 @@ def suggestions(record, catalog, entities, reserved):
                     "role": p["role"],
                     "candidates": candidates[:5],
                     # Unique: one candidate, or one that clearly outranks the rest.
-                    "unique": len(candidates) == 1
-                    or (len(candidates) > 1 and top - candidates[1]["score"] >= 2),
+                    "unique": not candidates[0]["needs_review"]
+                    and (
+                        len(candidates) == 1
+                        or (len(candidates) > 1 and top - candidates[1]["score"] >= 2)
+                    ),
                 }
             )
     # Never suggest the same source as a unique match for two points.
