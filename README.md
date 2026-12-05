@@ -24,9 +24,17 @@ Administrators may validate an array of equipment records using the WebSocket co
 
 Exports are review-only. No active control, credentials, scans, or field deployment are included. Review units, safety interlocks and local procedures independently before using any engineering export.
 
+## Operations (1.3)
+
+- **Quarantine.** A stored record that no longer validates (for example after a template change) is set aside unchanged instead of blocking the integration. Its reason appears in the panel and the log, and Settings → Repairs shows a warning until it is deleted or re-created.
+- **Recent activity.** Every inventory change is recorded with time, user and revision (last 200 events) and shown under the equipment list.
+- **Backup and restore.** *Download inventory backup* saves every record, plus quarantined entries for reference. Importing the backup file restores only records that are missing. Keep backups private: they contain site data.
+- **Diagnostics.** Settings → Devices & services → BMS Equipment Builder → Download diagnostics gives counts, quarantine reasons and recent actions without names, locations, notes, bindings or user names.
+- **Rollback to 1.2.0.** Inventory records keep the 1.2.0 format. Delete quarantined entries before downgrading: 1.2.0 cannot load a store that contains them.
+
 ## Support
 
-Open an issue with a sanitized reproduction. Never attach credentials or production configuration.
+Open an issue with a sanitized reproduction and the diagnostics file. Never attach credentials, production configuration or inventory backups.
 
 ## Version 1.2 — Equipment Creation Wizard
 

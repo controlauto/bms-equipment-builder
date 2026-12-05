@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+.DS_Store
+# Site-specific exports and backups must never be committed.
+bms-equipment-inventory-*.json
+*-bms-engineering.zip
