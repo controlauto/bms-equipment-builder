@@ -569,7 +569,7 @@ def system_overview(system, members):
     width = max(1200, 80 + cols * bw + (cols - 1) * gx)
     height = 150 + rows * bh + (rows - 1) * gy + 90
     boxes, ports_at = {}, {}
-    parts = []
+    parts, dots = [], []
     for i, (record, template) in enumerate(members):
         r, c = divmod(i, cols)
         x = 40 + c * (bw + gx) + (width - 80 - cols * bw - (cols - 1) * gx) / 2
@@ -584,40 +584,43 @@ def system_overview(system, members):
             f"{escape(template['name'])}</text>"
             f'<text x="{x + 16}" y="{y + 72}" fill="#7d8fa1" font-size="12">Health</text></g>'
         )
-        used = {
-            (c["from"]["port"] if c["from"]["equipment"] == record["id"] else None)
-            for c in system.get("connections", [])
-        } | {
-            (c["to"]["port"] if c["to"]["equipment"] == record["id"] else None)
-            for c in system.get("connections", [])
-        }
+        used = set()
+        for conn in system.get("connections", []):
+            for end in ("from", "to"):
+                if conn[end]["equipment"] == record["id"]:
+                    used.add(conn[end]["port"])
         shown = [p for p in pid.ports(template) if p["id"] in used]
-        ins = [p for p in shown if p["direction"] == "in"]
-        outs = [p for p in shown if p["direction"] == "out"]
-        for side, plist in (("in", ins), ("out", outs)):
+        for side in ("in", "out"):
+            plist = [p for p in shown if p["direction"] == side]
             for k, port in enumerate(plist):
                 px = x if side == "in" else x + bw
                 py = y + 100 + k * 22
                 color = pid.MEDIA[port["medium"]]["color"]
-                ports_at[(record["id"], port["id"])] = (px, py)
-                parts.append(
+                ports_at[(record["id"], port["id"])] = (px, py, y)
+                dots.append(
                     f'<circle cx="{px}" cy="{py}" r="6" fill="{color}" stroke="#e8eef4"/>'
                     f'<text x="{px + (12 if side == "in" else -12)}" y="{py + 4}" fill="#a5b4c3" '
                     f'font-size="11" text-anchor="{"start" if side == "in" else "end"}">'
                     f"{escape(port['label'])}</text>"
                 )
     lines = []
-    for conn in system.get("connections", []):
+    for n, conn in enumerate(system.get("connections", [])):
         a = ports_at.get((conn["from"]["equipment"], conn["from"]["port"]))
         b = ports_at.get((conn["to"]["equipment"], conn["to"]["port"]))
         if not a or not b:
             continue
         spec = pid.MEDIA[conn["medium"]]
         dash = f' stroke-dasharray="{spec["dash"]}"' if spec["dash"] else ""
-        mid = (a[0] + b[0]) / 2
+        x1, x2 = a[0] + 20 + 14 * n, b[0] - 20 - 14 * n
+        if a[2] == b[2] and x2 > x1:  # same row, target to the right: through the gap
+            mid = (a[0] + b[0]) / 2
+            d = f"M{a[0]} {a[1]} H{mid} V{b[1]} H{b[0]}"
+        else:  # down the gutter under the source row, across, then into the inlet
+            gutter = a[2] + bh + gy / 2 - 14 + 14 * n
+            d = f"M{a[0]} {a[1]} H{x1} V{gutter} H{x2} V{b[1]} H{b[0]}"
         lines.append(
-            f'<path d="M{a[0]} {a[1]} C{mid + 40} {a[1]} {mid - 40} {b[1]} {b[0]} {b[1]}" '
-            f'fill="none" stroke="{spec["color"]}" stroke-width="{min(spec["width"], 8)}" '
+            f'<path d="{d}" fill="none" stroke="{spec["color"]}" '
+            f'stroke-width="{min(spec["width"], 6)}" stroke-linejoin="round" '
             f'stroke-linecap="round"{dash}/>'
         )
     group = ""
@@ -656,8 +659,9 @@ def system_overview(system, members):
         f'<text x="28" y="66" fill="#7d8fa1" font-size="13">System overview · monitoring only · '
         f"{len(members)} equipment · {len(lines)} confirmed connections</text>"
         + group
-        + "".join(lines)
         + "".join(parts)
+        + "".join(lines)
+        + "".join(dots)
         + "".join(legend)
         + "</svg>"
     )
