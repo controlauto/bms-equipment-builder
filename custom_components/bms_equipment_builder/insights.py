@@ -54,6 +54,53 @@ OSCILLATION_WINDOW_S = 1800
 OSCILLATION_REVERSALS = 6
 OSCILLATION_SWING = 5.0  # percentage points between turning points
 # Run status used to count starts: proof preferred, command as a fallback.
+# Engineer-adjustable thresholds (integration options). Option key: (default, min, max, factor),
+# where factor converts the option's unit (minutes, hours, °F, %) into the internal value.
+OPTIONS = {
+    "stale_minutes": (60, 1, 1440, 60, "stale_s"),
+    "frozen_hours": (12, 1, 168, 3600, "frozen_s"),
+    "settle_minutes": (2, 1, 60, 60, "settle_s"),
+    "warmup_minutes": (20, 1, 240, 60, "warmup_s"),
+    "short_cycle_starts": (6, 2, 60, 1, "short_cycle_starts"),
+    "oscillation_reversals": (6, 2, 60, 1, "oscillation_reversals"),
+    "oscillation_window_minutes": (30, 5, 240, 60, "oscillation_window_s"),
+    "oscillation_swing_pct": (5, 1, 50, 1, "oscillation_swing"),
+    "hx_capacity_band_f": (10, 1, 100, 1, "hx_capacity_band"),
+    "hx_overheat_band_f": (15, 1, 100, 1, "hx_overheat_band"),
+}
+
+
+def resolve_limits(options=None):
+    """Internal thresholds from integration options; invalid or missing values use defaults."""
+    options = options or {}
+    limits = {"short_cycle_window_s": SHORT_CYCLE_WINDOW_S}
+    for key, (default, low, high, factor, name) in OPTIONS.items():
+        value = options.get(key, default)
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            value = default
+        if not low <= value <= high:
+            value = default
+        limits[name] = value * factor
+    return limits
+
+
+def _limits(limits):
+    return limits or resolve_limits()
+
+
+def _duration(seconds):
+    """Short human duration for finding texts: 90 s, 2 min, 1 h 30 min, 12 h."""
+    seconds = int(seconds)
+    if seconds < 120:
+        return f"{seconds} s"
+    hours, minutes = divmod(seconds // 60, 60)
+    if not hours:
+        return f"{minutes} min"
+    return f"{hours} h {minutes} min" if minutes else f"{hours} h"
+
+
 RUN_SIGNALS = (
     ("PUMP_A_PROOF", "PUMP_A_CMD", "Pump A"),
     ("PUMP_B_PROOF", "PUMP_B_CMD", "Pump B"),
@@ -123,10 +170,11 @@ def safety_coverage(record, template):
     }
 
 
-def analyze(record, template, states):
+def analyze(record, template, states, limits=None):
     """Findings for one equipment record, most severe first."""
     if record.get("archived"):
         return []
+    lim = _limits(limits)
     pts = _Points(record, template, states)
     found = []
 
@@ -203,7 +251,7 @@ def analyze(record, template, states):
             or not PLAUSIBLE["°F"][0] <= value <= PLAUSIBLE["°F"][1]
         ):
             continue
-        if pts.steady(tag) >= FROZEN_S:
+        if pts.steady(tag) >= lim["frozen_s"]:
             hours = int(pts.steady(tag) // 3600)
             found.append(
                 _finding(
@@ -220,7 +268,7 @@ def analyze(record, template, states):
         c, p = pts.flag(cmd), pts.flag(proof)
         if c is None or p is None or c == p:
             continue
-        if min(pts.steady(cmd), pts.steady(proof)) < SETTLE_S:
+        if min(pts.steady(cmd), pts.steady(proof)) < lim["settle_s"]:
             continue
         if c:
             found.append(
@@ -228,8 +276,8 @@ def analyze(record, template, states):
                     "command_without_proof",
                     "warning",
                     f"{name} commanded on without run proof",
-                    "Command has been on for over 2 minutes with no proof. Check motor, starter, "
-                    "overloads and the proof device.",
+                    f"Command has been on for over {_duration(lim['settle_s'])} with no proof. "
+                    "Check motor, starter, overloads and the proof device.",
                     [cmd, proof],
                 )
             )
@@ -239,8 +287,8 @@ def analyze(record, template, states):
                     "proof_without_command",
                     "warning",
                     f"{name} running without a command",
-                    "Proof has been on for over 2 minutes while the command is off. Check for "
-                    "hand/bypass mode or a stuck proof device.",
+                    f"Proof has been on for over {_duration(lim['settle_s'])} while the command is "
+                    "off. Check for hand/bypass mode or a stuck proof device.",
                     [cmd, proof],
                 )
             )
@@ -248,7 +296,7 @@ def analyze(record, template, states):
     # Run proof versus motor current.
     for proof, amps_tag, name in PROOF_AMPS:
         p, amps = pts.flag(proof), pts.num(amps_tag)
-        if p is None or amps is None or pts.steady(proof) < SETTLE_S:
+        if p is None or amps is None or pts.steady(proof) < lim["settle_s"]:
             continue
         if p and amps < IDLE_AMPS:
             found.append(
@@ -271,7 +319,7 @@ def analyze(record, template, states):
                 )
             )
 
-    found += _heat_exchanger_rules(pts)
+    found += _heat_exchanger_rules(pts, lim)
     found += _air_handler_rules(pts)
     found.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["rule"]))
     return found
@@ -285,7 +333,7 @@ def _flow_proven(pts, minimum_s):
     return False
 
 
-def _heat_exchanger_rules(pts):
+def _heat_exchanger_rules(pts, lim):
     if "SWT" not in pts.meta:
         return []
     found = []
@@ -293,13 +341,13 @@ def _heat_exchanger_rules(pts):
     plausible = PLAUSIBLE["°F"]
     if swt is not None and not plausible[0] <= swt <= plausible[1]:
         return []  # sensor fault already reported; process rules would be noise
-    if _flow_proven(pts, WARMUP_S):
+    if _flow_proven(pts, lim["warmup_s"]):
         if (
             valve is not None
             and sp is not None
             and valve >= 95
             and swt is not None
-            and swt < sp - 10
+            and swt < sp - lim["hx_capacity_band"]
         ):
             found.append(
                 _finding(
@@ -307,8 +355,8 @@ def _heat_exchanger_rules(pts):
                     "warning",
                     "Not reaching setpoint with the valve fully open",
                     f"Supply {swt:g} °F vs setpoint {sp:g} °F at {valve:g} % valve after more "
-                    "than 20 minutes of flow. Check steam/heating supply, traps, strainer and "
-                    "valve stroke.",
+                    f"than {_duration(lim['warmup_s'])} of flow. Check steam/heating supply, "
+                    "traps, strainer and valve stroke.",
                     ["SWT", "WATER_SP", "VALVE_CMD"],
                 )
             )
@@ -323,8 +371,13 @@ def _heat_exchanger_rules(pts):
                     ["SWT", "RWT"],
                 )
             )
-    if _flow_proven(pts, SETTLE_S) and valve is not None and sp is not None and swt is not None:
-        if swt > sp + 15 and valve > 10:
+    if (
+        _flow_proven(pts, lim["settle_s"])
+        and valve is not None
+        and sp is not None
+        and swt is not None
+    ):
+        if swt > sp + lim["hx_overheat_band"] and valve > 10:
             found.append(
                 _finding(
                     "hx_overheat",
@@ -389,18 +442,19 @@ def _binary(value):
     return None
 
 
-def history_tags(record, template):
+def history_tags(record, template, limits=None):
     """Bound tags whose recent history the history rules need: {tag: window_seconds}."""
+    lim = _limits(limits)
     meta = {p["tag"] for p in template["points"]}
     bound = {t for t, b in record["bindings"].items() if b.get("entity_id") and t in meta}
     wanted = {}
     for proof, cmd, _name in RUN_SIGNALS:
         tag = proof if proof in bound else cmd if cmd in bound else None
         if tag:
-            wanted[tag] = SHORT_CYCLE_WINDOW_S
+            wanted[tag] = lim["short_cycle_window_s"]
     for tag in MODULATING:
         if tag in bound:
-            wanted[tag] = OSCILLATION_WINDOW_S
+            wanted[tag] = lim["oscillation_window_s"]
     return wanted
 
 
@@ -444,18 +498,19 @@ def count_reversals(series, now, window=OSCILLATION_WINDOW_S, swing=OSCILLATION_
     return reversals
 
 
-def analyze_history(record, template, series, now):
+def analyze_history(record, template, series, now, limits=None):
     """Findings that need recorder history. series: {tag: [(timestamp, state)]} oldest first."""
     if record.get("archived"):
         return []
+    lim = _limits(limits)
     labels = {p["tag"]: p["label"] for p in template["points"]}
     found = []
     for proof, cmd, name in RUN_SIGNALS:
         tag = proof if proof in series else cmd if cmd in series else None
         if not tag:
             continue
-        starts = count_starts(series[tag], now)
-        if starts >= SHORT_CYCLE_STARTS:
+        starts = count_starts(series[tag], now, lim["short_cycle_window_s"])
+        if starts >= lim["short_cycle_starts"]:
             found.append(
                 _finding(
                     "short_cycling",
@@ -469,16 +524,18 @@ def analyze_history(record, template, series, now):
     for tag in MODULATING:
         if tag not in series:
             continue
-        reversals = count_reversals(series[tag], now)
-        if reversals >= OSCILLATION_REVERSALS:
+        reversals = count_reversals(
+            series[tag], now, lim["oscillation_window_s"], lim["oscillation_swing"]
+        )
+        if reversals >= lim["oscillation_reversals"]:
             found.append(
                 _finding(
                     "loop_oscillation",
                     "warning",
                     f"{labels.get(tag, tag)} oscillating",
-                    f"{reversals} reversals of at least {OSCILLATION_SWING:g} % in the last "
-                    f"{OSCILLATION_WINDOW_S // 60} minutes. Review loop tuning, valve sizing and "
-                    "sensor placement.",
+                    f"{reversals} reversals of at least {lim['oscillation_swing']:g} % in the last "
+                    f"{_duration(lim['oscillation_window_s'])}. Review loop tuning, valve sizing "
+                    "and sensor placement.",
                     [tag],
                 )
             )

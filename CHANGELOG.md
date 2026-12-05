@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.9.0
+
+- **Adjustable diagnostic thresholds** (Settings → Devices & services → BMS Equipment Builder →
+  Configure): stale after, frozen temperature, settle time, heat exchanger warm-up, short-cycling
+  starts, oscillation reversals/window/swing, and the HX capacity and overheat bands. Changes apply
+  at once (history rules included) without a restart; defaults are the previous fixed values.
+  Finding texts state the configured times. The current thresholds appear in *Download
+  diagnostics*.
+- **Report and points schedule in your language**: the HTML report and the CSV follow the Home
+  Assistant user language (English or Spanish), including findings, point labels, roles, statuses
+  and activity. Equipment names, entity IDs, values and units are never translated.
+- **BAS Wire Sheet monitoring sheet** per equipment (*BAS sheet* button): one row per bound point
+  with Entity Input → Status Display, a Data Freshness check on analog readings (using the stale
+  threshold) and a critical Alarm on independent safety statuses. It is validated by BAS Wire Sheet
+  and saved as a draft (`mon_<equipment id>`, updated in place with a version check); it is not
+  started. The sheet can only read, check and display: no block can write or command.
+- Activity entries (created, updated, duplicated, reverted, units verified) are translated in the
+  panel.
+
 ## 1.8.0
 
 - Spanish as a second language for the whole panel: navigation, editor, review, diagnostics,
