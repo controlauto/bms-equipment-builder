@@ -98,16 +98,20 @@ def test_points_schedule_csv():
     first = hx("hx_a", SWT="sensor.a_swt")
     first["name"] = "=HYPERLINK(1)"
     archived = dict(hx("hx_z", SWT="sensor.z"), archived=True)
-    text = points_schedule([archived, first], CATALOG, {"sensor.a_swt": live(state="+12")}, {})
+    states = {"sensor.a_swt": live(state="-40"), "sensor.a_rwt": live(state="-1+cmd")}
+    first["bindings"]["RWT"] = {**first["bindings"]["SWT"], "entity_id": "sensor.a_rwt"}
+    text = points_schedule([archived, first], CATALOG, states, {})
     rows = list(csv.reader(io.StringIO(text)))
     assert tuple(rows[0]) == SCHEDULE_COLUMNS
     body = [dict(zip(SCHEDULE_COLUMNS, row, strict=True)) for row in rows[1:]]
     assert len(body) == len(HX["points"])  # archived equipment excluded
     swt = next(r for r in body if r["tag"] == "SWT")
     assert swt["equipment_name"] == "'=HYPERLINK(1)"  # formula neutralised
-    assert swt["live_state"] == "'+12"
+    assert swt["live_state"] == "-40"  # plain negative numbers stay numeric
+    rwt = next(r for r in body if r["tag"] == "RWT")
+    assert rwt["live_state"] == "'-1+cmd"  # formula-like text is neutralised
     assert swt["entity_id"] == "sensor.a_swt" and swt["unit_verified"] == "no"
-    assert next(r for r in body if r["tag"] == "RWT")["point_status"] == "No source assigned"
+    assert next(r for r in body if r["tag"] == "OAT")["point_status"] == "No source assigned"
 
 
 @pytest.fixture

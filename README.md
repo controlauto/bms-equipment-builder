@@ -1,6 +1,6 @@
 # BMS Equipment Builder
 
-An admin-only Home Assistant integration for building automation engineering. Version 1.4.0.
+An admin-only Home Assistant integration for building automation engineering. Version 1.4.1.
 
 ## Features
 
