@@ -34,6 +34,10 @@ async def async_get_config_entry_diagnostics(hass, entry):
     return {
         "version": VERSION,
         "loaded": bool(data.get("active")),
+        "performance": {
+            "last_successful_refresh_ms": getattr(data.get("coordinator"), "last_refresh_ms", None),
+            "unique_bound_entities": len(inventory.binding_index()[0]),
+        },
         "thresholds": {
             key: (getattr(entry, "options", None) or {}).get(key, spec[0])
             for key, spec in OPTIONS.items()

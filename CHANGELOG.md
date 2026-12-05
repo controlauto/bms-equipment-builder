@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.2
+
+- Faster refresh: the map of bound entities and of bindings shared between equipment is built once and reused until the inventory changes (every save, delete, import or reload replaces it). Live states are still read on every refresh, so P&IDs, diagnostics, alarms and trends are unchanged.
+- The live context only looks up the entities that are bound to equipment (plus the points of the draft being edited) instead of every entity in Home Assistant.
+- Diagnostics report `performance.last_successful_refresh_ms` and `performance.unique_bound_entities`.
+
 ## 1.10.1
 
 - **Detailed equipment artwork** in generated P&IDs:

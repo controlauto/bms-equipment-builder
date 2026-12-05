@@ -187,3 +187,24 @@ async def test_history_and_restore(hass, client):
     await inv.history_store.async_save({"equipment": {}})
     await inv.load_history()
     assert [e["user"] for e in inv.history["hx_a"]] == ["baseline"]
+
+
+async def test_binding_index_keeps_drafts_archives_and_live_state(hass):
+    from custom_components.bms_equipment_builder import _live_context
+
+    inv = Inventory(hass, CATALOG)
+    await inv.save(hx("hx_a", SWT="sensor.shared"), 0)
+    await inv.save(hx("hx_b", RWT="sensor.shared"), 0)
+    archived = await inv.save(dict(hx("hx_c", SWT="sensor.archived"), archived=True), 0)
+    draft = hx("hx_d", SWT="sensor.draft")
+    for eid in ("sensor.shared", "sensor.archived", "sensor.draft", "sensor.unrelated"):
+        hass.states.async_set(eid, "0")
+    ctx = _live_context(hass, inv, draft)
+    assert set(ctx["entities"]) == {"sensor.shared", "sensor.archived", "sensor.draft"}
+    assert ctx["shared"] == {"sensor.shared": [("hx_a", "SWT"), ("hx_b", "RWT")]}
+    hass.states.async_set("sensor.shared", "unavailable")
+    assert _live_context(hass, inv)["states"]["sensor.shared"]["state"] == "unavailable"
+    await inv.delete(archived["id"], archived["revision"])
+    hass.states.async_remove("sensor.shared")
+    assert not _live_context(hass, inv)["entities"]
+    assert inv.binding_index()[0] == {"sensor.shared"}

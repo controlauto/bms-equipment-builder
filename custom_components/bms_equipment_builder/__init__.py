@@ -62,6 +62,9 @@ class Inventory:
         self.systems = {}
         self.catalog = catalog
         self.items = {}
+        self._indexed_items = None
+        self._bound_ids = frozenset()
+        self._active_bindings = {}
         self.quarantine = {}
         self.quarantine_reasons = {}
         self.audit = []
@@ -300,6 +303,22 @@ class Inventory:
             raise ValueError("Equipment not found")
         return record
 
+    def binding_index(self):
+        """Index record metadata; inventory writes and reloads replace the items mapping."""
+        if self._indexed_items is not self.items:
+            ids = set()
+            shared = {}
+            for record in self.items.values():
+                for tag, binding in record["bindings"].items():
+                    if entity := binding.get("entity_id"):
+                        ids.add(entity)
+                        if not record["archived"]:
+                            shared.setdefault(entity, []).append((record["id"], tag))
+            self._bound_ids = frozenset(ids)
+            self._active_bindings = shared
+            self._indexed_items = self.items
+        return self._bound_ids, self._active_bindings
+
     def summary(self, record, ctx):
         template = template_by_id(self.catalog, record["template_id"])
         return {
@@ -453,38 +472,28 @@ def _user(connection):
     return (user.name or user.id) if user else "unknown"
 
 
-def _entity_ids(hass):
-    return set(hass.states.async_entity_ids())
-
-
 def _live_context(hass, inventory, extra=None):
-    """Entity ids, live state of bound entities and bindings shared across equipment."""
-    shared = {}
-    for item in inventory.items.values():
-        if item["archived"]:
-            continue
-        for tag, binding in item["bindings"].items():
-            if binding.get("entity_id"):
-                shared.setdefault(binding["entity_id"], []).append((item["id"], tag))
+    """Sample the current state of each distinct binding, including unsaved draft points."""
+    entities, shared = inventory.binding_index()
+    if extra:
+        entities = entities.union(
+            eid for binding in extra["bindings"].values() if (eid := binding.get("entity_id"))
+        )
     now = dt_util.utcnow()
     states = {}
-    for record in [*inventory.items.values(), *([extra] if extra else [])]:
-        for binding in record["bindings"].values():
-            entity = binding.get("entity_id")
-            if not entity or entity in states:
-                continue
-            state = hass.states.get(entity)
-            if state is None:
-                continue
-            reported = getattr(state, "last_reported", None) or state.last_updated
-            states[entity] = {
-                "state": state.state,
-                "unit": state.attributes.get("unit_of_measurement"),
-                "age": (now - reported).total_seconds(),
-                "changed": (now - state.last_changed).total_seconds(),
-            }
+    for entity in entities:
+        state = hass.states.get(entity)
+        if state is None:
+            continue
+        reported = getattr(state, "last_reported", None) or state.last_updated
+        states[entity] = {
+            "state": state.state,
+            "unit": state.attributes.get("unit_of_measurement"),
+            "age": (now - reported).total_seconds(),
+            "changed": (now - state.last_changed).total_seconds(),
+        }
     return {
-        "entities": _entity_ids(hass),
+        "entities": states.keys(),
         "states": states,
         "shared": shared,
         "limits": inventory.limits,
