@@ -1,5 +1,6 @@
 """Guardrails: generated artefacts must never carry control, services or deployment."""
 
+import xml.etree.ElementTree as ET
 import io
 import json
 import zipfile
@@ -10,7 +11,11 @@ import yaml
 
 from custom_components.bms_equipment_builder.catalog import load_catalog
 from custom_components.bms_equipment_builder.model import clean_record, export_bundle
-from custom_components.bms_equipment_builder.wizard import dashboard_config, template_sheet
+from custom_components.bms_equipment_builder.wizard import (
+    dashboard_config,
+    system_dashboard,
+    template_sheet,
+)
 
 CATALOG = load_catalog()
 TEMPLATES = CATALOG["templates"]
@@ -91,9 +96,53 @@ def test_export_bundle_is_reference_only(template):
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t["id"])
 def test_native_dashboard_is_read_only(template):
     config = dashboard_config(fully_bound(template), template)
-    cards = [c for view in config["views"] for c in view["cards"]]
-    assert {c["type"] for c in cards} <= {"markdown", "history-graph"}
-    assert not FORBIDDEN_KEYS & set(keys(config))
+    overview, details = config["views"]
+    assert overview["path"] == "overview" and overview["type"] == "panel"
+    (stack,) = overview["cards"]
+    assert stack["type"] == "vertical-stack"
+    diagram, *trends = stack["cards"]
+    assert diagram["type"] == "picture-elements"
+    svg = ET.fromstring(base64.b64decode(diagram["image"].split(",")[1]))
+    assert svg.tag.endswith("svg")
+    assert diagram["elements"]
+    bindings = fully_bound(template)["bindings"]
+    mapped = {item["entity_id"] for item in bindings.values()}
+    for element in diagram["elements"]:
+        assert element["type"] == "state-label" and element["entity"] in mapped
+        for action in ("tap_action", "hold_action", "double_tap_action"):
+            assert element[action] == {"action": "none"}
+        assert not FORBIDDEN_KEYS.intersection(
+            keys(
+                {
+                    k: v
+                    for k, v in element.items()
+                    if k not in ("tap_action", "hold_action", "double_tap_action")
+                }
+            )
+        )
+    assert all(card["type"] == "history-graph" for card in trends)
+    assert {c["type"] for c in details["cards"]} <= {"markdown", "history-graph"}
+    assert not FORBIDDEN_KEYS.intersection(keys(details))
+
+
+def test_combined_dashboard_preserves_identity_and_original_navigation():
+    first, second = [fully_bound(t) for t in TEMPLATES[:2]]
+    first.update(id="unit_one", dashboard_url="/test-process/view-one")
+    second.update(id="unit_two", bindings={}, trend_points=[])
+    combined = system_dashboard([first, second], CATALOG)
+    overview, one, two = combined["config"]["views"]
+    assert [one["path"], two["path"]] == ["unit-unit-one", "unit-unit-two"]
+    diagrams = [c for c in overview["cards"][0]["cards"] if c["type"] == "picture-elements"]
+    assert len(diagrams) == 2
+    assert diagrams[0]["elements"] and not diagrams[1]["elements"]
+    assert b"Unmapped" in base64.b64decode(diagrams[1]["image"].split(",")[1])
+    assert "/test-process/view-one" in str(one)
+    assert "/test-process/view-one" not in str(two)
+    assert combined["url_path"] == system_dashboard([second, first], CATALOG)["url_path"]
+    with pytest.raises(ValueError):
+        system_dashboard([first, first], CATALOG)
+    with pytest.raises(ValueError):
+        system_dashboard([first, dict(second, archived=True)], CATALOG)
 
 
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda t: t["id"])
