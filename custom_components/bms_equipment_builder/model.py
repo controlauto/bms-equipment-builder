@@ -54,10 +54,9 @@ def template_by_id(catalog, template_id):
 
 
 def clean_record(record, catalog):
-    if (
-        not isinstance(record, dict)
-        or len(json.dumps(record, allow_nan=False).encode()) > MAX_RECORD_BYTES
-    ):
+    if not isinstance(record, dict):
+        raise ValueError("Equipment record must be an object")
+    if len(json.dumps(record, allow_nan=False).encode()) > MAX_RECORD_BYTES:
         raise ValueError("Equipment record exceeds the supported size")
     allowed = {
         "id",

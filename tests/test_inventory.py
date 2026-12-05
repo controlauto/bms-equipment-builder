@@ -48,7 +48,13 @@ async def test_quarantine(inventory, caplog):
     assert inv.quarantine == invalid
     assert all(key in caplog.text for key in invalid)
     response = await request(client, "list")
-    assert {r["id"] for r in response["result"]["quarantined"]} == set(invalid)
+    quarantined = {r["id"]: r["reason"] for r in response["result"]["quarantined"]}
+    assert set(quarantined) == set(invalid)
+    assert quarantined["missing_template"] == "Unknown equipment template"
+    assert quarantined["missing_date"] == "Missing field: updated"
+    assert quarantined["invalid_protocol"] == "Field has an invalid value type"
+    assert quarantined["broken"] == "Equipment record must be an object"
+    assert "Quarantined equipment 'missing_date': Missing field: updated" in caplog.text
     for key in ("test_unit", "missing_date"):
         response = await request(
             client, "duplicate", equipment_id="test_unit", new_id=key, name="Copy"

@@ -32,8 +32,8 @@ Open an issue with a sanitized reproduction. Never attach credentials or product
 
 The wizard proposes existing HA entities matching the exact equipment identity, point type and engineering unit. Unique matches can be applied as a batch after review. Ambiguous matches remain selectable, and entities assigned to other inventory records are excluded. All suggested bindings remain unverified until reviewed.
 
-In Review & Export, choose recorded analog trends and enter optional reviewed alarm ranges. Alarm ranges are inactive engineering references, not live alarm rules. After saving a record, download its dashboard configuration for review.
+In Review & Export, choose recorded analog trends and enter optional reviewed alarm ranges. Alarm ranges are inactive engineering references, not live alarm rules. After saving a record, create a new native read-only dashboard (markdown and Recorder history only, admin-only, never overwriting an existing dashboard) after confirming the preview, or download its configuration as JSON for review.
 
-The SOO step offers a template BAS test bench. Enter explicit synthetic inputs for required ports. The generated native monitoring-only graph contains isolated block circuits, not a commissioned sequence. It must pass BAS Wire Sheet validation before downloading a test bench. It is never deployed or connected to live entities.
+The SOO step offers a template BAS test bench. Enter explicit synthetic inputs for required ports. The generated native monitoring-only graph contains isolated block circuits, not a commissioned sequence. It must pass BAS Wire Sheet validation before it can be saved as a new monitoring-only BAS Wire Sheet draft or downloaded as JSON. It is never deployed, committed or connected to live entities.
 
 Existing inventory records remain compatible. No configuration migration is required.

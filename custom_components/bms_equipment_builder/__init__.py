@@ -38,6 +38,7 @@ class Inventory:
         self.catalog = catalog
         self.items = {}
         self.quarantine = {}
+        self.quarantine_reasons = {}
         self.lock = asyncio.Lock()
 
     async def load(self):
@@ -46,7 +47,7 @@ class Inventory:
             return
         if not isinstance(data, dict) or not isinstance(data.get("items"), dict):
             raise ValueError("Invalid equipment inventory; existing storage preserved")
-        items, quarantine = {}, {}
+        items, quarantine, reasons = {}, {}, {}
         for key, value in data["items"].items():
             try:
                 record = clean_record(value, self.catalog)
@@ -61,8 +62,9 @@ class Inventory:
                 )
             except (ValueError, KeyError, TypeError) as exc:
                 quarantine[key] = value
-                _LOGGER.warning("Quarantined equipment %r (%s)", key, type(exc).__name__)
-        self.items, self.quarantine = items, quarantine
+                reasons[key] = _reason(exc)
+                _LOGGER.warning("Quarantined equipment %r: %s", key, reasons[key])
+        self.items, self.quarantine, self.quarantine_reasons = items, quarantine, reasons
 
     @staticmethod
     def revision(value):
@@ -85,6 +87,7 @@ class Inventory:
             del target[key]
             await self.store.async_save({"items": {**items, **quarantine}})
             self.items, self.quarantine = items, quarantine
+            self.quarantine_reasons.pop(key, None)
 
     async def save(self, record, expected_revision, *, duplicate=False):
         record = clean_record(record, self.catalog)
@@ -212,6 +215,15 @@ def _inventory(hass):
     return data["inventory"]
 
 
+def _reason(exc):
+    """Short, human-readable cause for a quarantined inventory entry."""
+    if isinstance(exc, KeyError):
+        return f"Missing field: {exc.args[0] if exc.args else '?'}"
+    if isinstance(exc, TypeError):
+        return "Field has an invalid value type"
+    return (str(exc) or type(exc).__name__)[:200]
+
+
 def _entity_ids(hass):
     return set(hass.states.async_entity_ids())
 
@@ -244,7 +256,11 @@ def ws_list(hass, connection, msg):
                 "items": [inventory.summary(item, ids) for item in items],
                 "count": len(items),
                 "quarantined": [
-                    {"id": key, "revision": inventory.revision(raw)}
+                    {
+                        "id": key,
+                        "revision": inventory.revision(raw),
+                        "reason": inventory.quarantine_reasons.get(key, ""),
+                    }
                     for key, raw in inventory.quarantine.items()
                 ],
             },
