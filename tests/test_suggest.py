@@ -94,8 +94,32 @@ def test_reserved_and_setpoint_rules():
     rows = by_tag(suggestions(record, CATALOG, entities, set()))
     assert rows["WATER_SP"]["candidates"][0]["entity_id"].endswith("effective_supply_setpoint")
     assert "SWT" not in rows  # a setpoint is never offered for a feedback point
-    reserved = {"sensor.mech_room_hx75t_outdoor_air_temperature"}
-    assert "OAT" not in by_tag(suggestions(record, CATALOG, entities, reserved))
+    # A building OAT already bound elsewhere may be shared; other points may not.
+    reserved = {
+        "sensor.mech_room_hx75t_outdoor_air_temperature",
+        "sensor.mech_room_hx75t_effective_supply_setpoint",
+    }
+    rows = by_tag(suggestions(record, CATALOG, entities, reserved))
+    assert "shared with other equipment" in rows["OAT"]["candidates"][0]["reasons"]
+    assert "WATER_SP" not in rows
+
+
+def test_monitoring_list_extends_scope():
+    """An entity the engineer listed for monitoring is in scope even with a generic name."""
+    record = {
+        "id": "rtu76",
+        "name": "RTU-76",
+        "template_id": "ahu_cool",
+        "monitor_entities": [{"entity_id": "sensor.site_oat", "label": "Site OAT"}],
+    }
+    entities = [
+        ent("sensor.site_oat", "Site OAT", "°F"),
+        ent("sensor.other_oat", "Other OAT", "°F"),
+    ]
+    rows = by_tag(suggestions(record, CATALOG, entities, set()))
+    oat = rows["OAT"]
+    assert [c["entity_id"] for c in oat["candidates"]] == ["sensor.site_oat"]
+    assert "listed in this equipment's monitoring" in oat["candidates"][0]["reasons"]
 
 
 def test_lessons_from_production_suggestions():

@@ -7,27 +7,59 @@ BAS Wire Sheet can all use the same results. Read-only: nothing is commanded.
 
 from __future__ import annotations
 
+from collections import deque
 from datetime import timedelta
 import logging
+import time
 
 from homeassistant.core import callback
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
-from .insights import analyze, safety_coverage
+from .insights import analyze, analyze_history, history_tags, safety_coverage
 from .model import readiness, template_by_id
 
 _LOGGER = logging.getLogger(__name__)
 EVENT_FINDING = "bms_equipment_builder_finding"
 EVENT_FINDING_CLEARED = "bms_equipment_builder_finding_cleared"
 SEVERITY_RANK = {"ok": 0, "info": 1, "warning": 2, "critical": 3}
+HISTORY_EVERY_S = 15 * 60
+RECURRING_WINDOW_S = 24 * 3600
+RECURRING_COUNT = 3
 
 
-def equipment_status(record, template, ctx):
+async def fetch_history(hass, wanted, now):
+    """Recorder history for {entity_id: window_s}: {entity_id: [(timestamp, state)]}.
+
+    Returns {} when the recorder is not loaded, so the history rules simply stay quiet.
+    """
+    if not wanted or "recorder" not in hass.config.components:
+        return {}
+    from homeassistant.components.recorder import get_instance, history
+
+    start = dt_util.utc_from_timestamp(now - max(wanted.values()))
+    result = await get_instance(hass).async_add_executor_job(
+        lambda: history.get_significant_states(
+            hass,
+            start,
+            entity_ids=list(wanted),
+            include_start_time_state=True,
+            significant_changes_only=False,
+            no_attributes=True,
+        )
+    )
+    return {
+        eid: [(st.last_changed.timestamp(), st.state) for st in states]
+        for eid, states in result.items()
+    }
+
+
+def equipment_status(record, template, ctx, extra_findings=()):
     """Plain dictionary of everything the entities expose for one equipment."""
     ready = readiness(record, template, ctx["entities"], ctx["states"], ctx["shared"])
-    findings = analyze(record, template, ctx["states"])
+    findings = analyze(record, template, ctx["states"]) + list(extra_findings)
     safety = safety_coverage(record, template)
     worst = "ok"
     for finding in findings:
@@ -77,21 +109,75 @@ class BuilderCoordinator(DataUpdateCoordinator):
         self._unsub_states = None
         self._tracked = frozenset()
         self._known = {}  # equipment_id -> {(rule, title)} already announced
+        self._history_findings = {}  # equipment_id -> findings from recorder history
+        self._history_at = 0.0
+        self._appearances = {}  # (equipment_id, rule, title) -> deque of timestamps
 
     async def _async_update_data(self):
         ctx = self._live_context(self.hass, self.inventory)
-        data = {}
+        now = time.time()
+        active = {}
         for record in self.inventory.items.values():
             if record["archived"]:
                 continue
             try:
-                template = template_by_id(self.inventory.catalog, record["template_id"])
+                active[record["id"]] = (
+                    record,
+                    template_by_id(self.inventory.catalog, record["template_id"]),
+                )
             except ValueError:
                 continue
-            data[record["id"]] = equipment_status(record, template, ctx)
+        if now - self._history_at >= HISTORY_EVERY_S:
+            await self._refresh_history(active, now)
+        data = {
+            eid: equipment_status(record, template, ctx, self._history_findings.get(eid, ()))
+            for eid, (record, template) in active.items()
+        }
         self._announce(data)
+        self._add_recurring(data, now)
         self._track_bound_entities()
         return data
+
+    async def _refresh_history(self, active, now):
+        self._history_at = now
+        wanted, per_equipment = {}, {}
+        for eid, (record, template) in active.items():
+            tags = history_tags(record, template)
+            per_equipment[eid] = {tag: record["bindings"][tag]["entity_id"] for tag in tags}
+            for tag, window in tags.items():
+                entity = record["bindings"][tag]["entity_id"]
+                wanted[entity] = max(window, wanted.get(entity, 0))
+        try:
+            raw = await fetch_history(self.hass, wanted, now)
+        except Exception:  # recorder busy or unavailable: keep the last result
+            _LOGGER.debug("History unavailable for diagnostics", exc_info=True)
+            return
+        findings = {}
+        for eid, tags in per_equipment.items():
+            series = {tag: raw[entity] for tag, entity in tags.items() if entity in raw}
+            record, template = active[eid]
+            findings[eid] = analyze_history(record, template, series, now)
+        self._history_findings = findings
+
+    @callback
+    def _add_recurring(self, data, now):
+        """Mark findings that keep coming back (3+ appearances in 24 hours)."""
+        for eid, status in data.items():
+            for f in list(status["findings"]):
+                key = (eid, f["rule"], f["title"])
+                seen = self._appearances.get(key)
+                if not seen or len(seen) < RECURRING_COUNT:
+                    continue
+                status["findings"].append(
+                    {
+                        "rule": "recurring",
+                        "severity": "info",
+                        "title": f"Recurring: {f['title']}",
+                        "detail": f"Appeared {len(seen)} times in the last 24 hours.",
+                        "points": f["points"],
+                    }
+                )
+                status["counts"]["info"] += 1
 
     @callback
     def _announce(self, data):
@@ -102,6 +188,10 @@ class BuilderCoordinator(DataUpdateCoordinator):
             if previous is not None:
                 for key in current.keys() - previous:
                     f = current[key]
+                    seen = self._appearances.setdefault((equipment_id, *key), deque())
+                    seen.append(time.time())
+                    while seen and seen[0] < time.time() - RECURRING_WINDOW_S:
+                        seen.popleft()
                     self.hass.bus.async_fire(
                         EVENT_FINDING,
                         {

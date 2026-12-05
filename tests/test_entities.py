@@ -113,3 +113,45 @@ async def test_new_and_archived_equipment_follow_inventory(hass, hass_storage):
     assert not registry.async_get_devices(identifiers={(DOMAIN, "hx_9")})
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_history_findings_and_recurring(hass, hass_storage):
+    import time as _time
+
+    record = {
+        "id": "hx_9",
+        "name": "HX-9",
+        "template_id": "hx_leadlag",
+        "bindings": {
+            "SWT": {"entity_id": "sensor.hx9_swt"},
+            "PUMP_A_PROOF": {"entity_id": "binary_sensor.hx9_p1"},
+        },
+    }
+    hass.states.async_set("sensor.hx9_swt", "150", {"unit_of_measurement": "°F"})
+    hass.states.async_set("binary_sensor.hx9_p1", "on")
+    now = _time.time()
+    cycling = [(now - 3300 + i * 240, "on" if i % 2 else "off") for i in range(14)]
+    with patch(
+        "custom_components.bms_equipment_builder.coordinator.fetch_history",
+        AsyncMock(return_value={"binary_sensor.hx9_p1": cycling}),
+    ):
+        entry = await setup(hass, hass_storage, {"hx_9": stored(record)})
+    health = hass.states.get("sensor.hx_9_health")
+    assert health.state == "warning"
+    assert [f["title"] for f in health.attributes["findings"]] == ["Pump A short cycling"]
+
+    # The same live finding appearing three times is flagged as recurring.
+    for i in range(3):
+        hass.states.async_set("sensor.hx9_swt", "-40", {"unit_of_measurement": "°F"})
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10 + i * 20))
+        await hass.async_block_till_done()
+        hass.states.async_set("sensor.hx9_swt", "150", {"unit_of_measurement": "°F"})
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=20 + i * 20))
+        await hass.async_block_till_done()
+    hass.states.async_set("sensor.hx9_swt", "-40", {"unit_of_measurement": "°F"})
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=90))
+    await hass.async_block_till_done()
+    titles = [f["title"] for f in hass.states.get("sensor.hx_9_health").attributes["findings"]]
+    assert "Recurring: Supply water temperature reads -40 °F" in titles
+
+    assert await hass.config_entries.async_unload(entry.entry_id)

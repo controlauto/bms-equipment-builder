@@ -1,17 +1,17 @@
 # BMS Equipment Builder
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.6.0.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.7.0.
 
 > **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers.
 
 ## Highlights
 
 - **26 equipment templates** with standard point lists, sequences of operation, commissioning checklists and safety points.
-- **Point mapping to existing entities** from any integration (BACnet, Modbus, MQTT, ESPHome, SNMP, templates…), with **smart suggestions** that recognise equipment by ID, name or controller reference, point type and unit, and explain why.
-- **Live diagnostics (FDD)**: safety trips, impossible readings, command/proof and proof/current disagreements, heat exchanger capacity and overheat, reversed supply/return, both lead/lag pumps running, AHU mixed air outside OA/RA range, and your own reviewed alarm limits.
+- **Point mapping to existing entities** from any integration (BACnet, Modbus, MQTT, ESPHome, SNMP, templates…), with **smart suggestions** that recognise equipment by ID, name, controller reference or its monitoring list, point type and unit, and explain why.
+- **Live and history diagnostics (FDD)**: short cycling, oscillating loops, frozen sensors, recurring findings, safety trips, impossible readings, command/proof and proof/current disagreements, heat exchanger capacity and overheat, reversed supply/return, both lead/lag pumps running, AHU mixed air outside OA/RA range, and your own reviewed alarm limits.
 - **Native Home Assistant devices** for every equipment, with health, coverage and problem entities, plus **events** when a finding appears or clears.
 - **Engineering hygiene**: unit verification against live entities, safety coverage, duplicate binding detection, point health (offline / stale), revision history with restore, activity trail, quarantine of damaged records with a Repairs warning, inventory backup and restore, points schedule CSV, diagnostics download.
-- **Exports**: equipment JSON, point map, sequence of operation, commissioning checklist, disabled alarm/trend plans, read-only YAML package, dashboard and SVG schematic. Native read-only dashboards can be created from the panel.
+- **Reports and exports**: printable equipment report, equipment JSON, point map, sequence of operation, commissioning checklist, disabled alarm/trend plans, read-only YAML package, dashboard and SVG schematic. Native read-only dashboards can be created from the panel.
 - **BAS Wire Sheet** (optional): isolated simulation of control blocks and template test benches, saved as monitoring-only drafts.
 
 ## Installation
@@ -28,7 +28,8 @@ Requires Home Assistant 2026.12 or later. BAS Wire Sheet is optional and only ne
 1. **New equipment** → choose a template → enter ID and name. If a controller names its entities differently from the equipment (for example the equipment is `RTU-7` and its controller entities say `CV7`), put that name in *Controller reference*.
 2. **Map points**: use *Suggest*, review each candidate and its reasons, then save. *Smart suggestions* in the header scans the whole inventory.
 3. **Review & Export**: *Mark N matching units as verified* checks units against the live entities; *Validate mapping* lists review items and live diagnostics.
-4. Watch the equipment list: badges show offline/stale points, findings and safety coverage. *Diagnostics* opens the details.
+4. Watch the equipment list: badges show offline/stale points, findings and safety coverage. *Diagnostics* opens the details and *Report* downloads a printable HTML report.
+5. During commissioning, *Capture live evidence* on a checklist row records a timestamped snapshot of the bound points as evidence; set the result and save.
 
 ## In Home Assistant
 
@@ -82,6 +83,12 @@ The device entities are ordinary Home Assistant entities, so they can be used as
 | Return warmer than supply | warning | Return > supply + 5 °F with flow proven (swapped or mislocated sensors). |
 | Both pumps running | info | Lead and lag proven on for over 10 minutes. |
 | Mixed air out of range | warning | MAT outside OAT…RAT ± 5 °F after 10 minutes of airflow. |
+| Short cycling | warning | 6 or more starts of a pump, fan, drive, chiller or boiler in the last hour (recorder history). |
+| Loop oscillation | warning | 6 or more reversals of at least 5 % on a valve, damper or speed command in 30 minutes (recorder history). |
+| Frozen sensor | info | A feedback temperature unchanged for 12 hours. |
+| Recurring finding | info | The same finding appeared 3 or more times in 24 hours. |
+
+History rules run every 15 minutes and stay quiet when the recorder is not loaded or does not keep the entity.
 
 ## Data, privacy and safety
 

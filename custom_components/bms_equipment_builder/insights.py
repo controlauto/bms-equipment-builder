@@ -47,6 +47,27 @@ PROOF_AMPS = (
 )
 RUNNING_AMPS = 1.0
 IDLE_AMPS = 0.5
+FROZEN_S = 12 * 3600  # a temperature that never changes for 12 hours is suspicious
+SHORT_CYCLE_WINDOW_S = 3600
+SHORT_CYCLE_STARTS = 6
+OSCILLATION_WINDOW_S = 1800
+OSCILLATION_REVERSALS = 6
+OSCILLATION_SWING = 5.0  # percentage points between turning points
+# Run status used to count starts: proof preferred, command as a fallback.
+RUN_SIGNALS = (
+    ("PUMP_A_PROOF", "PUMP_A_CMD", "Pump A"),
+    ("PUMP_B_PROOF", "PUMP_B_CMD", "Pump B"),
+    ("SF_PROOF", "SF_CMD", "Supply fan"),
+    ("RF_PROOF", "RF_CMD", "Return fan"),
+    ("P1_PROOF", "P1_CMD", "Pump 1"),
+    ("P2_PROOF", "P2_CMD", "Pump 2"),
+    ("P3_PROOF", "P3_CMD", "Pump 3"),
+    ("FAN_PROOF", "FAN_CMD", "Tower fan"),
+    ("RUN_PROOF", "RUN_CMD", "Drive"),
+    ("CHILLER_RUN", "CHILLER_ENABLE", "Chiller"),
+    ("BOILER_PROOF", "BOILER_ENABLE", "Boiler"),
+)
+MODULATING = ("VALVE_CMD", "VALVE_FB", "HTG_VALVE_CMD", "CLG_VALVE_CMD", "SPEED_CMD", "OA_DAMPER")
 
 
 class _Points:
@@ -168,6 +189,28 @@ def analyze(record, template, states):
                     "warning",
                     f"{pts.meta[tag]['label']} below reviewed limit",
                     f"{value:g} {unit} < {rule['low']:g} {unit}.",
+                    [tag],
+                )
+            )
+
+    # Temperatures that have not changed for hours: stuck sensor or frozen communication.
+    for tag, meta in pts.meta.items():
+        value = pts.num(tag)
+        if (
+            value is None
+            or meta["engineering_unit"] != "°F"
+            or meta["role"] != "feedback"
+            or not PLAUSIBLE["°F"][0] <= value <= PLAUSIBLE["°F"][1]
+        ):
+            continue
+        if pts.steady(tag) >= FROZEN_S:
+            hours = int(pts.steady(tag) // 3600)
+            found.append(
+                _finding(
+                    "sensor_frozen",
+                    "info",
+                    f"{meta['label']} unchanged for {hours} h",
+                    f"Still {value:g} °F. Check the sensor, its controller and communication.",
                     [tag],
                 )
             )
@@ -336,3 +379,107 @@ def summarize(findings, coverage):
     for f in findings:
         counts[f["severity"]] += 1
     return {"counts": counts, "findings": findings, "safety": coverage}
+
+
+def _binary(value):
+    if value in (ON, "true", "1", "1.0", "running", "open"):
+        return True
+    if value in (OFF, "false", "0", "0.0", "stopped", "closed"):
+        return False
+    return None
+
+
+def history_tags(record, template):
+    """Bound tags whose recent history the history rules need: {tag: window_seconds}."""
+    meta = {p["tag"] for p in template["points"]}
+    bound = {t for t, b in record["bindings"].items() if b.get("entity_id") and t in meta}
+    wanted = {}
+    for proof, cmd, _name in RUN_SIGNALS:
+        tag = proof if proof in bound else cmd if cmd in bound else None
+        if tag:
+            wanted[tag] = SHORT_CYCLE_WINDOW_S
+    for tag in MODULATING:
+        if tag in bound:
+            wanted[tag] = OSCILLATION_WINDOW_S
+    return wanted
+
+
+def count_starts(series, now, window=SHORT_CYCLE_WINDOW_S):
+    """Off-to-on transitions within the window. series: [(timestamp, state)] oldest first."""
+    starts, previous = 0, None
+    for ts, state in series:
+        value = _binary(state)
+        if value is None:
+            continue
+        if previous is False and value is True and ts >= now - window:
+            starts += 1
+        previous = value
+    return starts
+
+
+def count_reversals(series, now, window=OSCILLATION_WINDOW_S, swing=OSCILLATION_SWING):
+    """Direction changes between turning points at least `swing` apart within the window."""
+    values = []
+    for ts, state in series:
+        if ts < now - window:
+            continue
+        try:
+            values.append(float(state))
+        except (TypeError, ValueError):
+            continue
+    reversals, direction, extreme = 0, 0, None
+    for value in values:
+        if extreme is None:
+            extreme = value
+            continue
+        delta = value - extreme
+        if direction >= 0 and delta <= -swing:
+            reversals += direction > 0
+            direction, extreme = -1, value
+        elif direction <= 0 and delta >= swing:
+            reversals += direction < 0
+            direction, extreme = 1, value
+        elif (direction > 0 and value > extreme) or (direction < 0 and value < extreme):
+            extreme = value
+    return reversals
+
+
+def analyze_history(record, template, series, now):
+    """Findings that need recorder history. series: {tag: [(timestamp, state)]} oldest first."""
+    if record.get("archived"):
+        return []
+    labels = {p["tag"]: p["label"] for p in template["points"]}
+    found = []
+    for proof, cmd, name in RUN_SIGNALS:
+        tag = proof if proof in series else cmd if cmd in series else None
+        if not tag:
+            continue
+        starts = count_starts(series[tag], now)
+        if starts >= SHORT_CYCLE_STARTS:
+            found.append(
+                _finding(
+                    "short_cycling",
+                    "warning",
+                    f"{name} short cycling",
+                    f"{starts} starts in the last hour. Check demand deadbands, minimum run/off "
+                    "times and proof stability.",
+                    [tag],
+                )
+            )
+    for tag in MODULATING:
+        if tag not in series:
+            continue
+        reversals = count_reversals(series[tag], now)
+        if reversals >= OSCILLATION_REVERSALS:
+            found.append(
+                _finding(
+                    "loop_oscillation",
+                    "warning",
+                    f"{labels.get(tag, tag)} oscillating",
+                    f"{reversals} reversals of at least {OSCILLATION_SWING:g} % in the last "
+                    f"{OSCILLATION_WINDOW_S // 60} minutes. Review loop tuning, valve sizing and "
+                    "sensor placement.",
+                    [tag],
+                )
+            )
+    return found

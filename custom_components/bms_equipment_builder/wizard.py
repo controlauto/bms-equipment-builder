@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .model import clean_record, template_by_id
+from .model import SHARED_TAGS, clean_record, template_by_id
 
 ALIASES = {
     "SAT": ("sat", "supply air temperature", "supply air temp", "discharge air temperature"),
@@ -132,17 +132,30 @@ def suggestions(record, catalog, entities, reserved):
     t = template_by_id(catalog, record["template_id"])
     scopes = equipment_scopes(record)
     used = {v["entity_id"] for v in record["bindings"].values() if v["entity_id"]}
+    # Entities the engineer already listed for monitoring this equipment are in scope too.
+    monitored = {m["entity_id"] for m in record.get("monitor_entities", [])}
     pool = []
     for e in entities:
         eid = e["entity_id"]
-        if eid in reserved or eid in used or not DOMAINS.match(eid):
+        if eid in used or not DOMAINS.match(eid):
             continue
         domain, name = eid.split(".", 1)
         id_words, label_words = words(name), words(e.get("label") or "")
         by_id = _in_scope(id_words.split(), scopes)
         by_label = _in_scope(label_words.split(), scopes)
-        if by_id or by_label:
-            pool.append((e, domain, f" {id_words} ", f" {label_words} ", by_id and by_label))
+        listed = eid in monitored
+        if by_id or by_label or listed:
+            pool.append(
+                {
+                    "entity": e,
+                    "domain": domain,
+                    "id_text": f" {id_words} ",
+                    "label_text": f" {label_words} ",
+                    "both": by_id and by_label,
+                    "listed": listed,
+                    "reserved": eid in reserved,
+                }
+            )
     results = []
     for p in t["points"]:
         tag = p["tag"]
@@ -151,7 +164,12 @@ def suggestions(record, catalog, entities, reserved):
         aliases = {words(tag), words(p["label"]), *map(words, ALIASES.get(tag, ()))}
         aliases.discard("")
         candidates = []
-        for e, domain, id_text, label_text, both in pool:
+        for item in pool:
+            e, domain = item["entity"], item["domain"]
+            id_text, label_text, both = item["id_text"], item["label_text"], item["both"]
+            # Bound by another equipment: only a shared building point (OAT) may be reused.
+            if item["reserved"] and tag not in SHARED_TAGS:
+                continue
             if p["data_type"] == "binary" and domain not in (
                 "binary_sensor",
                 "switch",
@@ -184,6 +202,11 @@ def suggestions(record, catalog, entities, reserved):
             if both:
                 evidence += 1
                 reasons.append("equipment in ID and name")
+            if item["listed"]:
+                evidence += 1
+                reasons.append("listed in this equipment's monitoring")
+            if item["reserved"]:
+                reasons.append("shared with other equipment")
             needs_review = p["role"] == "safety_feedback" and " alarm " in text
             if needs_review:
                 reasons.append("alarm signal: confirm it is the independent safety device")
