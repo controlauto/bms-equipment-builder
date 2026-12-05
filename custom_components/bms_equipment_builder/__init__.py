@@ -11,7 +11,11 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import callback
-from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -31,6 +35,8 @@ from .model import (
     template_by_id,
     utc_now,
 )
+from . import views
+from .systems import clean_system, composition
 from .wizard import dashboard_config, monitoring_sheet, suggestions, template_sheet
 
 DOMAIN = "bms_equipment_builder"
@@ -51,6 +57,9 @@ class Inventory:
         # Separate store: inventory records keep their 1.2.0 shape, so a rollback still loads.
         self.audit_store = Store(hass, 1, f"{DOMAIN}.audit")
         self.history_store = Store(hass, 1, f"{DOMAIN}.history")
+        # Systems live apart from equipment records, which keep their schema and revisions.
+        self.systems_store = Store(hass, 1, f"{DOMAIN}.systems")
+        self.systems = {}
         self.catalog = catalog
         self.items = {}
         self.quarantine = {}
@@ -208,6 +217,36 @@ class Inventory:
             self.quarantine_reasons.pop(key, None)
         self.changed()
 
+    async def load_systems(self):
+        data = await self.systems_store.async_load()
+        if isinstance(data, dict) and isinstance(data.get("systems"), dict):
+            self.systems = {
+                k: v
+                for k, v in data["systems"].items()
+                if isinstance(v, dict) and isinstance(v.get("members"), list)
+            }
+
+    async def save_system(self, system, expected_revision):
+        system = clean_system(system, self.items, self.catalog)
+        async with self.lock:
+            old = self.systems.get(system["id"])
+            if expected_revision != (old["revision"] if old else 0):
+                raise ValueError("Revision conflict. Reload the system and try again.")
+            system.update(revision=expected_revision + 1, updated=utc_now())
+            next_systems = {**self.systems, system["id"]: system}
+            await self.systems_store.async_save({"systems": next_systems})
+            self.systems = next_systems
+        return system
+
+    async def delete_system(self, system_id, expected_revision):
+        async with self.lock:
+            old = self.systems.get(system_id)
+            if old is None or old["revision"] != expected_revision:
+                raise ValueError("System not found or changed. Reload and try again.")
+            next_systems = {k: v for k, v in self.systems.items() if k != system_id}
+            await self.systems_store.async_save({"systems": next_systems})
+            self.systems = next_systems
+
     async def save(self, record, expected_revision, *, duplicate=False):
         record = clean_record(record, self.catalog)
         async with self.lock:
@@ -289,6 +328,7 @@ async def async_setup_entry(hass, entry):
         await inventory.load()
         await inventory.load_audit()
         await inventory.load_history()
+        await inventory.load_systems()
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
         )
@@ -318,6 +358,10 @@ async def async_setup_entry(hass, entry):
             ws_dashboard_preview,
             ws_template_sheet,
             ws_monitoring_sheet,
+            ws_systems,
+            ws_system_save,
+            ws_system_delete,
+            ws_system_preview,
         ):
             websocket_api.async_register_command(hass, command)
     else:
@@ -687,27 +731,202 @@ async def ws_suggest(hass, connection, msg):
         _error(connection, msg, exc)
 
 
+async def _lovelace_configs(hass):
+    """Stored configs of existing dashboards, read only: {url_path: config}."""
+    data = hass.data.get("lovelace")
+    dashboards = getattr(data, "dashboards", None)
+    if dashboards is None and isinstance(data, dict):
+        dashboards = data.get("dashboards")
+    out = {}
+    for url_path, dashboard in (dashboards or {}).items():
+        try:
+            config = await dashboard.async_load(False)
+        except Exception:  # YAML errors, empty dashboards, strategies: nothing to reuse
+            continue
+        if isinstance(config, dict):
+            out[url_path or "lovelace"] = config
+    return out
+
+
+def _read_local(hass, url):
+    """Text of a /local/ file inside this Home Assistant's www folder, or None."""
+    rel = views._local_path(url)
+    if rel is None:
+        return None
+    base = Path(hass.config.path("www")).resolve()
+    path = (base / rel).resolve()
+    if base not in path.parents or not path.is_file():
+        return None
+    if path.stat().st_size > views.MAX_DRAWING_BYTES:
+        return None
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+async def _drawing(hass, record, template, accepted=(), sources=None, generic=False):
+    """(drawing, source) for one equipment: reused local drawing when verifiable, else generic."""
+    if not generic:
+        if sources is None:
+            sources = views.view_sources(await _lovelace_configs(hass))
+        source = views.match_source(sources, record, template)
+        if source:
+            svg = await hass.async_add_executor_job(_read_local, hass, source["image"])
+            css = (
+                await hass.async_add_executor_job(_read_local, hass, source["stylesheet"])
+                if source.get("stylesheet")
+                else None
+            )
+            drawing = views.reuse_drawing(source, svg, css, record, template, accepted)
+            if drawing:
+                return drawing, drawing["source"]
+    return views.generic_drawing(record, template), None
+
+
+def _pid_summary(drawing, source, record, template):
+    return {
+        "source": source,
+        "preview": views.preview_svg(drawing),
+        "review": views.review(drawing, record, template),
+    }
+
+
 @websocket_api.websocket_command(
-    {vol.Required("type"): DOMAIN + "/dashboard_preview", vol.Required("equipment_id"): str}
+    {
+        vol.Required("type"): DOMAIN + "/dashboard_preview",
+        vol.Required("equipment_id"): str,
+        vol.Optional("accepted", default=[]): [str],
+        vol.Optional("generic", default=False): bool,
+    }
 )
 @websocket_api.require_admin
-@callback
-def ws_dashboard_preview(hass, connection, msg):
+@websocket_api.async_response
+async def ws_dashboard_preview(hass, connection, msg):
+    """New monitoring dashboard for one saved equipment: P&ID view plus reference view."""
     try:
         inv = _inventory(hass)
         record = inv.get(msg["equipment_id"])
         if record["archived"]:
             raise ValueError("Archived equipment")
         template = template_by_id(inv.catalog, record["template_id"])
+        drawing, source = await _drawing(
+            hass, record, template, set(msg["accepted"]), generic=msg["generic"]
+        )
+        reference = dashboard_config(record, template)["views"][0]
+        config = {
+            "views": [
+                views.equipment_view(record, template, drawing, source),
+                {**reference, "title": "Reference", "path": "reference", "icon": "mdi:book"},
+            ]
+        }
         connection.send_result(
             msg["id"],
             {
                 "url_path": "bms-eq-" + record["id"].replace("_", "-"),
                 "title": record["name"],
-                "config": dashboard_config(record, template),
+                "config": config,
+                "pid": _pid_summary(drawing, source, record, template),
             },
         )
+    except (ValueError, TypeError, KeyError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/systems"})
+@websocket_api.require_admin
+@callback
+def ws_systems(hass, connection, msg):
+    inv = _inventory(hass)
+    connection.send_result(
+        msg["id"], {"systems": sorted(inv.systems.values(), key=lambda s: s["id"])}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/system_save",
+        vol.Required("system"): dict,
+        vol.Required("expected_revision"): int,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_system_save(hass, connection, msg):
+    try:
+        inv = _inventory(hass)
+        saved = await inv.save_system(msg["system"], msg["expected_revision"])
+        inv.record_event(
+            f"system {saved['id']} saved", saved["id"], _user(connection), saved["revision"]
+        )
+        connection.send_result(msg["id"], saved)
+    except (ValueError, TypeError, KeyError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/system_delete",
+        vol.Required("system_id"): str,
+        vol.Required("expected_revision"): int,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_system_delete(hass, connection, msg):
+    try:
+        inv = _inventory(hass)
+        await inv.delete_system(msg["system_id"], msg["expected_revision"])
+        connection.send_result(msg["id"], {"deleted": True})
     except (ValueError, TypeError) as exc:
+        _error(connection, msg, exc)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/system_preview",
+        vol.Required("system"): dict,
+        vol.Optional("accepted", default={}): {str: [str]},
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_system_preview(hass, connection, msg):
+    """Composition, overview and dashboard config of a system (saved or not); nothing is written."""
+    try:
+        inv = _inventory(hass)
+        system = clean_system(
+            {k: v for k, v in msg["system"].items() if k not in ("revision", "updated")},
+            inv.items,
+            inv.catalog,
+        )
+        sources = views.view_sources(await _lovelace_configs(hass))
+        registry = er.async_get(hass)
+        members, drawings, health, pids = [], {}, {}, {}
+        for eid in system["members"]:
+            record = inv.items[eid]
+            template = template_by_id(inv.catalog, record["template_id"])
+            members.append((record, template))
+            drawing, source = await _drawing(
+                hass, record, template, set(msg["accepted"].get(eid, [])), sources
+            )
+            drawings[eid] = (drawing, source)
+            pids[eid] = _pid_summary(drawing, source, record, template)
+            entity = registry.async_get_entity_id("sensor", DOMAIN, f"{eid}_health")
+            if entity:
+                health[eid] = entity
+        url_path = "bms-sys-" + system["id"].replace("_", "-")
+        overview = views.system_overview(system, members)
+        connection.send_result(
+            msg["id"],
+            {
+                "system": system,
+                "url_path": url_path,
+                "title": system["name"],
+                "composition": composition(system, inv.items, inv.catalog),
+                "overview": views.data_uri(overview["svg"]),
+                "pid": pids,
+                "config": views.system_config(system, members, drawings, health, url_path),
+            },
+        )
+    except (ValueError, TypeError, KeyError) as exc:
         _error(connection, msg, exc)
 
 

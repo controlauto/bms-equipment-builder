@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.10.0
+
+- **P&ID view per equipment** for all 26 templates. The drawing follows the template's own
+  points: a cooling-only AHU shows only its cooling coil, a water-to-water heat exchanger two
+  water circuits, a duplex station two pumps in parallel, a steam heat exchanger its control
+  valve on the steam line and a trap on the condensate. Each value sits next to its symbol;
+  points without a symbol go to an "Other points" strip. Trends are under the drawing, then the
+  point list.
+- Live values are Home Assistant state labels, so **Unmapped** (drawn), **Unavailable** and a
+  valid **0** stay distinct. Valve command and measured position are separate values. A pump or
+  fan is marked running only from a mapped run proof, never from its command.
+- **Reuses an existing drawing** when another view already shows the equipment with a local SVG
+  (`/local/...`, floorplan card). A value is placed only where that view binds a drawing element
+  to exactly the point's entity. Elements shared by several entities are offered for review in
+  the preview and placed only when the administrator ticks them. Everything else is listed
+  under the drawing. The dashboard links to the original view. The drawing is sanitised (no
+  scripts, event handlers, external references or imports) and stays inside Home Assistant.
+- **System views**: select two or more saved equipment in Equipment Manager, order them, preview
+  the composition and create one dashboard with an overview tab and one tab per equipment. It
+  works with equipment of the same template or of different families.
+  - Connections are drawn only when the administrator picks both ports and confirms the link;
+    until then the equipment is shown grouped.
+  - Ports carry a medium (water, hot water, chilled water, condenser water, steam, condensate,
+    air, signal); an outlet must join an inlet of the same medium.
+  - Systems are kept in their own store (`bms_equipment_builder.systems`); equipment records
+    and their revisions are unchanged.
+- Generated dashboards stay monitoring only: native cards, no service calls, toggles, setpoint
+  writes or JavaScript. Taps open more-info only for sensors and binary sensors. New dashboards
+  only, after explicit confirmation; existing dashboards are never overwritten.
+- New WebSocket commands: `systems`, `system_save`, `system_delete`, `system_preview`;
+  `dashboard_preview` returns the P&ID review and accepts `accepted` and `generic`.
+
 ## 1.9.0
 
 - **Adjustable diagnostic thresholds** (Settings → Devices & services → BMS Equipment Builder →
