@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.6
+
+- New option *Link generated pages to the existing view* (on by default). Turn it off when the generated machine pages replace the hand-made views: the *Original view* button and link are left out of every page generated afterwards. The hand-made drawing is still reused.
+
 ## 1.19.5
 
 - Fixed: adjustable numbers in *Operator controls* (setpoints, lead pump, manual valve) could render as three narrow cells with a cut-off name ("Ma…", "Lea…"). Each is now one card holding "− value +" in its own grid, without a nested grid or card-mod, so the layout cannot collapse.

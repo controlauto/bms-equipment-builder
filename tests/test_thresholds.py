@@ -157,6 +157,7 @@ async def test_options_flow_updates_thresholds(hass):
             "settings_views",
             "locked_equipment",
             "grafana_panel",
+            "original_view_link",
             "dashboard_style",
         }
         values = {key: default for key, (default, *_rest) in OPTIONS.items()}
@@ -165,6 +166,7 @@ async def test_options_flow_updates_thresholds(hass):
         values["locked_equipment"] = " hx_1, ahu_2 "
         values["grafana_panel"] = "/grafana_app/"
         values["dashboard_style"] = "enhanced"
+        values["original_view_link"] = False
         result = await hass.config_entries.options.async_configure(result["flow_id"], values)
         await hass.async_block_till_done()
         assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -174,3 +176,4 @@ async def test_options_flow_updates_thresholds(hass):
         assert inventory.options["locked_equipment"] == "hx_1, ahu_2"
         assert inventory.options["grafana_panel"] == "grafana_app"
         assert inventory.options["dashboard_style"] == "enhanced"
+        assert inventory.options["original_view_link"] is False
