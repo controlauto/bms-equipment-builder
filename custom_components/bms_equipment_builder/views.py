@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 from html import escape
+import copy
 import re
 import xml.etree.ElementTree as ET
 
@@ -1046,6 +1047,9 @@ def machine_view(
             f"[Open original view]({source['link']})"
         )
     if style == "enhanced":
+        if isinstance(drawing.get("floorplan_card"), dict):
+            # The machine's own floorplan card, with its live rules, exactly as its view has it.
+            drawing_card = copy.deepcopy(drawing["floorplan_card"])
         cards = page.enhanced_cards(
             model,
             record,
@@ -1157,6 +1161,7 @@ def view_sources(configs):
                         if isinstance(conf.get("stylesheet"), str)
                         else None,
                         "links": links,
+                        "card": copy.deepcopy(card),
                     }
                 )
     return found
@@ -1378,6 +1383,7 @@ def reuse_drawing(source, svg_text, css_text, record, template, accepted=()):
         "anchors": anchors,
         "symbols": {},
         "source": {"link": source["link"], "title": source["title"]},
+        "floorplan_card": source.get("card"),
     }
 
 

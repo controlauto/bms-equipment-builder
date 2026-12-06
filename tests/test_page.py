@@ -234,3 +234,27 @@ def test_style_follows_the_installed_cards_unless_chosen():
     assert run(dashboard_style(one, {})) == "native"
     assert run(dashboard_style(both, {"dashboard_style": "native"})) == "native"
     assert run(dashboard_style(SimpleNamespace(data={}), {})) == "native"
+
+
+def test_enhanced_page_reuses_the_machines_own_floorplan_card():
+    floorplan = {
+        "type": "custom:floorplan-card",
+        "config": {
+            "image": "/local/floorplan/unit7.svg",
+            "rules": [{"element": "pipe_1", "entities": [BIND["SWT"], BIND["RWT"]]}],
+        },
+        "card_mod": {"style": "ha-card { padding: 0; }"},
+    }
+    sources = views.view_sources({"lovelace": {"views": [{"path": "unit7", "cards": [floorplan]}]}})
+    assert sources[0]["card"] == floorplan and sources[0]["card"] is not floorplan
+    source = {"link": "/lovelace/unit7", "title": "UNIT-7"}
+    drawing = {**DRAWING, "floorplan_card": sources[0]["card"]}
+    s = extras.classify(RECORD, set(BIND.values()), INFO)
+    enhanced = views.machine_view(
+        RECORD, TEMPLATE, drawing, source, sections=s, info=INFO, style="enhanced"
+    )
+    assert enhanced["cards"][0]["cards"][2] == floorplan  # its own styling kept
+    native = views.machine_view(
+        RECORD, TEMPLATE, drawing, source, sections=s, info=INFO, style="native"
+    )
+    assert "custom:floorplan-card" not in json.dumps(native)  # core cards only
