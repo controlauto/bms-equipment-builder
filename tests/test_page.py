@@ -183,7 +183,7 @@ def test_enhanced_page_matches_the_operator_layout():
         "Configuration",
     ]
     text = json.dumps(v)
-    assert "number.set_value" in text and "button.press" in text
+    assert "'set_value'" in text and "button.press" in text
     assert "'grafana_app'" not in text and '\\"grafana_app\\"' in text  # JSON-quoted in JS
     assert "Outdoor air reset curve" in text
     # Editable rows are tinted with their group colour; read-only rows are transparent.
@@ -331,7 +331,14 @@ def test_number_control_is_one_card_with_steppers_and_back_button():
     assert "card_mod" not in card and card["show_icon"] is False
     assert set(card["custom_fields"]) == {"minus", "plus"}
     minus = card["custom_fields"]["minus"]["card"]
-    assert minus["tap_action"]["service"] == "number.set_value"
+    js = minus["tap_action"]["javascript"]
+    assert minus["tap_action"]["action"] == "javascript" and "hold_action" not in minus
+    # One debounced write from the accumulated target, never one write per press.
+    assert '"number.unit_sp", sign = -1, dom = "number"' in js
+    assert "callService(dom, 'set_value'" in js and "clearTimeout(p.h)" in js
+    assert "setTimeout(" in js and "}, 1200);" in js and "p.v" in js
+    plus = card["custom_fields"]["plus"]["card"]["tap_action"]["javascript"]
+    assert "sign = 1," in plus
     assert minus["icon"] == "mdi:minus"
     areas = [d for d in card["styles"]["grid"] if "grid-template-areas" in d][0]
     assert areas["grid-template-areas"] == '"minus n plus" "minus s plus"'

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.1
+
+- Operator steppers (− / +) now add up fast presses in the browser and send one value after a
+  1.2 s pause, with a toast showing the target ("→ 125 °F (sending…)", then "sent"). Before,
+  every press sent its own write computed from the last reported value, so on controllers that
+  write slowly (Modbus point writes take a few seconds) quick presses did not add up and queued
+  writes landed late, making the value appear to jump back.
+
 ## 1.20.0
 
 - **Not applicable points.** A record can list points the equipment does not have (no return fan, constant-speed fan, no exhaust damper…) with a reason for each: `not_applicable: {POINT: reason}`. They leave the coverage totals instead of counting as missing, are not reported as unbound, and appear as *n/a: reason* in the point map. A point cannot be both mapped and not applicable; a reason is required.
