@@ -14,11 +14,13 @@ The SVG holds no live values. Dashboards place Home Assistant state labels on th
 from __future__ import annotations
 
 from html import escape
+import re
 
 from . import art
 
 W, H = 1200, 700
 SLOT_TOP = 584
+MIN_H = 360
 BG = "#0d151d"
 INK = "#e8eef4"
 MUTED = "#7d8fa1"
@@ -47,6 +49,54 @@ CONNECTION_MEDIA = {
 }
 
 
+_NUM = r"(-?\d+(?:\.\d+)?)"
+
+
+def fragment_bottom(svg):
+    """Lowest y an SVG fragment draws in sheet coordinates (placed symbols are tracked by the
+    machine helpers; their local coordinates are small and never raise the bottom wrongly)."""
+    low = 0.0
+    for tag in re.finditer(r"<(rect|circle|ellipse|line|text|path)\b([^>]*)>", svg):
+        kind, attrs = tag.group(1), tag.group(2)
+
+        def num(name, attrs=attrs):
+            m = re.search(rf'\b{name}="{_NUM}"', attrs)
+            return float(m.group(1)) if m else 0.0
+
+        if kind == "rect":
+            low = max(low, num("y") + num("height"))
+        elif kind in ("circle", "ellipse"):
+            low = max(low, num("cy") + max(num("r"), num("ry")))
+        elif kind == "line":
+            low = max(low, num("y1"), num("y2"))
+        elif kind == "text":
+            low = max(low, num("y") + 5)
+        else:
+            d = re.search(r'\bd="([^"]*)"', attrs)
+            if d:
+                low = max(low, _path_bottom(d.group(1)))
+    return low
+
+
+def _path_bottom(d):
+    """Lowest absolute y of a path (relative commands only occur inside placed symbols)."""
+    low = 0.0
+    for cmd, args in re.findall(r"([MLHVCSQTAZ])([^MLHVCSQTAZ]*)", d, re.I):
+        nums = [float(n) for n in re.findall(_NUM, args)]
+        c = cmd.upper()
+        if c in "MLTCSQ":
+            ys = nums[1::2]
+        elif c == "V":
+            ys = nums
+        elif c == "A":
+            ys = nums[6::7]
+        else:
+            continue
+        if ys and cmd.isupper():
+            low = max(low, max(ys))
+    return low
+
+
 def _e(value):
     return escape("" if value is None else str(value), quote=True)
 
@@ -70,6 +120,7 @@ class Sheet:
         self.flows = {}
         self.occluders = []  # symbol areas the flow passes behind
         self.dynamics = []  # dampers, valves, coils and safety instruments that show live state
+        self.bottom = 0.0  # lowest drawn y, so the sheet is only as tall as its content
 
     def has(self, *tags):
         return any(t in self.points for t in tags)
@@ -77,6 +128,7 @@ class Sheet:
     # ---- primitives -------------------------------------------------------------------
     def add(self, svg):
         self.parts.append(svg)
+        self.bottom = max(self.bottom, fragment_bottom(svg))
 
     def text(self, x, y, value, cls="lbl", anchor="start"):
         self.add(f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{_e(value)}</text>')
@@ -226,6 +278,7 @@ class Sheet:
         if mirror:
             x0, x1 = -x1, -x0
         self.occlude(x + x0 * scale, y + y0 * scale, x + x1 * scale, y + y1 * scale)
+        self.bottom = max(self.bottom, y + y1 * scale)
         if name:
             self.text(x, y + label_dy, name, "ptag", "middle")
         self.symbols[key] = {
@@ -322,15 +375,16 @@ class Sheet:
                     "entity_id": None,
                 }
         rest = [t for t in self.points if t not in self.anchors]
+        top = min(SLOT_TOP, self.bottom + 40)  # the strip follows the drawing, without a gap
         if rest:
-            self.text(28, SLOT_TOP - 8, "Other points", "sect")
+            self.text(28, top - 8, "Other points", "sect")
         per_row, w = 6, 186
         for i, tag in enumerate(rest[:18]):
             row, col = divmod(i, per_row)
-            self.box(tag, 28 + col * (w + 4), SLOT_TOP + row * 50, w - 6)
+            self.box(tag, 28 + col * (w + 4), top + row * 50, w - 6)
             self.anchors[tag]["kind"] = "slot"
-        height = max(H, SLOT_TOP + 50 * ((len(rest) + per_row - 1) // per_row) + 40)
-        return height
+        # Only as tall as the content plus the legend line.
+        return int(max(MIN_H, self.bottom + 46))
 
     def svg(self):
         height = self.finish()

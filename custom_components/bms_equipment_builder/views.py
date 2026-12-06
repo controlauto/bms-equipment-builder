@@ -514,7 +514,7 @@ def equipment_cards(record, template, drawing, source=None, sections=None):
         if status in ("candidate", "unplaced"):
             off_drawing.append(p["label"])
     if tiles:
-        cards.extend(responsive_grid(tiles, (4, 3, 2)))
+        cards.extend(tile_grids(tiles, (4, 3, 2)))
     sections = sections or {}
     if sections.get("alarms"):  # shown only while at least one condition is active
         cards.append(
@@ -568,16 +568,44 @@ SCREENS = (
 )
 
 
+def filled_grid(cards, columns):
+    """Rows of ``columns`` cards with no empty cells: full rows in one grid, the last partial
+    row in its own grid whose cards share the whole width."""
+    columns = max(1, min(columns, len(cards)))
+    full = len(cards) - len(cards) % columns
+    grids = []
+    if full:
+        grids.append({"type": "grid", "columns": columns, "square": False, "cards": cards[:full]})
+    if full < len(cards):
+        rest = cards[full:]
+        grids.append({"type": "grid", "columns": len(rest), "square": False, "cards": rest})
+    return grids[0] if len(grids) == 1 else {"type": "vertical-stack", "cards": grids}
+
+
 def responsive_grid(cards, columns):
-    """The same tiles as grids of (desktop, tablet, phone) columns, each shown on its screen."""
+    """The same cards for (desktop, tablet, phone), each layout filling every row."""
     return [
         {
             "type": "conditional",
             "conditions": [{"condition": "screen", "media_query": query}],
-            "card": {"type": "grid", "columns": cols, "square": False, "cards": cards},
+            "card": filled_grid(cards, cols),
         }
         for query, cols in zip(SCREENS, columns, strict=True)
     ]
+
+
+def _has_graph(tile):
+    return any(f.get("type") == "trend-graph" for f in tile.get("features", []))
+
+
+def tile_grids(tiles, columns):
+    """Tiles with a trend line and tiles without one in separate rows, so every row has one
+    height and no tile carries empty space."""
+    graphs = [t for t in tiles if _has_graph(t)]
+    plain = [t for t in tiles if not _has_graph(t)]
+    return (responsive_grid(graphs, columns) if graphs else []) + (
+        responsive_grid(plain, columns) if plain else []
+    )
 
 
 def short_label(point, label=None):
@@ -595,7 +623,8 @@ def point_tile(point, entity, label=None):
         **tap(entity),
         "icon_tap_action": {"action": "none"},
     }
-    if point["data_type"] == "analog" and entity.startswith(NUMERIC_DOMAINS):
+    # Home Assistant draws trend lines for sensors only; other tiles would keep an empty band.
+    if point["data_type"] == "analog" and entity.startswith("sensor."):
         tile["features"] = [{"type": "trend-graph", "hours_to_show": 12}]
         tile["features_position"] = "bottom"
     return tile
@@ -636,7 +665,7 @@ def _section(title, tiles, columns=(3, 2, 1), icon=None):
     heading = {"type": "heading", "heading": title, "heading_style": "subtitle"}
     if icon:
         heading["icon"] = icon
-    return [heading, *responsive_grid(tiles, columns)]
+    return [heading, *tile_grids(tiles, columns)]
 
 
 def _mode_text(locked, operable):
@@ -790,15 +819,20 @@ def alarm_cards(record, sections, operable=False):
             for e, label in sections["actions"]
         ]
         cards += _section("Actions", resets, icon="mdi:gesture-tap-button")
-    if watched:
+    # A compact timeline (one row per condition) instead of a fixed-height logbook box.
+    timeline = [e for e in watched if e.startswith("binary_sensor.")]
+    for i in range(0, len(timeline), 10):
         cards.append(
             {
-                "type": "logbook",
-                "title": "Alarm and event history",
+                "type": "history-graph",
+                "title": "Alarm history · 72 h" if i == 0 else None,
                 "hours_to_show": 72,
-                "target": {"entity_id": watched},
+                "entities": timeline[i : i + 10],
             }
         )
+    for card in cards:
+        if card.get("title", "") is None:
+            del card["title"]
     return cards
 
 
@@ -889,17 +923,17 @@ def configuration_cards(record, template):
     """Identity, notes, the full point map (mapped or not), checklist and sequence."""
     bindings = record.get("bindings", {})
     controller = record.get("controller") or {}
-    info = [
-        "| | |",
-        "|---|---|",
-        f"| Equipment | **{_md(record['name'])}** (`{record['id']}`) |",
-        f"| Template | {_md(template['name'])} |",
-        f"| Location | {_md(record.get('location'))} |",
-        f"| Lifecycle | {_md(record.get('lifecycle'))} |",
-        f"| Protocol | {_md(record.get('protocol'))} |",
-        f"| Controller | {_md(controller.get('reference'))} {_md(controller.get('model'))} |",
-        f"| Revision | {_md(record.get('revision'))} · updated {_md(record.get('updated'))} |",
+    ctl = " · ".join(str(v) for v in (controller.get("reference"), controller.get("model")) if v)
+    info = [  # one wide row: the table spans the card instead of leaving half of it empty
+        "| Equipment | Template | Location | Lifecycle | Protocol | Controller | Revision |",
+        "|---|---|---|---|---|---|---|",
+        f"| **{_md(record['name'])}** `{record['id']}` | {_md(template['name'])} | "
+        f"{_md(record.get('location'))} | {_md(record.get('lifecycle'))} | "
+        f"{_md(record.get('protocol'))} | {_md(ctl)} | {_md(record.get('revision'))} · "
+        f"{_md(str(record.get('updated') or '')[:16].replace('T', ' '))} |",
     ]
+    if record.get("notes"):
+        info.append("\n" + _md(record["notes"]))
     rows = [
         "| Tag | Point | Role | Unit | Entity | Unit ✓ | Live |",
         "|---|---|---|---|---|---|---|",
@@ -945,8 +979,6 @@ def configuration_cards(record, template):
             "content": "## Sequence of operation (reference)\n" + template["sequence"],
         },
     ]
-    if record.get("notes"):
-        cards.insert(1, {"type": "markdown", "content": "## Notes\n" + _md(record["notes"])})
     return cards
 
 

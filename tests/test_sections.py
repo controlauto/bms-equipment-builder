@@ -2,6 +2,8 @@
 
 import json
 
+from screens import desktop_tiles
+
 from custom_components.bms_equipment_builder import extras, views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 
@@ -111,12 +113,7 @@ def test_settings_are_read_only_unless_operable_and_protected_always():
     )
     assert "numeric-input" not in ro and '"toggle"' not in ro and "Read only" in ro
     cards = views.settings_cards(RECORD, T["hx_steam"], drawing(), False, s, operable=True)
-    tiles = {
-        t["entity"]: t
-        for c in cards
-        if c["type"] == "conditional" and c["card"]["columns"] == 3
-        for t in c["card"]["cards"]
-    }
+    tiles = {t["entity"]: t for t in desktop_tiles(cards)}
     assert tiles["number.unit_9_manual_supply_setpoint"]["features"][0]["style"] == "buttons"
     assert tiles["switch.unit_9_enable"]["features"] == [{"type": "toggle"}]
     for protected in ("number.unit_9_valve_trip", "number.unit_9_high_supply_temperature_limit"):
@@ -131,7 +128,7 @@ def test_alarms_tab_history_and_resets_only_when_operable():
     s = sections()
     ro = views.alarms_view(RECORD, s, operable=False)
     text = json.dumps(ro)
-    assert "button.press" not in text and '"logbook"' in text and '"entity-filter"' in text
+    assert "button.press" not in text and "Alarm history" in text and '"entity-filter"' in text
     op = json.dumps(views.alarms_view(RECORD, s, operable=True))
     assert "button.press" in op and "confirmation" in op
 
@@ -210,13 +207,7 @@ def test_one_page_is_read_only_unless_operable():
     )
     text = json.dumps(op)
     assert "numeric-input" in text and "button.press" in text and "[Open Grafana](/g_app)" in text
-    tiles = {
-        t["entity"]: t
-        for c in op["cards"][0]["cards"]
-        if c["type"] == "conditional" and c.get("card", {}).get("type") == "grid"
-        for t in c["card"]["cards"]
-        if "entity" in t
-    }
+    tiles = {t["entity"]: t for t in desktop_tiles(op["cards"][0]["cards"]) if "entity" in t}
     for protected in ("number.unit_9_valve_trip", "number.unit_9_high_pressure_alarm"):
         assert "features" not in tiles[protected]
     locked = json.dumps(
