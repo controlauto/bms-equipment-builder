@@ -100,8 +100,9 @@ def test_monitoring_view_has_compact_tiles_and_no_controls():
     for word in ("toggle", "numeric-input", "select-options", "perform-action"):
         assert word not in text
     found = layouts(view["cards"][0]["cards"])
-    # 2 analog tiles with trend lines, then 1 command tile, each group in its own rows.
-    assert [cols for _q, cols, _t in found] == [2, 2, 2, 1, 1, 1]
+    # The sensor gets a trend line; the setpoint helper and the command do not (Home Assistant
+    # draws trend lines for sensors only), so they share their own row.
+    assert [cols for _q, cols, _t in found] == [1, 1, 1, 2, 2, 2]
     tiles = found[0][2] + found[3][2]
     names = {t["entity"]: t["name"] for t in tiles}
     assert names["sensor.hx_1_swt"] == "Supply temp"  # the drawing's short label
