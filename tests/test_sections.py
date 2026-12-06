@@ -167,3 +167,61 @@ def test_controls_already_mapped_as_points_are_not_repeated():
     }
     s = extras.classify(record, {"number.unit_9_manual_supply_setpoint"}, INFO)
     assert "number.unit_9_manual_supply_setpoint" not in json.dumps(s)
+
+
+def headings(view):
+    return [
+        c["heading"]
+        for c in view["cards"][0]["cards"]
+        if c["type"] == "heading" and c.get("heading_style") == "title"
+    ]
+
+
+def test_one_page_per_machine_in_operator_order():
+    s = sections()
+    view = views.machine_view(RECORD, T["hx_steam"], drawing(), sections=s, info=INFO)
+    assert view["path"] == "overview"
+    assert headings(view) == [
+        "Operator controls",
+        "Process & pumps",
+        "24-hour trends",
+        "Engineering adjustments",
+        "Alarms",
+        "Configuration",
+    ]
+    cards = view["cards"][0]["cards"]
+    assert cards[1]["type"] == "picture-elements" and cards[2]["type"] == "entity-filter"
+
+
+def test_one_page_is_read_only_unless_operable():
+    s = sections()
+    ro = json.dumps(views.machine_view(RECORD, T["hx_steam"], drawing(), sections=s, info=INFO))
+    for word in ("numeric-input", '"toggle"', "button.press", "perform-action"):
+        assert word not in ro
+    assert "Read only" in ro
+    op = views.machine_view(
+        RECORD,
+        T["hx_steam"],
+        drawing(),
+        sections=s,
+        info=INFO,
+        operable=True,
+        grafana_panel="g_app",
+    )
+    text = json.dumps(op)
+    assert "numeric-input" in text and "button.press" in text and "[Open Grafana](/g_app)" in text
+    tiles = {
+        t["entity"]: t
+        for c in op["cards"][0]["cards"]
+        if c["type"] == "conditional" and c.get("card", {}).get("type") == "grid"
+        for t in c["card"]["cards"]
+        if "entity" in t
+    }
+    for protected in ("number.unit_9_valve_trip", "number.unit_9_high_pressure_alarm"):
+        assert "features" not in tiles[protected]
+    locked = json.dumps(
+        views.machine_view(
+            RECORD, T["hx_steam"], drawing(), sections=s, info=INFO, operable=True, locked=True
+        )
+    )
+    assert "numeric-input" not in locked and "button.press" not in locked

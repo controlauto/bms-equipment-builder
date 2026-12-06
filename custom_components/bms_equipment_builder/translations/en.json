@@ -14,7 +14,7 @@
     "step": {
       "init": {
         "title": "Diagnostic thresholds",
-        "description": "Thresholds for the live diagnostics. They only change review findings; nothing is commanded. Settings tab: generated dashboards get a tab with numeric boxes and toggles for mapped setpoints and commands that Home Assistant can write. Safety and interlock points are never operable; locked equipment is shown read only.",
+        "description": "Thresholds for the live diagnostics. They only change review findings; nothing is commanded. Operable controls: generated dashboards show numeric boxes, toggles and selects for mapped setpoints, commands and operator settings that Home Assistant can write. Safety and interlock points, limits, trips and alarm thresholds are never operable; locked equipment is shown read only.",
         "data": {
           "stale_minutes": "Stale after",
           "frozen_hours": "Frozen temperature after",
@@ -26,7 +26,7 @@
           "oscillation_swing_pct": "Oscillation minimum swing",
           "hx_capacity_band_f": "Capacity band below setpoint",
           "hx_overheat_band_f": "Overheat band above setpoint",
-          "settings_views": "Settings tab in generated dashboards",
+          "settings_views": "Operable controls in generated dashboards",
           "locked_equipment": "Equipment locked (IDs, comma separated)",
           "grafana_panel": "Grafana app panel (for example a0d7b954_grafana)"
         },
