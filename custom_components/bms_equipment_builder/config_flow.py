@@ -59,6 +59,9 @@ def thresholds_schema(current):
     fields[vol.Optional("grafana_panel", default=str(current.get("grafana_panel", "")))] = (
         selector.TextSelector(selector.TextSelectorConfig(multiline=False))
     )
+    fields[
+        vol.Required("original_view_link", default=bool(current.get("original_view_link", True)))
+    ] = selector.BooleanSelector()
     style = current.get("dashboard_style", "auto")
     fields[vol.Required("dashboard_style", default=style if style in STYLES else "auto")] = (
         selector.SelectSelector(
@@ -80,6 +83,7 @@ class ThresholdsOptionsFlow(config_entries.OptionsFlow):
             data["locked_equipment"] = str(user_input.get("locked_equipment", "")).strip()[:500]
             panel = str(user_input.get("grafana_panel", "")).strip().strip("/")[:120]
             data["grafana_panel"] = panel if re.fullmatch(r"[a-z0-9_-]*", panel) else ""
+            data["original_view_link"] = bool(user_input.get("original_view_link", True))
             style = user_input.get("dashboard_style", "auto")
             data["dashboard_style"] = style if style in STYLES else "auto"
             return self.async_create_entry(data=data)

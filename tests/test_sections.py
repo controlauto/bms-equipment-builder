@@ -259,3 +259,24 @@ def test_readbacks_of_adjustable_values_are_not_repeated():
     view = views.machine_view(record, T["hx_steam"], drawing(), sections=s, info=info)
     assert "sensor.unit_9_min_supply_sp" not in json.dumps(view)
     assert "number.unit_9_minimum_supply_setpoint" in json.dumps(view)
+
+
+def test_original_view_link_option_hides_the_button(monkeypatch):
+    import custom_components.bms_equipment_builder as integ
+
+    record = dict(RECORD, dashboard_url="/lovelace/unit_9")
+    monkeypatch.setattr(integ, "equipment_sections", lambda hass, rec, tpl: (INFO, sections()))
+
+    class Inv:
+        options = {"dashboard_style": "enhanced"}
+
+    shown = json.dumps(
+        integ.machine_page(None, Inv, record, T["hx_steam"], drawing(), None, "enhanced")
+    )
+    assert "/lovelace/unit_9" in shown
+    Inv.options = {"original_view_link": False}
+    hidden = json.dumps(
+        integ.machine_page(None, Inv, record, T["hx_steam"], drawing(), None, "enhanced")
+    )
+    assert "/lovelace/unit_9" not in hidden and "Original view" not in hidden
+    assert record["dashboard_url"] == "/lovelace/unit_9"  # the saved record is untouched

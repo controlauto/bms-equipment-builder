@@ -964,6 +964,10 @@ def locked_equipment(options):
 def machine_page(hass, inv, record, template, drawing, source, style, system=None):
     """The one-page view of a machine, with the integration's options applied."""
     info, sections = equipment_sections(hass, record, template)
+    if not inv.options.get("original_view_link", True):
+        # The generated page replaces the hand-made view: no button or link back to it.
+        # The drawing reuse was already resolved from the real record by the caller.
+        record = {**record, "dashboard_url": ""}
     return views.machine_view(
         record,
         template,

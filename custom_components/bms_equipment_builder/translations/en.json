@@ -29,7 +29,8 @@
           "settings_views": "Operable controls in generated dashboards",
           "locked_equipment": "Equipment locked (IDs, comma separated)",
           "grafana_panel": "Grafana app panel (for example a0d7b954_grafana)",
-          "dashboard_style": "Dashboard style (auto uses button-card and card-mod when installed)"
+          "dashboard_style": "Dashboard style (auto uses button-card and card-mod when installed)",
+          "original_view_link": "Link generated pages to the existing view"
         },
         "data_description": {
           "stale_minutes": "An analog point with no new sample for this long is reported as stale.",
@@ -41,7 +42,8 @@
           "oscillation_window_minutes": "History window used to count the reversals.",
           "oscillation_swing_pct": "Smallest swing between turning points that counts as a reversal.",
           "hx_capacity_band_f": "Supply this far below setpoint with the valve fully open is reported as not reaching setpoint.",
-          "hx_overheat_band_f": "Supply this far above setpoint with the valve open is reported as overheating."
+          "hx_overheat_band_f": "Supply this far above setpoint with the valve open is reported as overheating.",
+          "original_view_link": "Show an 'Original view' button (and link) to the hand-made view of the equipment. Turn off when the generated page replaces it; the drawing is still reused."
         }
       }
     }
