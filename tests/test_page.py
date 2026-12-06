@@ -317,5 +317,25 @@ def test_enhanced_system_overview_and_member_pages():
     assert "equipment with findings" in banner["custom_fields"]["head"]
     assert cards[2]["type"] == "picture-elements"
     assert hx_tab["path"] == U and hx_tab["cards"] == page_hx["cards"]
-    assert [b["name"] for b in hx_tab["cards"][0]["cards"][0]["cards"]][:2] == ["Home", "Loop 7"]
+    assert [b["name"] for b in hx_tab["cards"][0]["cards"][0]["cards"]][:2] == ["Back", "Loop 7"]
     assert ahu_tab["path"] == "ahu_7"  # no page given: the simple monitoring view
+
+
+def test_number_control_is_one_card_with_steppers_and_back_button():
+    from custom_components.bms_equipment_builder import page
+
+    card, wide = page.control_card(
+        {"entity": "number.unit_sp", "label": "Manual Supply Setpoint", "group": "setpoint"}, True
+    )
+    assert wide and card["type"] == "custom:button-card"
+    assert "card_mod" not in card and card["show_icon"] is False
+    assert set(card["custom_fields"]) == {"minus", "plus"}
+    minus = card["custom_fields"]["minus"]["card"]
+    assert minus["tap_action"]["service"] == "number.set_value"
+    assert minus["icon"] == "mdi:minus"
+    areas = [d for d in card["styles"]["grid"] if "grid-template-areas" in d][0]
+    assert areas["grid-template-areas"] == '"minus n plus" "minus s plus"'
+
+    nav = page.nav_row({"name": "UNIT", "dashboard_url": ""}, None)
+    back = nav["cards"][0] if isinstance(nav, dict) else nav[0]
+    assert back["name"] == "Back" and back["tap_action"]["action"] == "javascript"
