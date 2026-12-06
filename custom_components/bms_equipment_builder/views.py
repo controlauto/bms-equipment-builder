@@ -482,7 +482,7 @@ def bindings_of(record, template):
     }
 
 
-def equipment_cards(record, template, drawing, source=None, sections=None):
+def equipment_cards(record, template, drawing, source=None, sections=None, skip=(), info=None):
     """Cards of one equipment view: header, drawing, then one compact tile per mapped point
     (analog points carry a small trend line)."""
     bindings = bindings_of(record, template)
@@ -508,8 +508,10 @@ def equipment_cards(record, template, drawing, source=None, sections=None):
         entity = bindings.get(p["tag"])
         if not entity:  # unmapped points are hidden; the Configuration page lists them
             continue
+        if entity in skip:  # already shown in Operator controls on the same page
+            continue
         short = drawing["anchors"].get(p["tag"], {}).get("label")
-        tiles.append(point_tile(p, entity, short))
+        tiles.append(point_tile(p, entity, short, info))
         status = drawing["anchors"].get(p["tag"], {}).get("status")
         if status in ("candidate", "unplaced"):
             off_drawing.append(p["label"])
@@ -534,7 +536,10 @@ def equipment_cards(record, template, drawing, source=None, sections=None):
     )
     cards += _section(
         "More process values",
-        [entity_tile(e, label, trend=True) for e, label in sections.get("process", [])],
+        [
+            entity_tile(e, label, trend=_numeric(e, info))
+            for e, label in sections.get("process", [])
+        ],
         (4, 3, 2),
         icon="mdi:gauge",
     )
@@ -613,7 +618,14 @@ def short_label(point, label=None):
     return label or point["label"]
 
 
-def point_tile(point, entity, label=None):
+def _numeric(entity, info):
+    """A sensor Home Assistant can draw a trend line for: it reports a unit (when known)."""
+    if not entity.startswith("sensor."):
+        return False
+    return info is None or bool((info.get(entity) or {}).get("unit"))
+
+
+def point_tile(point, entity, label=None, info=None):
     """Read-only tile of one point; analog points get a 12 h trend line."""
     tile = {
         "type": "tile",
@@ -624,7 +636,7 @@ def point_tile(point, entity, label=None):
         "icon_tap_action": {"action": "none"},
     }
     # Home Assistant draws trend lines for sensors only; other tiles would keep an empty band.
-    if point["data_type"] == "analog" and entity.startswith("sensor."):
+    if point["data_type"] == "analog" and _numeric(entity, info):
         tile["features"] = [{"type": "trend-graph", "hours_to_show": 12}]
         tile["features_position"] = "bottom"
     return tile
@@ -990,6 +1002,12 @@ def generic_drawing(record, template):
     return drawing
 
 
+def _layout_cards(card):
+    return (
+        card["cards"] if card["type"] == "grid" else [c for g in card["cards"] for c in g["cards"]]
+    )
+
+
 def _title(text, icon):
     return {"type": "heading", "heading": text, "heading_style": "title", "icon": icon}
 
@@ -1011,7 +1029,14 @@ def machine_view(
     sections = sections or {}
     info = info or {}
     writable = operable and not locked
-    monitoring = equipment_cards(record, template, drawing, source, sections)
+    controls = control_cards(record, template, drawing, writable, sections)
+    shown = {
+        c["entity"]
+        for card in controls
+        if card.get("type") == "conditional"
+        for c in _layout_cards(card["card"])
+    }
+    monitoring = equipment_cards(record, template, drawing, source, sections, shown, info)
     header, picture, process = monitoring[0], monitoring[1], monitoring[2:]
     process = [c for c in process if c.get("type") != "entity-filter"]  # active alarms go first
     head = [header["content"].replace(" · monitoring only", ""), _mode_text(locked, operable)]
@@ -1021,7 +1046,6 @@ def machine_view(
         head.append(f"[Open the existing view]({record['dashboard_url']})")
     cards = [{"type": "markdown", "content": "\n\n".join(head)}, picture]
     cards += active_alarms(sections)
-    controls = control_cards(record, template, drawing, writable, sections)
     if controls:
         cards += [_title("Operator controls", "mdi:tune-vertical"), *controls]
     cards += [_title("Process & pumps", "mdi:gauge"), *process]

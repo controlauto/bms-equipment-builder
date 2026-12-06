@@ -216,3 +216,26 @@ def test_one_page_is_read_only_unless_operable():
         )
     )
     assert "numeric-input" not in locked and "button.press" not in locked
+
+
+def test_each_entity_once_and_trend_lines_only_with_units():
+    record = {
+        **RECORD,
+        "bindings": {
+            "SWT": {"entity_id": "sensor.unit_9_supply_temp"},
+            "WATER_SP": {"entity_id": "number.unit_9_manual_supply_setpoint"},
+        },
+    }
+    info = {**INFO, "sensor.unit_9_delta_t": {"unit": None, "device_class": None, "name": "x"}}
+    bound = {"sensor.unit_9_supply_temp", "number.unit_9_manual_supply_setpoint"}
+    s = extras.classify(record, bound, info)
+    view = views.machine_view(
+        record, T["hx_steam"], views.generic_drawing(record, T["hx_steam"]), sections=s, info=info
+    )
+    tiles = desktop_tiles(view["cards"][0]["cards"])
+    ids = [t["entity"] for t in tiles if "entity" in t]
+    assert ids.count("number.unit_9_manual_supply_setpoint") == 1  # controls only, not process
+    delta = next(t for t in tiles if t.get("entity") == "sensor.unit_9_delta_t")
+    assert "features" not in delta  # no unit: Home Assistant draws no trend line
+    supply = next(t for t in tiles if t.get("entity") == "sensor.unit_9_supply_temp")
+    assert supply["features"][0]["type"] == "trend-graph"
