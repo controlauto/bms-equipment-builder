@@ -257,7 +257,7 @@ async def test_ws_preview_save_and_equipment_dashboard(
     reply = await call("dashboard_preview", equipment_id="hx_1")
     assert reply["success"], reply
     cfg = reply["result"]["config"]
-    assert [v["path"] for v in cfg["views"]] == ["overview", "configuration"]
+    assert [v["path"] for v in cfg["views"]] == ["overview", "settings", "trends", "configuration"]
     assert reply["result"]["pid"]["source"] is None  # no existing drawing: generic P&ID
     statuses = {r["tag"]: r["status"] for r in reply["result"]["pid"]["review"]}
     assert statuses["SWT"] == "template" and statuses["VALVE_CMD"] == "unmapped"

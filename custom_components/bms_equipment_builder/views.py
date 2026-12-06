@@ -482,7 +482,7 @@ def bindings_of(record, template):
     }
 
 
-def equipment_cards(record, template, drawing, source=None):
+def equipment_cards(record, template, drawing, source=None, sections=None):
     """Cards of one equipment view: header, drawing, then one compact tile per mapped point
     (analog points carry a small trend line)."""
     bindings = bindings_of(record, template)
@@ -515,6 +515,29 @@ def equipment_cards(record, template, drawing, source=None):
             off_drawing.append(p["label"])
     if tiles:
         cards.extend(responsive_grid(tiles, (4, 3, 2)))
+    sections = sections or {}
+    if sections.get("alarms"):  # shown only while at least one condition is active
+        cards.append(
+            {
+                "type": "entity-filter",
+                "entities": [{"entity": e, "name": label} for e, label in sections["alarms"]],
+                "conditions": [{"condition": "state", "state": "on"}],
+                "card": {"type": "entities", "title": "Active alarms", "state_color": True},
+                "show_empty": False,
+            }
+        )
+    cards += _section(
+        "Status",
+        [entity_tile(e, label) for e, label in sections.get("status", [])],
+        (4, 3, 2),
+        icon="mdi:information-outline",
+    )
+    cards += _section(
+        "More process values",
+        [entity_tile(e, label, trend=True) for e, label in sections.get("process", [])],
+        (4, 3, 2),
+        icon="mdi:gauge",
+    )
     notes = []
     if off_drawing:
         notes.append(
@@ -582,13 +605,48 @@ def _write_feature(entity):
     return next((f for d, f in WRITE_FEATURES.items() if entity.startswith(d)), None)
 
 
-def settings_cards(record, template, drawing, locked=False):
-    """Operable tiles for setpoints and commands (numeric boxes, toggles, selects).
+def entity_tile(eid, label, writable=False, trend=False):
+    """Tile of one entity: a control when ``writable`` (numeric box, toggle or select), else read
+    only; ``trend`` adds a 12 h trend line to numeric sensors."""
+    tile = {"type": "tile", "entity": eid, "name": label, "state_content": "state"}
+    feature = _write_feature(eid) if writable else None
+    if feature:
+        tile.update(
+            {
+                "features": [feature],
+                "features_position": "bottom",
+                "tap_action": {"action": "more-info"},
+            }
+        )
+        return tile
+    tile.update({**tap(eid), "icon_tap_action": {"action": "none"}})
+    if trend and eid.startswith("sensor."):
+        tile.update(
+            {
+                "features": [{"type": "trend-graph", "hours_to_show": 12}],
+                "features_position": "bottom",
+            }
+        )
+    return tile
 
-    Only points whose role is setpoint or command and whose entity Home Assistant can write
-    (number, input_number, switch, input_boolean, select, input_select) get a control. Safety
-    and interlock points are never operable; a locked equipment (commissioning) gets none.
+
+def _section(title, tiles, columns=(3, 2, 1), icon=None):
+    if not tiles:
+        return []
+    heading = {"type": "heading", "heading": title, "heading_style": "subtitle"}
+    if icon:
+        heading["icon"] = icon
+    return [heading, *responsive_grid(tiles, columns)]
+
+
+def settings_cards(record, template, drawing, locked=False, sections=None, operable=True):
+    """Settings: template setpoints and commands, operator controls and engineering settings.
+
+    Controls (numeric boxes, toggles, selects) appear only when ``operable`` (integration option)
+    and the equipment is not locked, and only for entities Home Assistant can write. Safety and
+    interlock points and protected settings (limits, trips, alarm thresholds) are never operable.
     """
+    writable = operable and not locked
     bindings = bindings_of(record, template)
     header = [f"## {record['name']} · Settings", f"{template['name']}"]
     if locked:
@@ -596,10 +654,15 @@ def settings_cards(record, template, drawing, locked=False):
             "🔒 **Locked**: this equipment is listed as locked in the integration "
             "options (for example commissioning pending). Values are shown read only."
         )
+    elif not operable:
+        header.append(
+            "Read only: the integration option *Settings tab in generated dashboards* is off, so "
+            "values are shown as they are now and nothing can be changed here."
+        )
     else:
         header.append(
             "Changes are written to Home Assistant at once. Safety and interlock "
-            "points are never operable here."
+            "points, limits, trips and alarm thresholds are never operable here."
         )
     cards = [
         {"type": "markdown", "content": "\n\n".join(header)},
@@ -610,7 +673,7 @@ def settings_cards(record, template, drawing, locked=False):
         },
     ]
     groups = {"setpoint": [], "command": []}
-    protected, read_only = [], []
+    protected = []
     for p in template["points"]:
         entity = bindings.get(p["tag"])
         if not entity:
@@ -620,49 +683,148 @@ def settings_cards(record, template, drawing, locked=False):
             continue
         if p["role"] not in groups:
             continue
-        feature = None if locked else _write_feature(entity)
         name = short_label(p, drawing["anchors"].get(p["tag"], {}).get("label"))
-        tile = {"type": "tile", "entity": entity, "name": name, "state_content": "state"}
-        if feature:
-            tile.update(
-                {
-                    "features": [feature],
-                    "features_position": "bottom",
-                    "tap_action": {"action": "more-info"},
-                }
-            )
-        else:
-            tile.update({**tap(entity), "icon_tap_action": {"action": "none"}})
-            read_only.append(p["label"])
-        groups[p["role"]].append(tile)
-    for role, title in (("setpoint", "Setpoints"), ("command", "Commands")):
-        if groups[role]:
-            cards.append({"type": "heading", "heading": title, "heading_style": "subtitle"})
-            cards.extend(responsive_grid(groups[role], (3, 2, 1)))
+        groups[p["role"]].append(entity_tile(entity, name, writable))
+    cards += _section("Setpoints", groups["setpoint"], icon="mdi:target")
+    cards += _section("Commands", groups["command"], icon="mdi:gesture-tap")
+    sections = sections or {}
+    tiles = lambda items, w: [entity_tile(e, label, w) for e, label in items]  # noqa: E731
+    cards += _section(
+        "Operator controls", tiles(sections.get("controls", []), writable), icon="mdi:tune-vertical"
+    )
+    for group, items in (sections.get("settings") or {}).items():
+        cards += _section(group, tiles(items, writable), icon="mdi:cog-outline")
+    cards += _section(
+        "Protected settings · read only",
+        tiles(sections.get("protected", []), False),
+        icon="mdi:shield-lock",
+    )
+    cards += _section(
+        "Sensor diagnostics", tiles(sections.get("diagnostics", []), False), icon="mdi:stethoscope"
+    )
     notes = []
     if protected:
-        notes.append("🛡️ **Protected (never operable)**: " + ", ".join(protected))
-    if read_only and not locked:
-        notes.append(
-            "**Read only in Home Assistant** (sensor or other non-writable entity): "
-            + ", ".join(read_only)
-        )
-    if not groups["setpoint"] and not groups["command"]:
-        notes.append("No setpoint or command point is mapped for this equipment.")
+        notes.append("🛡️ **Protected points (never operable)**: " + ", ".join(protected))
     if notes:
         cards.append({"type": "markdown", "content": "\n\n".join(notes)})
     return cards
 
 
-def settings_view(record, template, drawing, locked=False):
+def settings_view(record, template, drawing, locked=False, sections=None, operable=True):
     return {
         "title": "Settings",
         "path": "settings",
         "type": "panel",
         "icon": "mdi:tune-variant",
         "cards": [
-            {"type": "vertical-stack", "cards": settings_cards(record, template, drawing, locked)}
+            {
+                "type": "vertical-stack",
+                "cards": settings_cards(record, template, drawing, locked, sections, operable),
+            }
         ],
+    }
+
+
+def alarms_view(record, sections, operable=False):
+    """Alarm conditions, the ones active now, their 72 h history and (operable only) resets."""
+    alarms = sections.get("alarms", [])
+    watched = [e for e, _ in alarms] + [e for e, _ in sections.get("status", [])]
+    cards = [
+        {
+            "type": "markdown",
+            "content": f"## {record['name']} · Alarms\n\nActive conditions are listed first; the "
+            "history shows every change of these conditions and of the equipment status.",
+        },
+        {
+            "type": "entity-filter",
+            "entities": [{"entity": e, "name": label} for e, label in alarms],
+            "conditions": [{"condition": "state", "state": "on"}],
+            "card": {"type": "entities", "title": "Active now", "state_color": True},
+            "show_empty": False,
+        },
+    ]
+    cards += _section(
+        "All conditions",
+        [entity_tile(e, label) for e, label in alarms],
+        (4, 3, 2),
+        icon="mdi:alarm-light-outline",
+    )
+    if operable and sections.get("actions"):
+        resets = [
+            {
+                "type": "tile",
+                "entity": e,
+                "name": label,
+                "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "button.press",
+                    "target": {"entity_id": e},
+                    "confirmation": {"text": f"{label}: press now?"},
+                },
+                "icon_tap_action": {"action": "none"},
+            }
+            for e, label in sections["actions"]
+        ]
+        cards += _section("Actions", resets, icon="mdi:gesture-tap-button")
+    if watched:
+        cards.append(
+            {
+                "type": "logbook",
+                "title": "Alarm and event history",
+                "hours_to_show": 72,
+                "target": {"entity_id": watched},
+            }
+        )
+    return {
+        "title": "Alarms",
+        "path": "alarms",
+        "type": "panel",
+        "icon": "mdi:alarm-light",
+        "cards": [{"type": "vertical-stack", "cards": cards}],
+    }
+
+
+def trends_view(record, template, sections, info, grafana_panel=None):
+    """24 h trends grouped by unit, run states, and a link to Grafana when configured."""
+    from .extras import trend_groups
+
+    bound = list(bindings_of(record, template).values())
+    numeric = bound + [e for e, _ in sections.get("process", [])]
+    cards = [
+        {
+            "type": "markdown",
+            "content": f"## {record['name']} · Trends\n\nLast 24 hours, grouped by unit.",
+        }
+    ]
+    if grafana_panel:
+        uid = "bms-" + record["id"].replace("_", "-")
+        cards[0]["content"] += (
+            f"\n\n📈 [Open Grafana](/{grafana_panel}) · long-term trends in dashboard `{uid}`"
+        )
+    for title, entities in trend_groups(numeric, info):
+        cards.append(
+            {"type": "history-graph", "title": title, "hours_to_show": 24, "entities": entities}
+        )
+    runs = [
+        e
+        for e in bound + [e for e, _ in sections.get("status", [])]
+        if e.startswith("binary_sensor.")
+    ]
+    if runs:
+        cards.append(
+            {
+                "type": "history-graph",
+                "title": "Run and command states",
+                "hours_to_show": 24,
+                "entities": list(dict.fromkeys(runs))[:8],
+            }
+        )
+    return {
+        "title": "Trends",
+        "path": "trends",
+        "type": "panel",
+        "icon": "mdi:chart-line",
+        "cards": [{"type": "vertical-stack", "cards": cards}],
     }
 
 
@@ -749,14 +911,17 @@ def generic_drawing(record, template):
     return drawing
 
 
-def equipment_view(record, template, drawing, source=None, path=None):
+def equipment_view(record, template, drawing, source=None, path=None, sections=None):
     return {
         "title": record["name"],
         "path": path or "overview",
         "type": "panel",
         "icon": "mdi:pipe",
         "cards": [
-            {"type": "vertical-stack", "cards": equipment_cards(record, template, drawing, source)}
+            {
+                "type": "vertical-stack",
+                "cards": equipment_cards(record, template, drawing, source, sections),
+            }
         ],
     }
 
