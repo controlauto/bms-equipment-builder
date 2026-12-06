@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.1
+
+- Each entity appears once per page: a setpoint or command shown in *Operator controls* is not repeated in *Process & pumps*.
+- Trend lines only on sensors that report a unit; Home Assistant draws none for unit-less sensors (status codes, flags), which left an empty band in their tiles.
+
 ## 1.18.0
 
 No unused space on machine pages.
