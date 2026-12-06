@@ -486,16 +486,20 @@ def _live_context(hass, inventory, extra=None):
         )
     now = dt_util.utcnow()
     states = {}
+    silence = _SourceSilence(hass, now)
     for entity in entities:
         state = hass.states.get(entity)
         if state is None:
             continue
-        reported = getattr(state, "last_reported", None) or state.last_updated
+        age = (now - _reported(state)).total_seconds()
+        silent, scope = silence.of(entity, age)
         states[entity] = {
             "state": state.state,
             "unit": state.attributes.get("unit_of_measurement"),
-            "age": (now - reported).total_seconds(),
+            "age": age,
             "changed": (now - state.last_changed).total_seconds(),
+            "silent": silent,
+            "silent_scope": scope,
         }
     return {
         "entities": states.keys(),
@@ -503,6 +507,63 @@ def _live_context(hass, inventory, extra=None):
         "shared": shared,
         "limits": inventory.limits,
     }
+
+
+def _reported(state):
+    return getattr(state, "last_reported", None) or state.last_updated
+
+
+class _SourceSilence:
+    """How long the source behind an entity has been silent, for the stale check.
+
+    Many integrations (ESPHome, MQTT, Zigbee, templates…) only send a value when it changes,
+    so a steady reading is not a dead one. When the entity belongs to a device, the device is
+    the heartbeat: the point is stale only when none of the device's entities has reported
+    within the window. Without a device, a push integration gives no heartbeat to judge
+    (its own 'unavailable' and the frozen-sensor rule cover failures), so it is never
+    stale by age; polling or unknown sources keep the entity's own age.
+    """
+
+    PUSH = ("local_push", "cloud_push")
+
+    def __init__(self, hass, now):
+        self.hass, self.now = hass, now
+        self.registry = er.async_get(hass)
+        self.devices = {}
+        self.push = {}
+
+    def of(self, entity_id, age):
+        entry = self.registry.async_get(entity_id)
+        if entry is None:
+            return age, "entity"
+        if entry.device_id:
+            return min(age, self._device(entry.device_id)), "device"
+        if self._is_push(entry.platform):
+            return None, "push"
+        return age, "entity"
+
+    def _device(self, device_id):
+        if device_id not in self.devices:
+            ages = [
+                (self.now - _reported(st)).total_seconds()
+                for ent in er.async_entries_for_device(self.registry, device_id)
+                if (st := self.hass.states.get(ent.entity_id)) is not None
+                and st.state not in ("unavailable", "unknown")
+            ]
+            self.devices[device_id] = min(ages, default=float("inf"))
+        return self.devices[device_id]
+
+    def _is_push(self, domain):
+        if domain not in self.push:
+            iot = None
+            try:
+                from homeassistant.loader import async_get_loaded_integration
+
+                iot = async_get_loaded_integration(self.hass, domain).iot_class
+            except Exception:  # noqa: BLE001 - unknown integration: treat as polling
+                iot = None
+            self.push[domain] = iot in self.PUSH
+        return self.push[domain]
 
 
 def _error(connection, message, exc):
