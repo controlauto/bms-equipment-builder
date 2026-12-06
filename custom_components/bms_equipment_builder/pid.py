@@ -117,10 +117,15 @@ class Sheet:
         if tags:
             self.dynamics.append({"kind": kind, "x": x, "y": y, "tags": tags, **extra})
 
-    def signal(self, x1, y1, x2, y2):
+    def signal(self, x1, y1, x2, y2, tag=None):
+        if tag and tag not in self.bound:
+            return
         self.add(f'<path class="sig" d="M{x1} {y1} L{x2} {y2}"/>')
 
-    def inst(self, x, y, code, num="", alarm=False, trip=None):
+    def inst(self, x, y, code, num="", alarm=False, trip=None, tag=None):
+        """Instrument bubble; with ``tag`` it is drawn only while that point is mapped."""
+        if tag and tag not in self.bound:
+            return
         cls = "inst alarm-capable" if alarm else "inst"
         self.add(
             f'<g class="{cls}"><circle cx="{x}" cy="{y}" r="22"/>'
@@ -137,6 +142,16 @@ class Sheet:
         if tag not in self.points or tag in self.anchors:
             return False
         label = label or self.points[tag]["label"]
+        if tag not in self.bound:  # unmapped: hidden on the drawing, still listed for review
+            self.anchors[tag] = {
+                "tag": tag,
+                "label": label,
+                "x": x + 10,
+                "y": y + 31,
+                "kind": "hidden",
+                "entity_id": None,
+            }
+            return False
         self.add(
             f'<g class="vbox" data-tag="{_e(tag)}"><rect x="{x}" y="{y}" width="{w}" height="46" '
             f'rx="8"/><text class="vlbl" x="{x + 10}" y="{y + 16}">{_e(label[:30])}</text>'
@@ -296,6 +311,16 @@ class Sheet:
     # ---- finishing --------------------------------------------------------------------
     def finish(self):
         """Put every remaining template point in the 'Other points' strip."""
+        for t in self.points:  # unmapped points outside the drawing are hidden too
+            if t not in self.anchors and t not in self.bound:
+                self.anchors[t] = {
+                    "tag": t,
+                    "label": self.points[t]["label"],
+                    "x": 0,
+                    "y": 0,
+                    "kind": "hidden",
+                    "entity_id": None,
+                }
         rest = [t for t in self.points if t not in self.anchors]
         if rest:
             self.text(28, SLOT_TOP - 8, "Other points", "sect")
@@ -442,18 +467,18 @@ def _hx(s):
     s.box("PUMP_B_PROOF", 286, 506, 130, "Pump B run proof")
     s.box("PUMP_B_AMPS", 422, 506, 120, "Pump B current")
     # Instruments
-    s.signal(1000, 300, 1000, 336)
-    s.inst(1000, 358, "TT", "SWT")
+    s.signal(1000, 300, 1000, 336, tag="SWT")
+    s.inst(1000, 358, "TT", "SWT", tag="SWT")
     s.box("SWT", 1030, 336, 150, "Supply temp")
-    s.signal(1080, 300, 1080, 262)
-    s.inst(1080, 240, "TSH", "TRIP", trip="HIGH_TEMP_TRIP")
+    s.signal(1080, 300, 1080, 262, tag="HIGH_TEMP_TRIP")
+    s.inst(1080, 240, "TSH", "TRIP", trip="HIGH_TEMP_TRIP", tag="HIGH_TEMP_TRIP")
     s.box("HIGH_TEMP_TRIP", 1030, 392, 150, "High temp trip")
     s.box("WATER_SP", 1030, 448, 150, "Supply setpoint")
-    s.signal(110, 300, 110, 336)
-    s.inst(110, 358, "TT", "RWT")
+    s.signal(110, 300, 110, 336, tag="RWT")
+    s.inst(110, 358, "TT", "RWT", tag="RWT")
     s.box("RWT", 40, 390, 140, "Return temp")
-    s.inst(920, 380, "PDT", "DP")
-    s.signal(920, 358, 920, 300)
+    s.inst(920, 380, "PDT", "DP", tag="WATER_DP")
+    s.signal(920, 358, 920, 300, tag="WATER_DP")
     s.box("WATER_DP", 860, 448, 150, "Diff. pressure")
     s.box("OAT", 1030, 504, 150, "Outdoor air")
     s.box("LEAD", 860, 504, 150, "Lead pump")
@@ -481,14 +506,14 @@ def _ahu(s):
         s.box("EA_DAMPER", 212, 150, 96, "EA damper")
     s.text(300, 244, "RA damper", "ctag", "end")
     s.box("RA_DAMPER", 360, 216, 130, "RA damper")
-    s.inst(230, 450, "TT", "OAT")
-    s.signal(230, 428, 230, 357)
+    s.inst(230, 450, "TT", "OAT", tag="OAT")
+    s.signal(230, 428, 230, 357, tag="OAT")
     s.box("OAT", 200, 490, 140, "Outdoor air")
     s.filter(440, 340)
-    s.inst(440, 450, "PDT", "FLT")
+    s.inst(440, 450, "PDT", "FLT", tag="FILTER_DP")
     s.box("FILTER_DP", 360, 490, 140, "Filter DP")
-    s.inst(500, 450, "TT", "MAT")
-    s.signal(500, 428, 500, 357)
+    s.inst(500, 450, "TT", "MAT", tag="MAT")
+    s.signal(500, 428, 500, 357, tag="MAT")
     s.box("MAT", 504, 490, 140, "Mixed air")
     x = 580
     for present, kind, tag, name, short, medium, sup, ret in (
@@ -509,8 +534,8 @@ def _ahu(s):
         s.box(tag, x - 60, 150, 124, "Heating valve cmd" if kind == "heat" else "Cooling valve cmd")
         s.flow_when(group, opening=(tag,))
         x += 130
-    s.inst(x - 10, 450, "TSL", "FRZ", trip="FREEZE_TRIP")
-    s.signal(x - 10, 428, x - 10, 357)
+    s.inst(x - 10, 450, "TSL", "FRZ", trip="FREEZE_TRIP", tag="FREEZE_TRIP")
+    s.signal(x - 10, 428, x - 10, 357, tag="FREEZE_TRIP")
     s.box("FREEZE_TRIP", 650, 490, 130, "Freeze trip")
     s.fan(860, 340, "supply_fan", "Supply fan", "SF_CMD", "SF_PROOF")
     s.box("SF_CMD", 760, 236, 120, "SF command")
@@ -520,17 +545,17 @@ def _ahu(s):
     s.text(858, 186, "Return fan", "ptag", "middle")
     s.box("RF_CMD", 600, 30, 125, "RF command")
     s.box("RF_PROOF", 730, 30, 125, "RF run proof")
-    s.inst(960, 450, "TT", "SAT")
-    s.signal(960, 428, 960, 357)
+    s.inst(960, 450, "TT", "SAT", tag="SAT")
+    s.signal(960, 428, 960, 357, tag="SAT")
     s.box("SAT", 922, 490, 130, "Supply air")
-    s.inst(1070, 280, "PSH", "STAT", trip="STATIC_LIMIT")
-    s.signal(1070, 302, 1070, 323)
+    s.inst(1070, 280, "PSH", "STAT", trip="STATIC_LIMIT", tag="STATIC_LIMIT")
+    s.signal(1070, 302, 1070, 323, tag="STATIC_LIMIT")
     s.box("STATIC_LIMIT", 1040, 200, 140, "High static")
-    s.inst(1100, 450, "PT", "DSP")
-    s.signal(1100, 428, 1100, 357)
+    s.inst(1100, 450, "PT", "DSP", tag="DUCT_STATIC")
+    s.signal(1100, 428, 1100, 357, tag="DUCT_STATIC")
     s.box("DUCT_STATIC", 1058, 490, 130, "Duct static")
     s.box("DUCT_STATIC_SP", 1058, 540, 130, "Duct static SP")
-    s.inst(960, 120, "TT", "RAT")
+    s.inst(960, 120, "TT", "RAT", tag="RAT")
     s.box("RAT", 900, 30, 125, "Return air")
     s.box("OCC_MODE", 50, 456, 140, "Occupancy")
     s.box("MIN_OA_SP", 50, 512, 140, "Min OA position")
@@ -543,8 +568,8 @@ def _vav(s):
     s.text(40, 270, "Primary air", "lbl")
     s.damper(200, 300, "VAV damper")
     s.box("ACTUATOR_FB", 140, 380, 150, "Damper position")
-    s.inst(120, 220, "FT", "CFM")
-    s.signal(120, 242, 120, 283)
+    s.inst(120, 220, "FT", "CFM", tag="AIRFLOW")
+    s.signal(120, 242, 120, 283, tag="AIRFLOW")
     s.box("AIRFLOW", 150, 196, 150, "Airflow")
     s.coil(360, 300, "heat", "")
     s.text(360, 254, "Reheat coil", "ctag", "middle")
@@ -552,8 +577,8 @@ def _vav(s):
     s.valve(350, 420, vertical=True, name="")
     s.text(330, 424, "RV", "ctag", "end")
     s.box("HEAT_DEMAND", 440, 450, 150, "Heat demand")
-    s.inst(520, 220, "TT", "DAT")
-    s.signal(520, 242, 520, 283)
+    s.inst(520, 220, "TT", "DAT", tag="DAT")
+    s.signal(520, 242, 520, 283, tag="DAT")
     s.box("DAT", 550, 196, 150, "Discharge air")
     s.add('<rect class="casingbox" x="760" y="150" width="400" height="320" rx="14"/>')
     s.text(960, 180, "Zone", "etag", "middle")
@@ -599,7 +624,7 @@ def _pumps(s):
         s.signal(150, vy + 24, 395, ys[0] - 22)
         s.box("SPEED_CMD", 600, 520 if n < 3 else 540, 140, "Speed command")
         s.box("SPEED_FB", 744, 520 if n < 3 else 540, 140, "Speed feedback")
-    s.inst(1000, 110 if top > 110 else 110, "PT", "DIS")
+    s.inst(1000, 110 if top > 110 else 110, "PT", "DIS", tag="PRESSURE")
     s.box("PRESSURE", 740, 44, 150, "Discharge pressure")
     s.box("LEAD", 1020, 44, 150, "Lead pump")
 
@@ -632,18 +657,18 @@ def _chiller(s):
         s.text(300, 326, "Secondary pump", "ptag", "middle")
         s.pipe("M200 214 V400", "chilled_water")
         s.text(208, 360, "Decoupler", "lbl")
-    s.inst(120, 262, "FT", "FLOW")
-    s.signal(120, 240, 120, 218)
-    s.inst(466, 222, "TT", "CHWS")
-    s.signal(466, 244, 466, 266)
+    s.inst(120, 262, "FT", "FLOW", tag="CHW_FLOW")
+    s.signal(120, 240, 120, 218, tag="CHW_FLOW")
+    s.inst(466, 222, "TT", "CHWS", tag="CHWS")
+    s.signal(466, 244, 466, 266, tag="CHWS")
     s.box("SECONDARY_PROOF", 40, 140, 140, "Secondary proof")
     s.box("CHW_FLOW", 186, 140, 120, "CHW flow")
     s.box("CHWS", 312, 140, 130, "CHW supply")
     s.box("CHILLER_ENABLE", 500, 140, 108, "Enable")
     s.box("CHILLER_RUN", 612, 140, 108, "Run status")
-    s.inst(100, 450, "TT", "CHWR")
-    s.signal(100, 428, 100, 404)
-    s.inst(220, 450, "DPT", "DP")
+    s.inst(100, 450, "TT", "CHWR", tag="CHWR")
+    s.signal(100, 428, 100, 404, tag="CHWR")
+    s.inst(220, 450, "DPT", "DP", tag="CHW_DP")
     s.box("CHWR", 40, 500, 130, "CHW return")
     s.box("CHW_DP", 176, 500, 120, "CHW DP")
     s.box("PRIMARY_PROOF", 310, 500, 150, "Primary proof")
@@ -654,11 +679,11 @@ def _chiller(s):
     s.pipe("M1170 400 H720", "condenser_water", (1150, 388, "l"))
     s.text(1170, 250, "CW to tower", "lbl", "end")
     s.text(1170, 430, "CW from tower", "lbl", "end")
-    s.inst(850, 215, "TT", "CWL")
-    s.signal(850, 237, 850, 266)
+    s.inst(850, 215, "TT", "CWL", tag="CWR")
+    s.signal(850, 237, 850, 266, tag="CWR")
     s.box("CWR", 880, 140, 150, "CW leaving chiller")
-    s.inst(850, 450, "TT", "CWE")
-    s.signal(850, 428, 850, 404)
+    s.inst(850, 450, "TT", "CWE", tag="CWS")
+    s.signal(850, 428, 850, 404, tag="CWS")
     s.box("CWS", 880, 500, 150, "CW entering chiller")
 
 
@@ -688,17 +713,17 @@ def _tower(s):
     s.text(40, 240, "CW return (hot)", "lbl")
     s.pipe(f"M{380 + cells * 300 - 60} 420 H1170", "condenser_water", (1150, 408, "r"))
     s.text(1170, 450, "CW supply (cooled)", "lbl", "end")
-    s.inst(160, 330, "TT", "CWR")
-    s.signal(160, 308, 160, 264)
+    s.inst(160, 330, "TT", "CWR", tag="CWR")
+    s.signal(160, 308, 160, 264, tag="CWR")
     s.box("CWR", 40, 370, 130, "CW return")
-    s.inst(1000, 360, "TT", "CWS")
-    s.signal(1000, 382, 1000, 416)
+    s.inst(1000, 360, "TT", "CWS", tag="CWS")
+    s.signal(1000, 382, 1000, 416, tag="CWS")
     s.box("CWS", 1030, 330, 130, "CW supply")
-    s.inst(300, 470, "LT", "SUMP")
+    s.inst(300, 470, "LT", "SUMP", tag="SUMP_LEVEL")
     s.box("SUMP_LEVEL", 200, 500, 130, "Sump level")
     s.box("MAKEUP_STATUS", 340, 500, 140, "Make-up water")
     s.box("FREEZE_STATUS", 484, 500, 140, "Freeze protection")
-    s.inst(1000, 200, "TT", "WB")
+    s.inst(1000, 200, "TT", "WB", tag="WB")
     s.box("WB", 1030, 176, 130, "Wet bulb")
 
 
@@ -739,17 +764,17 @@ def _steam(s):
     s.box("BOILER_ENABLE", 80, 110, 108, "Enable")
     s.box("BOILER_PROOF", 192, 110, 108, "Run proof")
     s.box("BURNER_FAULT", 80, 390, 108, "Burner fault")
-    s.inst(330, 150, "PT", "STM")
+    s.inst(330, 150, "PT", "STM", tag="STEAM_PRESSURE")
     s.box("STEAM_PRESSURE", 360, 96, 150, "Steam pressure")
-    s.inst(420, 200, "PSH", "HI")
+    s.inst(420, 200, "PSH", "HI", tag="HIGH_PRESSURE")
     s.box("HIGH_PRESSURE", 450, 176, 140, "High pressure")
     s.pipe("M300 230 H1170", "steam", (1150, 218, "r"))
     s.text(1170, 210, "Steam header to load", "lbl", "end")
     s.pipe("M700 230 V300", "steam")
     s.vessel(620, 300, 300, 120, "Deaerator tank")
-    s.inst(960, 330, "LT", "LVL")
+    s.inst(960, 330, "LT", "LVL", tag="DA_LEVEL")
     s.box("DA_LEVEL", 990, 300, 150, "DA level")
-    s.inst(960, 390, "LSLL", "LL")
+    s.inst(960, 390, "LSLL", "LL", tag="LOW_LOW_LEVEL")
     s.box("LOW_LOW_LEVEL", 990, 360, 150, "Low-low level")
     s.box("DA_PRESSURE", 630, 250, 130, "DA pressure")
     s.box("DA_TEMP", 780, 250, 130, "DA temperature")

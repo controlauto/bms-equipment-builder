@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0
+
+Unmapped points are hidden automatically on generated dashboards.
+
+- P&ID: a point that is not mapped no longer gets a value box with *Unmapped*, and its instrument bubble (TT, PDT, TSH…) and signal line are not drawn. Process equipment (pumps, fans, coils, dampers, valves) is still drawn. Unmapped points are no longer listed in the *Other points* strip either.
+- Monitoring tab: the *Unmapped* note is gone; only mapped points get a tile.
+- The Configuration tab still lists every template point, mapped or not, with *unmapped* marked, and P&ID reviews (panel, `dashboard_plan`, MCP) still report each unmapped point. Mapping a point and regenerating the dashboard shows it again.
+
 ## 1.14.1
 
 Text no longer spills out of value boxes and tiles, from phone to wide desktop.

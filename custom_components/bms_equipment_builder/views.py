@@ -503,11 +503,10 @@ def equipment_cards(record, template, drawing, source=None):
             "elements": overlay(drawing, bindings),
         },
     ]
-    tiles, unmapped, off_drawing = [], [], []
+    tiles, off_drawing = [], []
     for p in template["points"]:
         entity = bindings.get(p["tag"])
-        if not entity:
-            unmapped.append(p["label"])
+        if not entity:  # unmapped points are hidden; the Configuration page lists them
             continue
         short = drawing["anchors"].get(p["tag"], {}).get("label")
         tiles.append(point_tile(p, entity, short))
@@ -521,8 +520,6 @@ def equipment_cards(record, template, drawing, source=None):
         notes.append(
             "**Not placed on the drawing** (association not verified): " + ", ".join(off_drawing)
         )
-    if unmapped:
-        notes.append("**Unmapped**: " + ", ".join(unmapped))
     if notes:
         cards.append({"type": "markdown", "content": "\n\n".join(notes)})
     return cards
