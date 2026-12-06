@@ -217,6 +217,8 @@ async def test_dashboard_plan_reports_existing_paths(hass, setup, hass_ws_client
     assert plan["url_path"] == "bms-eq-hx-1" and plan["exists"] is False
     assert plan["create"]["require_admin"] is True and plan["views"] == [
         "overview",
+        "settings",
+        "trends",
         "configuration",
     ]
     assert plan["pid"]["review"]

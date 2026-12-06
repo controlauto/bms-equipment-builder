@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.16.0
+
+Complete equipment dashboards from the curated monitor entities of each record.
+
+Records already carry `monitor_entities` ({entity_id, label, category}) curated by the engineer. Generated dashboards now use them, placing each entity by what it is (domain, device class), then by its name; the category is a hint.
+
+- **Monitoring**: after the P&ID and the point tiles, *Active alarms* (shown only while a condition is on), *Status* and *More process values* (with 12 h trend lines). Controls never appear here.
+- **Alarms** tab (when the equipment has alarm conditions): conditions active now, all conditions, and a 72 h logbook of alarms and status. When the Settings option is on, the equipment's own action buttons (for example *Reset alarms*) are offered with a confirmation; they are found by the entity-ID prefix most of the equipment's entities share.
+- **Settings** tab, always present: template setpoints and commands, *Operator controls* (on/off and mode switches, selects, manual values, lead selection) and engineering groups (*Setpoints & reset*, *Valve & PID*, *Pumps & rotation*, *Fans & dampers*, *Enable & schedules*, *Sensors & transducers*), *Protected settings* and *Sensor diagnostics*. Read only unless the integration option *Settings tab in generated dashboards* is on (and the equipment is not locked). Limits, trips, alarm thresholds, interlocks, safeties and auto resets are protected: always read only. A control already shown as a template point is not repeated.
+- **Trends** tab: 24 h graphs grouped by unit (temperatures, valves/dampers/outputs, currents, pressures, speeds) and run/command states; with the new option *Grafana app panel*, a link to the Grafana app and the dashboard `bms-<equipment id>`.
+- Short names: the equipment name prefix is dropped from labels (*HX-1 Valve Kp* → *Valve Kp*).
+
 ## 1.15.0
 
 Unmapped points are hidden automatically on generated dashboards.

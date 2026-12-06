@@ -27,7 +27,8 @@
           "hx_capacity_band_f": "Capacity band below setpoint",
           "hx_overheat_band_f": "Overheat band above setpoint",
           "settings_views": "Settings tab in generated dashboards",
-          "locked_equipment": "Equipment locked (IDs, comma separated)"
+          "locked_equipment": "Equipment locked (IDs, comma separated)",
+          "grafana_panel": "Grafana app panel (for example a0d7b954_grafana)"
         },
         "data_description": {
           "stale_minutes": "An analog point with no new sample for this long is reported as stale.",

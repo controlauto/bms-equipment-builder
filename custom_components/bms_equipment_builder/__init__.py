@@ -845,6 +845,37 @@ async def ws_dashboard_preview(hass, connection, msg):
         _error(connection, msg, exc)
 
 
+def equipment_sections(hass, record, template):
+    """Live info and dashboard sections of one equipment's curated monitor entities.
+
+    The equipment's own buttons (for example an alarm reset) are added when their entity ID
+    shares the prefix most of its entities share; nothing else is discovered.
+    """
+    from . import extras
+
+    bound = {b["entity_id"] for b in record.get("bindings", {}).values() if b.get("entity_id")}
+    monitor = list(record.get("monitor_entities") or [])
+    listed = {m.get("entity_id") for m in monitor}
+    prefix = extras.entity_prefix(sorted(bound | {e for e in listed if e}))
+    if prefix:
+        for state in hass.states.async_all(("button", "input_button")):
+            if state.object_id.startswith(prefix) and state.entity_id not in listed:
+                monitor.append(
+                    {"entity_id": state.entity_id, "label": state.name, "category": "action"}
+                )
+    info = {}
+    for eid in bound | {m.get("entity_id") for m in monitor if m.get("entity_id")}:
+        state = hass.states.get(eid)
+        if state is not None:
+            info[eid] = {
+                "unit": state.attributes.get("unit_of_measurement"),
+                "device_class": state.attributes.get("device_class"),
+                "name": state.name,
+            }
+    sections = extras.classify({**record, "monitor_entities": monitor}, bound, info)
+    return info, sections
+
+
 def locked_equipment(options):
     """Equipment IDs the options list as locked (comma, space or newline separated)."""
     return {x for x in re.split(r"[\s,;]+", str(options.get("locked_equipment") or "")) if x}
@@ -857,10 +888,18 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         raise ValueError("Archived equipment")
     template = template_by_id(inv.catalog, record["template_id"])
     drawing, source = await _drawing(hass, record, template, set(accepted), generic=generic)
-    tabs = [views.equipment_view(record, template, drawing, source)]
-    if inv.options.get("settings_views"):
-        locked = record["id"] in locked_equipment(inv.options)
-        tabs.append(views.settings_view(record, template, drawing, locked))
+    info, sections = equipment_sections(hass, record, template)
+    operable = bool(inv.options.get("settings_views"))
+    locked = record["id"] in locked_equipment(inv.options)
+    tabs = [views.equipment_view(record, template, drawing, source, sections=sections)]
+    if sections["alarms"] or sections["actions"]:
+        tabs.append(views.alarms_view(record, sections, operable and not locked))
+    tabs.append(views.settings_view(record, template, drawing, locked, sections, operable))
+    tabs.append(
+        views.trends_view(
+            record, template, sections, info, inv.options.get("grafana_panel") or None
+        )
+    )
     tabs.append(views.configuration_view(record, template))
     config = {"views": tabs}
     return {

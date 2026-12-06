@@ -142,7 +142,7 @@ def test_settings_offer_boxes_and_toggles_for_writable_points():
     assert "sensor.ahu_1_sat" not in tiles  # feedback is not a setting
     assert "input_boolean.ahu_1_frz" not in tiles  # safety is never operable
     text = json.dumps(cards)
-    assert "Protected (never operable)" in text and "Freeze" in text
+    assert "Protected points (never operable)" in text and "Freeze" in text
     assert "slider" not in text
 
 

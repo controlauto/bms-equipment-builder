@@ -1,5 +1,7 @@
 """Single instance setup, plus options for the engineer-adjustable diagnostic thresholds."""
 
+import re
+
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -51,6 +53,9 @@ def thresholds_schema(current):
     fields[vol.Optional("locked_equipment", default=str(current.get("locked_equipment", "")))] = (
         selector.TextSelector(selector.TextSelectorConfig(multiline=False))
     )
+    fields[vol.Optional("grafana_panel", default=str(current.get("grafana_panel", "")))] = (
+        selector.TextSelector(selector.TextSelectorConfig(multiline=False))
+    )
     return vol.Schema(fields)
 
 
@@ -62,6 +67,8 @@ class ThresholdsOptionsFlow(config_entries.OptionsFlow):
             data = {key: int(value) for key, value in user_input.items() if key in OPTIONS}
             data["settings_views"] = bool(user_input.get("settings_views", False))
             data["locked_equipment"] = str(user_input.get("locked_equipment", "")).strip()[:500]
+            panel = str(user_input.get("grafana_panel", "")).strip().strip("/")[:120]
+            data["grafana_panel"] = panel if re.fullmatch(r"[a-z0-9_-]*", panel) else ""
             return self.async_create_entry(data=data)
         return self.async_show_form(
             step_id="init", data_schema=thresholds_schema(dict(self.config_entry.options))
