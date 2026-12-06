@@ -711,7 +711,7 @@ def system_overview(system, members):
             f"{escape(template['name'])}</text>"
             f'<text x="{x + 16}" y="{y + 72}" fill="#7d8fa1" font-size="12">Health</text>'
             + "".join(
-                f'<text x="{x + 16}" y="{y + 96 + 26 * k}" fill="#7d8fa1" font-size="12">'
+                f'<text x="{x + 16}" y="{y + 96 + 26 * k}" fill="#7d8fa1" font-size="11">'
                 f"{escape(label)}</text>"
                 for k, (label, _tag) in enumerate(values[record["id"]])
             )
@@ -824,7 +824,8 @@ def key_points(record, template, limit=4):
     out = []
     for tag in order:
         if tag in bound and len(out) < limit:
-            out.append((by_tag[tag]["label"][:24], tag))
+            label = by_tag[tag]["label"]
+            out.append((label if len(label) <= 32 else label[:31] + "…", tag))
     return out
 
 
@@ -889,7 +890,9 @@ def system_config(system, members, drawings, health, url_path):
             elements.append(_label(entity, x + 70, y + 68, w, h))
         bound = bindings_of(record, template)
         for k, (_label_text, tag) in enumerate(over["values"][record["id"]]):
-            elements.append(_label(bound[tag], x + 150, y + 92 + 26 * k, w, h))
+            elements.append(
+                _label(bound[tag], x + over["box"][0] - 16, y + 92 + 26 * k, w, h, "end")
+            )
         elements.append(
             {
                 "type": "icon",

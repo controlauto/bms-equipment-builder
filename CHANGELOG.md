@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.1
+
+- System views: value labels inside equipment boxes are no longer cut to 24 characters (two different points could show the same label, such as a temperature and its setpoint); values are right-aligned in the box.
+
 ## 1.13.0
 
 Moving flow on generated P&IDs and live values on system views. Dashboards stay monitoring only.
