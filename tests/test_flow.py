@@ -3,6 +3,8 @@
 import json
 import re
 
+from screens import desktop
+
 from custom_components.bms_equipment_builder import art, pid, views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 from custom_components.bms_equipment_builder.systems import clean_system
@@ -70,7 +72,7 @@ def test_flow_layer_is_a_full_size_animated_svg_without_script():
 def test_flow_layers_sit_under_values_and_status_looks():
     r = rec("hx_1", "hx_steam", "PUMP_A_PROOF", "SWT")
     t = TEMPLATES["hx_steam"]
-    elements = views.overlay(views.generic_drawing(r, t), views.bindings_of(r, t))
+    elements = desktop(views.overlay(views.generic_drawing(r, t), views.bindings_of(r, t)))
     kinds = [
         "flow"
         if e["type"] == "conditional" and e["elements"][0]["style"].get("width") == "100%"
@@ -156,7 +158,7 @@ def system_config():
 def test_system_boxes_show_live_values_and_names():
     config = system_config()
     overview = config["views"][0]["cards"][0]["cards"]
-    labels = [e["entity"] for e in overview[1]["elements"] if e["type"] == "state-label"]
+    labels = [e["entity"] for e in desktop(overview[1]["elements"]) if e["type"] == "state-label"]
     assert "sensor.hx_1_swt" in labels and "sensor.ahu_1_sat" in labels
     text = overview[0]["content"]
     assert "HX One · Secondary supply → AHU One · Heating coil supply (Hot water)" in text
@@ -176,7 +178,7 @@ def test_system_value_labels_are_distinct():
 
 def test_system_connection_moves_with_the_pumps_of_its_loop():
     overview = system_config()["views"][0]["cards"][0]["cards"][1]
-    layers = [e for e in overview["elements"] if e["type"] == "conditional"]
+    layers = [e for e in desktop(overview["elements"]) if e["type"] == "conditional"]
     assert len(layers) == 1
     cond = layers[0]["conditions"][0]
     assert cond["condition"] == "or"

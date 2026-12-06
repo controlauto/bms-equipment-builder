@@ -7,6 +7,8 @@ import xml.dom.minidom
 
 import pytest
 
+from screens import desktop
+
 from custom_components.bms_equipment_builder import views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 from custom_components.bms_equipment_builder.model import template_by_id
@@ -103,7 +105,7 @@ def test_steam_hx_acceptance():
     cards = views.equipment_view(r, t, drawing)["cards"][0]["cards"]
     kinds = [c["type"] for c in cards]
     assert "history-graph" not in kinds  # compact tile trends instead of large graphs
-    assert kinds.index("picture-elements") < kinds.index("grid")
+    assert kinds.index("picture-elements") < kinds.index("conditional")
 
 
 def test_only_command_mapped_shows_only_command():
@@ -111,7 +113,9 @@ def test_only_command_mapped_shows_only_command():
     r = rec(t["id"], "VALVE_CMD")
     drawing = views.generic_drawing(r, t)
     labels = [
-        e for e in views.overlay(drawing, views.bindings_of(r, t)) if e["type"] == "state-label"
+        e
+        for e in desktop(views.overlay(drawing, views.bindings_of(r, t)))
+        if e["type"] == "state-label"
     ]
     assert [e["entity"] for e in labels] == ["sensor.unit_1_valve_cmd"]
     box = drawing["svg"].split('data-tag="VALVE_FB"')[1].split("</g>")[0]
@@ -121,10 +125,14 @@ def test_only_command_mapped_shows_only_command():
 def test_pump_without_run_proof_is_never_shown_running():
     t = tpl("hx_steam")
     only_cmd = rec(t["id"], "PUMP_A_CMD")
-    elements = views.overlay(views.generic_drawing(only_cmd, t), views.bindings_of(only_cmd, t))
+    elements = desktop(
+        views.overlay(views.generic_drawing(only_cmd, t), views.bindings_of(only_cmd, t))
+    )
     assert not [e for e in elements if e["type"] == "conditional"]
     with_proof = rec(t["id"], "PUMP_A_CMD", "PUMP_A_PROOF")
-    elements = views.overlay(views.generic_drawing(with_proof, t), views.bindings_of(with_proof, t))
+    elements = desktop(
+        views.overlay(views.generic_drawing(with_proof, t), views.bindings_of(with_proof, t))
+    )
     conditional = [e for e in elements if e["type"] == "conditional"]
     flows = [e for e in conditional if e["elements"][0]["style"].get("width") == "100%"]
     running = [e for e in conditional if e not in flows]
@@ -151,7 +159,9 @@ def test_unmapped_unavailable_and_zero_stay_distinct():
     other = drawing["svg"].split('data-tag="PRESSURE"')[1].split("</g>")[0]
     assert "Unmapped" in other
     labels = [
-        e for e in views.overlay(drawing, views.bindings_of(r, t)) if e["type"] == "state-label"
+        e
+        for e in desktop(views.overlay(drawing, views.bindings_of(r, t)))
+        if e["type"] == "state-label"
     ]
     assert [e["entity"] for e in labels] == ["sensor.unit_1_p1_amps"]  # HA renders 0 / Unavailable
 
@@ -166,7 +176,7 @@ def test_views_are_monitoring_only(template):
         assert word not in text
     for action in all_actions(view):
         assert action["action"] in ("none", "more-info")
-    for el in json.loads(text)["cards"][0]["cards"][1]["elements"]:
+    for el in desktop(json.loads(text)["cards"][0]["cards"][1]["elements"]):
         if el.get("entity", "").startswith("switch."):
             assert el["tap_action"] == {"action": "none"}
 
@@ -187,7 +197,7 @@ def _decode(uri):
 def test_running_and_fault_looks_come_only_from_proof_and_fault():
     t = tpl("pump_duplex")
     r = rec(t["id"], "P1_CMD", "P1_PROOF", "P1_FAULT", "P2_CMD")
-    elements = views.overlay(views.generic_drawing(r, t), views.bindings_of(r, t))
+    elements = desktop(views.overlay(views.generic_drawing(r, t), views.bindings_of(r, t)))
     looks = [e for e in elements if e["type"] == "conditional"]
     assert [c["conditions"][0]["entity"] for c in looks] == [
         "sensor.unit_1_p1_proof",

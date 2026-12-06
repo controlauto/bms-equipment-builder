@@ -1,5 +1,7 @@
 """1.10.0: reuse of an existing local drawing (synthetic drawing and dashboard)."""
 
+from screens import desktop
+
 from custom_components.bms_equipment_builder import views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 from custom_components.bms_equipment_builder.model import template_by_id
@@ -113,7 +115,7 @@ def test_reuse_places_only_verified_points():
     assert a["RWT"]["status"] == "unplaced"  # rotated: position not certain
     assert a["WATER_DP"]["status"] == "unplaced"  # element not in the drawing
     assert a["OAT"]["status"] == "unplaced"  # never referenced by the view
-    elements = views.overlay(d, views.bindings_of(record(), HX))
+    elements = desktop(views.overlay(d, views.bindings_of(record(), HX)))
     assert {e["entity"] for e in elements} == {"sensor.hx9_swt", "sensor.hx9_valve"}
     assert d["source"] == {"link": "/lovelace/hx-9", "title": "HX-9"}
 
@@ -129,7 +131,7 @@ def test_points_sharing_an_element_are_stacked():
 def test_candidate_is_placed_once_accepted():
     d = views.reuse_drawing(source(), SVG, None, record(), HX, accepted={"PUMP_A_PROOF"})
     assert d["anchors"]["PUMP_A_PROOF"]["status"] == "accepted"
-    elements = views.overlay(d, views.bindings_of(record(), HX))
+    elements = desktop(views.overlay(d, views.bindings_of(record(), HX)))
     assert "binary_sensor.hx9_pa_run" in {e["entity"] for e in elements}
 
 
