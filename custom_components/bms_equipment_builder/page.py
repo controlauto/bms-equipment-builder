@@ -987,22 +987,40 @@ def _value_card(eid, label, icon_color, show_state=True):
     }
 
 
-def _step_js(eid, sign):
-    op = "-" if sign < 0 else "+"
-    bound, fn = ("min", "Math.max") if sign < 0 else ("max", "Math.min")
-    return (
-        f"[[[ const s = states['{eid}']; const st = parseFloat(s.attributes.step) || 1; "
-        f"const v = +(parseFloat(s.state) {op} st).toFixed(6); const b = parseFloat(s.attributes.{bound}); "
-        f"return Number.isNaN(b) ? v : {fn}(b, v); ]]]"
-    )
+# Steppers accumulate presses in the browser and send ONE set_value after a short pause.
+# Controllers that write slowly (a Modbus struct write + read-back takes ~3-4 s) used to
+# get one write per press, each computed from the not-yet-updated state: fast presses
+# did not add up and queued writes landed late, so the value "jumped back".
+STEP_JS = (
+    "[[[ const id = %s, sign = %d, dom = %s; const s = states[id]; if (!s) return; "
+    "const P = (window.__bmsStep = window.__bmsStep || {}); const p = P[id]; "
+    "const st = parseFloat(s.attributes.step) || 1; "
+    "const base = (p && Date.now() - p.t < 20000) ? p.v : parseFloat(s.state); "
+    "if (Number.isNaN(base)) return; let v = +(base + sign * st).toFixed(6); "
+    "const lo = parseFloat(s.attributes.min), hi = parseFloat(s.attributes.max); "
+    "if (!Number.isNaN(lo)) v = Math.max(lo, v); if (!Number.isNaN(hi)) v = Math.min(hi, v); "
+    "if (p) clearTimeout(p.h); "
+    "const u = s.attributes.unit_of_measurement ? ' ' + s.attributes.unit_of_measurement : ''; "
+    "const name = s.attributes.friendly_name || id; "
+    "const say = (m) => this.dispatchEvent(new CustomEvent('hass-notification', "
+    "{detail: {message: m}, bubbles: true, composed: true})); "
+    "const e = {v: v, t: Date.now()}; "
+    "e.h = setTimeout(() => { e.t = Date.now(); "
+    "hass.callService(dom, 'set_value', {entity_id: id, value: v})"
+    ".then(() => say(name + ' \u2192 ' + v + u + ' sent'))"
+    ".catch((err) => { delete P[id]; say(name + ': ' + ((err && err.message) || 'write failed')); }); "
+    "}, %d); "
+    "P[id] = e; say(name + ' \u2192 ' + v + u + ' (sending\u2026)'); ]]]"
+)
+STEP_DEBOUNCE_MS = 1200
 
 
 def _stepper(eid, sign, color):
     domain = eid.split(".", 1)[0]
     action = {
-        "action": "call-service",
-        "service": f"{domain}.set_value",
-        "service_data": {"entity_id": eid, "value": _step_js(eid, sign)},
+        "action": "javascript",
+        "javascript": STEP_JS
+        % (json.dumps(eid), -1 if sign < 0 else 1, json.dumps(domain), STEP_DEBOUNCE_MS),
     }
     return {
         "type": "custom:button-card",
@@ -1010,7 +1028,6 @@ def _stepper(eid, sign, color):
         "show_name": False,
         "show_state": False,
         "tap_action": action,
-        "hold_action": action,
         "styles": {
             "card": _style(
                 border_radius="12px",
