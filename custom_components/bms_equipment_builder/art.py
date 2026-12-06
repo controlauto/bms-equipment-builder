@@ -49,6 +49,7 @@ ART_CSS = """
 .art.run .led{fill:#34d399}.art.run .eye{stroke:#34d399}.art.run .ring{stroke:#34d399}
 .art.fault .cast,.art.fault .motor,.art.fault .stack{stroke:#f87171}.art.fault .blade,.art.fault .prop{fill:#7f1d1d}
 .art.fault .led{fill:#f87171}.art.fault .ring{stroke:#f87171}
+@keyframes bk{50%{opacity:.25}}.art.fault .led,.art.fault .cast,.art.fault .motor{animation:bk 1s infinite}
 """
 
 # Local bounding boxes (x0, y0, x1, y1) of each symbol before scaling/mirroring.
@@ -59,12 +60,21 @@ BOXES = {
 }
 
 
+def _spin(seconds):
+    """Rotation about the local origin (the wheel centre), only in the run look."""
+    return (
+        '<animateTransform attributeName="transform" type="rotate" from="0" to="360" '
+        f'dur="{seconds}s" repeatCount="indefinite"/>'
+    )
+
+
 def _bolts(points, r=1.4):
     return "".join(f'<circle class="bolt" cx="{x}" cy="{y}" r="{r}"/>' for x, y in points)
 
 
-def pump_body():
-    """End-suction pump on a baseplate; origin = volute centre, suction left, discharge up."""
+def pump_body(spin=False):
+    """End-suction pump on a baseplate; origin = volute centre, suction left, discharge up.
+    ``spin`` turns the impeller (run look only)."""
     blades = "".join(
         f'<path class="blade" transform="rotate({a})" d="M2 -4 Q4 -11 -2 -16 L1.5 -17 Q8.5 -11 6 -3 Z"/>'
         for a in range(0, 360, 51)
@@ -88,9 +98,11 @@ def pump_body():
         'C30 18 17 30 0 30 C-13 30 -23 21 -24 8 Z"/>'
         '<path class="hi" d="M-16 -20 C-8 -27 10 -27 19 -19"/>'
         '<rect class="base" x="-14" y="27" width="28" height="5" rx="1"/>'
-        '<circle class="eye" r="18"/><g>'
+        '<circle class="eye" r="18"/><g class="rotor">'
         + blades
-        + '<circle class="hub" r="4.2"/></g>'
+        + '<circle class="hub" r="4.2"/>'
+        + (_spin(0.7) if spin else "")
+        + "</g>"
         # bearing frame, coupling guard
         + '<path class="frame" d="M28 -11 H58 V11 H28 Z"/>'
         '<rect class="base" x="37" y="11" width="13" height="21" rx="1"/>'
@@ -112,8 +124,9 @@ def pump_body():
     )
 
 
-def fan_body():
-    """Centrifugal fan with scroll housing, belt drive and spring isolators; origin = wheel."""
+def fan_body(spin=False):
+    """Centrifugal fan with scroll housing, belt drive and spring isolators; origin = wheel.
+    ``spin`` turns the wheel (run look only)."""
     blades = "".join(
         f'<path class="blade" transform="rotate({a})" d="M4 -10 C7 -17 6 -24 1 -29 L5 -30 '
         f'C11 -24 12 -16 8 -9 Z"/>'
@@ -141,21 +154,34 @@ def fan_body():
         '<path class="hi" d="M-40 -51 Q-2 -68 31 -41"/>'
         '<path class="base" d="M-42 46 V64 M32 44 V64" stroke="#6f8899" stroke-width="3"/>'
         '<circle class="ring" r="45"/><circle class="eye" r="35"/>'
-        '<circle class="shroud" r="31"/><g>' + blades + '<circle class="hub" r="9"/>'
-        '<circle class="bolt" r="3.4"/></g>'
+        '<circle class="shroud" r="31"/><g class="rotor">'
+        + blades
+        + '<circle class="hub" r="9"/><circle class="bolt" r="3.4"/>'
+        + (_spin(1.1) if spin else "")
+        + "</g>"
         + _bolts(
             [(42, 0), (30, 30), (0, 42), (-30, 30), (-42, 0), (-30, -30), (0, -42), (30, -30)], 1.8
         )
     )
 
 
-def axial_body():
-    """Cooling-tower fan: fan stack with propeller, hub and gear drive; origin = hub."""
+def axial_body(spin=False):
+    """Cooling-tower fan: fan stack with propeller, hub and gear drive; origin = hub.
+    ``spin`` sweeps the propeller seen from the side (run look only)."""
+    sweep = (
+        '<animateTransform attributeName="transform" type="scale" values="1 1;0.12 1;1 1" '
+        'dur="0.45s" repeatCount="indefinite"/>'
+        if spin
+        else ""
+    )
     return (
         '<path class="stack" d="M-70 30 L-62 -22 H62 L70 30 Z"/>'
         '<ellipse class="shroud" cx="0" cy="-22" rx="62" ry="9"/>'
+        '<g class="rotor">'
         '<path class="prop" d="M0 -26 C-18 -40 -52 -38 -60 -30 C-48 -24 -18 -22 0 -26 Z"/>'
         '<path class="prop" d="M0 -26 C18 -40 52 -38 60 -30 C48 -24 18 -22 0 -26 Z"/>'
+        + sweep
+        + "</g>"
         '<circle class="hub" cx="0" cy="-26" r="7"/>'
         '<rect class="motor" x="-14" y="-12" width="28" height="22" rx="4"/>'
         '<rect class="tbox" x="-6" y="-56" width="12" height="9" rx="2"/>'
@@ -178,7 +204,7 @@ def symbol_overlay(kind, state, scale=1.0, mirror=False):
     if mirror:
         x0, x1 = -x1, -x0
     w, h = (x1 - x0) * scale, (y1 - y0) * scale
-    body = {"pump": pump_body, "fan": fan_body, "axial": axial_body}[kind]()
+    body = {"pump": pump_body, "fan": fan_body, "axial": axial_body}[kind](spin=state == "run")
     # viewBox from 0,0 with the symbol translated inside: renderers agree on this form.
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.1f}" height="{h:.1f}" '

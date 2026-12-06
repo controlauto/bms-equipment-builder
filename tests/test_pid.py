@@ -102,7 +102,8 @@ def test_steam_hx_acceptance():
     assert syms["pump_a"]["proof"] == "PUMP_A_PROOF" and syms["pump_b"]["proof"] == "PUMP_B_PROOF"
     cards = views.equipment_view(r, t, drawing)["cards"][0]["cards"]
     kinds = [c["type"] for c in cards]
-    assert kinds.index("picture-elements") < kinds.index("history-graph")
+    assert "history-graph" not in kinds  # compact tile trends instead of large graphs
+    assert kinds.index("picture-elements") < kinds.index("grid")
 
 
 def test_only_command_mapped_shows_only_command():

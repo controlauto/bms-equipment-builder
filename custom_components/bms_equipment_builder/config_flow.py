@@ -45,17 +45,24 @@ def thresholds_schema(current):
         fields[vol.Required(key, default=value)] = selector.NumberSelector(
             selector.NumberSelectorConfig(**config)
         )
+    fields[vol.Required("settings_views", default=bool(current.get("settings_views", False)))] = (
+        selector.BooleanSelector()
+    )
+    fields[vol.Optional("locked_equipment", default=str(current.get("locked_equipment", "")))] = (
+        selector.TextSelector(selector.TextSelectorConfig(multiline=False))
+    )
     return vol.Schema(fields)
 
 
 class ThresholdsOptionsFlow(config_entries.OptionsFlow):
-    """Diagnostic thresholds. They only change review findings; nothing is commanded."""
+    """Diagnostic thresholds, plus the opt-in Settings tab of generated dashboards."""
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:
-            return self.async_create_entry(
-                data={key: int(value) for key, value in user_input.items() if key in OPTIONS}
-            )
+            data = {key: int(value) for key, value in user_input.items() if key in OPTIONS}
+            data["settings_views"] = bool(user_input.get("settings_views", False))
+            data["locked_equipment"] = str(user_input.get("locked_equipment", "")).strip()[:500]
+            return self.async_create_entry(data=data)
         return self.async_show_form(
             step_id="init", data_schema=thresholds_schema(dict(self.config_entry.options))
         )

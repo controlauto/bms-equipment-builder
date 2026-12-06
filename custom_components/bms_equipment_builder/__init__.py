@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import copy
 import logging
 from pathlib import Path
@@ -37,7 +38,7 @@ from .model import (
 )
 from . import admin, views
 from .systems import clean_system, composition
-from .wizard import dashboard_config, monitoring_sheet, suggestions, template_sheet
+from .wizard import monitoring_sheet, suggestions, template_sheet
 
 DOMAIN = "bms_equipment_builder"
 PANEL = "bms-equipment-builder"
@@ -71,6 +72,7 @@ class Inventory:
         self.history = {}
         self.listeners = []
         self.limits = resolve_limits()
+        self.options = {}
         self.lock = asyncio.Lock()
 
     @callback
@@ -397,6 +399,7 @@ async def async_setup_entry(hass, entry):
             data["catalog"] = catalog
     inventory.sync_repair()
     inventory.limits = resolve_limits(entry.options)
+    inventory.options = dict(entry.options)
     coordinator = BuilderCoordinator(hass, entry, inventory, _live_context)
     await coordinator.async_refresh()
     data["coordinator"] = coordinator
@@ -420,6 +423,7 @@ async def async_setup_entry(hass, entry):
     async def options_updated(hass, entry):
         """New diagnostic thresholds apply at once, without reloading the integration."""
         inventory.limits = resolve_limits(entry.options)
+        inventory.options = dict(entry.options)
         coordinator.thresholds_changed()
 
     entry.async_on_unload(entry.add_update_listener(options_updated))
@@ -841,6 +845,11 @@ async def ws_dashboard_preview(hass, connection, msg):
         _error(connection, msg, exc)
 
 
+def locked_equipment(options):
+    """Equipment IDs the options list as locked (comma, space or newline separated)."""
+    return {x for x in re.split(r"[\s,;]+", str(options.get("locked_equipment") or "")) if x}
+
+
 async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=False):
     """url_path, title, config and P&ID review of one equipment's monitoring dashboard."""
     record = inv.get(equipment_id)
@@ -848,13 +857,12 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         raise ValueError("Archived equipment")
     template = template_by_id(inv.catalog, record["template_id"])
     drawing, source = await _drawing(hass, record, template, set(accepted), generic=generic)
-    reference = dashboard_config(record, template)["views"][0]
-    config = {
-        "views": [
-            views.equipment_view(record, template, drawing, source),
-            {**reference, "title": "Reference", "path": "reference", "icon": "mdi:book"},
-        ]
-    }
+    tabs = [views.equipment_view(record, template, drawing, source)]
+    if inv.options.get("settings_views"):
+        locked = record["id"] in locked_equipment(inv.options)
+        tabs.append(views.settings_view(record, template, drawing, locked))
+    tabs.append(views.configuration_view(record, template))
+    config = {"views": tabs}
     return {
         "url_path": "bms-eq-" + record["id"].replace("_", "-"),
         "title": record["name"],

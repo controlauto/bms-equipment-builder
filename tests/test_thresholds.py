@@ -153,11 +153,18 @@ async def test_options_flow_updates_thresholds(hass):
 
         result = await hass.config_entries.options.async_init(entry.entry_id)
         assert result["type"] is FlowResultType.FORM
-        assert set(result["data_schema"].schema) == set(OPTIONS)
+        assert set(result["data_schema"].schema) == set(OPTIONS) | {
+            "settings_views",
+            "locked_equipment",
+        }
         values = {key: default for key, (default, *_rest) in OPTIONS.items()}
         values["stale_minutes"] = 15
+        values["settings_views"] = True
+        values["locked_equipment"] = " hx_1, ahu_2 "
         result = await hass.config_entries.options.async_configure(result["flow_id"], values)
         await hass.async_block_till_done()
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert entry.options["stale_minutes"] == 15
         assert inventory.limits["stale_s"] == 900
+        assert inventory.options["settings_views"] is True
+        assert inventory.options["locked_equipment"] == "hx_1, ahu_2"
