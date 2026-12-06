@@ -67,6 +67,8 @@ class Sheet:
         self.anchors = {}
         self.symbols = {}
         self.media = set()
+        self.flows = {}
+        self.occluders = []  # symbol areas the flow passes behind
 
     def has(self, *tags):
         return any(t in self.points for t in tags)
@@ -78,9 +80,13 @@ class Sheet:
     def text(self, x, y, value, cls="lbl", anchor="start"):
         self.add(f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{_e(value)}</text>')
 
-    def pipe(self, d, medium, arrow_at=None):
+    def pipe(self, d, medium, arrow_at=None, flow=None):
+        """A pipe or duct drawn in flow direction. ``flow`` names the group that animates it."""
         m = MEDIA[medium]
         self.media.add(medium)
+        if flow:
+            self.flows.setdefault(flow, {"paths": [], "proofs": [], "open": []})
+            self.flows[flow]["paths"].append((d, medium))
         dash = f' stroke-dasharray="{m["dash"]}"' if m["dash"] else ""
         self.add(
             f'<path class="pipe {medium}" d="{d}" fill="none" stroke="{m["color"]}" '
@@ -90,6 +96,19 @@ class Sheet:
             x, y, direction = arrow_at
             glyph = {"r": "→", "l": "←", "u": "↑", "d": "↓"}[direction]
             self.text(x, y, glyph, "flowarr", "middle")
+
+    def flow_when(self, group, proofs=(), opening=()):
+        """When a flow group animates: any of ``proofs`` on (run proofs), or else the first
+        mapped of ``opening`` above zero (valve position feedback before its command).
+
+        Only points of the template are kept; the dashboard drops the ones that are unmapped,
+        so a flow is never drawn from a guess."""
+        flow = self.flows.setdefault(group, {"paths": [], "proofs": [], "open": []})
+        flow["proofs"] = [t for t in proofs if t in self.points]
+        flow["open"] = [t for t in opening if t in self.points]
+
+    def occlude(self, x0, y0, x1, y1):
+        self.occluders.append((x0, y0, x1, y1))
 
     def signal(self, x1, y1, x2, y2):
         self.add(f'<path class="sig" d="M{x1} {y1} L{x2} {y2}"/>')
@@ -102,6 +121,7 @@ class Sheet:
             f'<text class="itag" x="{x}" y="{y - 5}">{_e(code)}</text>'
             f'<text class="inum" x="{x}" y="{y + 15}">{_e(num)}</text></g>'
         )
+        self.occlude(x - 22, y - 22, x + 22, y + 22)
 
     def box(self, tag, x, y, w=156, label=None):
         """Value box for one template point; skipped when the template has no such point."""
@@ -144,6 +164,7 @@ class Sheet:
             stem = f'<line class="stem" x1="{x}" y1="{y}" x2="{x}" y2="{y - 30}"/>'
             act = f'<path class="act" d="M{x - 16} {y - 30} A16 16 0 0 1 {x + 16} {y - 30} Z"/>'
         self.add(f'<g class="valve">{body}{stem}{act}</g>')
+        self.occlude(x - 16, y - 16, x + 16, y + 16)
         if name:
             self.text(x + (52 if vertical else 24), y - (0 if vertical else 34), name, "etag")
 
@@ -154,6 +175,7 @@ class Sheet:
             f'<g class="cv"{rot}><path class="cvf" d="M{x - 13} {y - 10} L{x} {y} L{x - 13} {y + 10} Z"/>'
             f'<path d="M{x + 13} {y - 10} L{x} {y} L{x + 13} {y + 10} Z"/></g>'
         )
+        self.occlude(x - 13, y - 13, x + 13, y + 13)
 
     def gate_valve(self, x, y, vertical=False):
         if vertical:
@@ -163,16 +185,22 @@ class Sheet:
             body = f"M{x - 12} {y - 10} L{x + 12} {y + 10} V{y - 10} L{x - 12} {y + 10} Z"
             stem = f'<line x1="{x}" y1="{y}" x2="{x}" y2="{y - 18}"/><line x1="{x - 8}" y1="{y - 18}" x2="{x + 8}" y2="{y - 18}"/>'
         self.add(f'<g class="cv"><path d="{body}"/>{stem}</g>')
+        self.occlude(x - 12, y - 12, x + 12, y + 12)
 
     def trap(self, x, y):
         self.add(
             f'<g class="trap"><rect x="{x - 14}" y="{y - 14}" width="28" height="28" rx="3"/>'
             f'<text x="{x}" y="{y + 5}">T</text></g>'
         )
+        self.occlude(x - 14, y - 14, x + 14, y + 14)
 
     def _machine(self, kind, x, y, key, name, cmd, proof, fault, scale, mirror, label_dy):
         body = {"pump": art.pump_body, "fan": art.fan_body, "axial": art.axial_body}[kind]()
         self.add(art.place(body, x, y, scale, mirror, "idle", key))
+        x0, y0, x1, y1 = art.BOXES[kind]
+        if mirror:
+            x0, x1 = -x1, -x0
+        self.occlude(x + x0 * scale, y + y0 * scale, x + x1 * scale, y + y1 * scale)
         if name:
             self.text(x, y + label_dy, name, "ptag", "middle")
         self.symbols[key] = {
@@ -208,6 +236,7 @@ class Sheet:
             f'<g class="coil {kind}"><rect x="{x - 16}" y="{y - 32}" width="32" height="64" rx="3" '
             f'stroke="{color}"/><path d="M{x} {y - 32} {zig}" stroke="{color}"/></g>'
         )
+        self.occlude(x - 16, y - 32, x + 16, y + 32)
         self.text(x, y + 50, name, "ctag", "middle")
 
     def damper(self, x, y, name, vertical=False):
@@ -225,6 +254,7 @@ class Sheet:
             f'<g class="damper"><rect x="{x - 22}" y="{y - 24}" width="44" height="48" rx="3"/>'
             f"{blades}</g>"
         )
+        self.occlude(x - 22, y - 24, x + 22, y + 24)
         if name:
             self.text(x, y - 32, name, "ctag", "middle")
 
@@ -234,6 +264,7 @@ class Sheet:
             f'<g class="filt"><rect x="{x - 14}" y="{y - 30}" width="28" height="60" rx="3"/>'
             f'<path d="M{x} {y - 30} {pleat}"/></g>'
         )
+        self.occlude(x - 14, y - 30, x + 14, y + 30)
         self.text(x, y + 48, "Filter", "ctag", "middle")
 
     def vessel(self, x, y, w, h, name, cls="vessel", rx=None):
@@ -348,7 +379,7 @@ def _hx(s):
     s.text(700, 436, "Heat exchanger", "etag", "start")
     # Primary supply through the control valve into the top shell nozzle
     sx, sy = nz["shell_in"]
-    s.pipe(f"M1170 110 H{sx} V{sy}", primary, (1000, 98, "l"))
+    s.pipe(f"M1170 110 H{sx} V{sy}", primary, (1000, 98, "l"), flow="primary")
     s.text(
         1170,
         96,
@@ -363,29 +394,34 @@ def _hx(s):
     # Primary leaving the bottom shell nozzle: condensate through a trap, or primary return
     bx, by = nz["shell_out"]
     if steam:
-        s.pipe(f"M{bx} {by} V560 H40", "condensate", (70, 548, "l"))
+        s.pipe(f"M{bx} {by} V560 H40", "condensate", (70, 548, "l"), flow="primary")
         s.trap(bx, 500)
         s.text(40, 576, "Condensate return", "lbl")
     else:
-        s.pipe(f"M{bx} {by} V560 H40", primary, (70, 548, "l"))
+        s.pipe(f"M{bx} {by} V560 H40", primary, (70, 548, "l"), flow="primary")
         s.text(40, 576, "Primary water return" if water else "Primary return", "lbl")
     # Secondary loop: return header, two pumps in parallel, discharge header into the tubes
     tx, ty = nz["tube_in"]
-    s.pipe("M40 300 H190", "water", (150, 322, "r"))
+    s.pipe("M40 300 H190", "water", (150, 322, "r"), flow="loop")
     s.text(40, 284, "Return from building", "lbl")
     pa = s.pump(300, 220, "pump_a", "", "PUMP_A_CMD", "PUMP_A_PROOF")
     pb = s.pump(300, 430, "pump_b", "", "PUMP_B_CMD", "PUMP_B_PROOF")
     s.text(258, 285, "P-A", "ptag")
     s.text(258, 495, "P-B", "ptag")
-    for p in (pa, pb):
+    for p, group in ((pa, "pump_a"), (pb, "pump_b")):
         sx_, sy_ = p["suction"]
         dx, dy = p["discharge"]
-        s.pipe(f"M190 300 V{sy_} H{sx_}", "water")
-        s.pipe(f"M{dx} {dy} V{dy - 18} H500 V{ty} H{tx}", "water")
+        s.pipe(f"M190 300 V{sy_} H{sx_}", "water", flow=group)
+        s.pipe(f"M{dx} {dy} V{dy - 18} H500 V{ty} H{tx}", "water", flow=group)
         s.gate_valve(228, sy_)
         s.check_valve(420, dy - 18)
     ox, oy = nz["tube_out"]
-    s.pipe(f"M{ox} {oy} H1170", "water", (1160, 288, "r"))
+    s.pipe(f"M{ox} {oy} H1170", "water", (1160, 288, "r"), flow="loop")
+    # Water moves only while a pump proves; the primary only while the valve is open.
+    s.flow_when("pump_a", proofs=("PUMP_A_PROOF",))
+    s.flow_when("pump_b", proofs=("PUMP_B_PROOF",))
+    s.flow_when("loop", proofs=("PUMP_A_PROOF", "PUMP_B_PROOF"))
+    s.flow_when("primary", opening=("VALVE_FB", "VALVE_CMD"))
     s.text(1170, 330, "Supply to building", "lbl", "end")
     s.box("PUMP_A_CMD", 150, 96, 130, "Pump A command")
     s.box("PUMP_A_PROOF", 286, 96, 130, "Pump A run proof")
@@ -415,9 +451,12 @@ def _ahu(s):
     heat = s.has("HTG_VALVE_CMD")
     cool = s.has("CLG_VALVE_CMD")
     s.add('<rect class="casingbox" x="250" y="210" width="760" height="200" rx="12"/>')
-    s.pipe("M40 340 H1170", "air", (1150, 318, "r"))
-    s.pipe("M1170 120 H330 V340", "air", (1150, 162, "l"))
-    s.pipe("M330 120 H40", "air", (60, 162, "l"))
+    s.pipe("M40 340 H1170", "air", (1150, 318, "r"), flow="supply_air")
+    s.pipe("M1170 120 H330 V340", "air", (1150, 162, "l"), flow="return_air")
+    s.pipe("M330 120 H40", "air", (60, 162, "l"), flow="return_air")
+    # Air moves only while a fan proves (the supply fan also pulls return air).
+    s.flow_when("supply_air", proofs=("SF_PROOF",))
+    s.flow_when("return_air", proofs=("RF_PROOF", "SF_PROOF"))
     s.text(40, 384, "Outdoor air", "lbl")
     s.text(90, 166, "Exhaust air", "lbl")
     s.text(1120, 166, "Return air", "lbl", "end")
@@ -437,16 +476,23 @@ def _ahu(s):
     s.signal(500, 428, 500, 357)
     s.box("MAT", 504, 490, 140, "Mixed air")
     x = 580
-    for present, kind, tag, name, short in (
-        (heat, "heat", "HTG_VALVE_CMD", "Heating coil", "HV"),
-        (cool, "cool", "CLG_VALVE_CMD", "Cooling coil", "CHV"),
+    for present, kind, tag, name, short, medium, sup, ret in (
+        (heat, "heat", "HTG_VALVE_CMD", "Heating coil", "HV", "hot_water", "HWS", "HWR"),
+        (cool, "cool", "CLG_VALVE_CMD", "Cooling coil", "CHV", "chilled_water", "CHWS", "CHWR"),
     ):
         if not present:
             continue
+        # Coil water: supply down through the control valve into the coil, return below it.
+        group = f"{kind}_water"
+        s.pipe(f"M{x} 214 V308", medium, flow=group)
+        s.pipe(f"M{x - 16} 366 H{x - 50} V432", medium, flow=group)
+        s.text(x - 10, 226, sup, "lbl", "end")
+        s.text(x - 42, 436, ret, "lbl")
         s.coil(x, 340, kind, name)
-        s.valve(x, 252, name="")
-        s.text(x + 22, 238, short, "ctag")
+        s.valve(x, 252, vertical=True, name="")
+        s.text(x + 52, 257, short, "ctag")
         s.box(tag, x - 60, 150, 124, "Heating valve cmd" if kind == "heat" else "Cooling valve cmd")
+        s.flow_when(group, opening=(tag,))
         x += 130
     s.inst(x - 10, 450, "TSL", "FRZ")
     s.signal(x - 10, 428, x - 10, 357)
@@ -455,10 +501,10 @@ def _ahu(s):
     s.box("SF_CMD", 760, 236, 120, "SF command")
     s.box("SF_PROOF", 884, 236, 140, "SF run proof")
     s.box("VFD_SPEED", 786, 490, 130, "VFD speed")
-    s.fan(770, 120, "return_fan", "", "RF_CMD", "RF_PROOF", scale=0.45, mirror=True)
-    s.text(720, 92, "Return fan", "ptag", "end")
-    s.box("RF_CMD", 640, 50, 125, "RF command")
-    s.box("RF_PROOF", 770, 50, 125, "RF run proof")
+    s.fan(850, 120, "return_fan", "", "RF_CMD", "RF_PROOF", scale=0.45, mirror=True)
+    s.text(858, 186, "Return fan", "ptag", "middle")
+    s.box("RF_CMD", 600, 30, 125, "RF command")
+    s.box("RF_PROOF", 730, 30, 125, "RF run proof")
     s.inst(960, 450, "TT", "SAT")
     s.signal(960, 428, 960, 357)
     s.box("SAT", 922, 490, 130, "Supply air")
@@ -470,8 +516,8 @@ def _ahu(s):
     s.box("DUCT_STATIC", 1058, 490, 130, "Duct static")
     s.box("DUCT_STATIC_SP", 1058, 540, 130, "Duct static SP")
     s.inst(960, 120, "TT", "RAT")
-    s.box("RAT", 900, 50, 125, "Return air")
-    s.box("OCC_MODE", 1030, 34, 140, "Occupancy")
+    s.box("RAT", 900, 30, 125, "Return air")
+    s.box("OCC_MODE", 50, 456, 140, "Occupancy")
     s.box("VAV_REQUESTS", 922, 540, 130, "VAV requests")
 
 
@@ -768,6 +814,8 @@ def render(record, template):
         "anchors": sheet.anchors,
         "symbols": sheet.symbols,
         "media": sorted(sheet.media),
+        "flows": {k: v for k, v in sheet.flows.items() if v["paths"]},
+        "occluders": sheet.occluders,
     }
 
 

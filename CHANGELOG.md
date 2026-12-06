@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.0
+
+Moving flow on generated P&IDs and live values on system views. Dashboards stay monitoring only.
+
+- **Flow animation**: water, steam, condensate and air move along their pipes and ducts, in flow direction, only while something proves the flow:
+  - water in a pump branch and in the common loop: the mapped run proof of a pump (any running pump moves the common loop);
+  - air in an AHU: the supply fan proof (return air: return fan or supply fan proof);
+  - steam or primary medium and coil water: valve position feedback above zero, else the valve command.
+  Nothing moves from an unmapped point or from a pump or fan command. The flow passes behind valves, coils, dampers, filters, machines and instruments. Each flow is a conditional layer with a plain CSS-animated SVG (no script).
+- **AHU drawing**: hot-water and chilled-water piping into the heating and cooling coils through their control valves; return fan, occupancy and return-air boxes moved so no value box covers a symbol or the title.
+- **System views**: each equipment box shows up to four live values (trend points first); connection lines move with the pumps (or fans) of the loop they belong to; the connection list uses equipment names and port labels instead of internal IDs.
+- A test checks that no value box overlaps another box or a machine on any of the 26 templates.
+
 ## 1.12.0
 
 Administrative commands for MCP clients and other tools. Everything stays `require_admin`, nothing commands equipment, and no command starts timers or polling.
