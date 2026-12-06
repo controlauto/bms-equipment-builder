@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0
+
+- **Not applicable points.** A record can list points the equipment does not have (no return fan, constant-speed fan, no exhaust damper…) with a reason for each: `not_applicable: {POINT: reason}`. They leave the coverage totals instead of counting as missing, are not reported as unbound, and appear as *n/a: reason* in the point map. A point cannot be both mapped and not applicable; a reason is required.
+- Safety coverage counts only applicable safeties and lists the not-applicable ones separately, so a gap that still needs instrumentation stays visible.
+- `patch` accepts `not_applicable` (`null` clears a point).
+
 ## 1.19.6
 
 - New option *Link generated pages to the existing view* (on by default). Turn it off when the generated machine pages replace the hand-made views: the *Original view* button and link are left out of every page generated afterwards. The hand-made drawing is still reused.

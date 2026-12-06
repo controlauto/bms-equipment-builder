@@ -161,12 +161,15 @@ def _finding(rule, severity, title, detail, points):
 
 
 def safety_coverage(record, template):
-    safety = [p["tag"] for p in template["points"] if p["role"] == "safety_feedback"]
+    na = record.get("not_applicable") or {}
+    every = [p["tag"] for p in template["points"] if p["role"] == "safety_feedback"]
+    safety = [t for t in every if t not in na]
     mapped = [t for t in safety if record["bindings"].get(t, {}).get("entity_id")]
     return {
         "total": len(safety),
         "mapped": len(mapped),
         "missing": [t for t in safety if t not in mapped],
+        "not_applicable": [t for t in every if t in na],
     }
 
 

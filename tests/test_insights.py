@@ -111,7 +111,12 @@ def test_safety_trip_is_critical_and_coverage_lists_missing():
     found = analyze(rec, tpl, st)
     assert found[0]["rule"] == "safety_active" and found[0]["severity"] == "critical"
     cov = safety_coverage(rec, tpl)
-    assert cov == {"total": 3, "mapped": 1, "missing": ["HIGH_PRESSURE", "BURNER_FAULT"]}
+    assert cov == {
+        "total": 3,
+        "mapped": 1,
+        "missing": ["HIGH_PRESSURE", "BURNER_FAULT"],
+        "not_applicable": [],
+    }
 
 
 def test_mixed_air_range_only_with_airflow():

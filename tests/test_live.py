@@ -282,3 +282,47 @@ async def test_live_context_uses_the_device_heartbeat(hass, freezer):
     freezer.move_to(start + timedelta(seconds=2 * STALE_SECONDS + 1200))
     ctx = _live_context(hass, inv)["states"]
     assert ctx["sensor.dev_swt"]["silent"] > STALE_SECONDS  # whole device quiet now
+
+
+def test_not_applicable_points_leave_the_totals():
+    import pytest as _pytest
+
+    from custom_components.bms_equipment_builder.insights import safety_coverage
+    from custom_components.bms_equipment_builder.model import readiness
+
+    record = hx("hx_na", SWT="sensor.na_swt")
+    record = clean_record(
+        dict(
+            record,
+            not_applicable={"PUMP_B_CMD": "single pump unit", "HIGH_TEMP_TRIP": "none fitted"},
+        ),
+        CATALOG,
+    )
+    assert record["not_applicable"] == {
+        "PUMP_B_CMD": "single pump unit",
+        "HIGH_TEMP_TRIP": "none fitted",
+    }
+    ready = readiness(record, HX)
+    assert ready["total"] == len(HX["points"]) - 2 and ready["not_applicable"] == 2
+    assert not [i for i in ready["issues"] if i["point"] in record["not_applicable"]]
+    cov = safety_coverage(record, HX)
+    assert (
+        cov["total"] == 0 and cov["not_applicable"] == ["HIGH_TEMP_TRIP"] and cov["missing"] == []
+    )
+
+    with _pytest.raises(ValueError, match="cannot be marked"):
+        clean_record(dict(record, not_applicable={"SWT": "no sensor"}), CATALOG)
+    with _pytest.raises(ValueError, match="reason"):
+        clean_record(dict(record, not_applicable={"LEAD": ""}), CATALOG)
+    with _pytest.raises(ValueError, match="not in the template"):
+        clean_record(dict(record, not_applicable={"NOPE": "x y z"}), CATALOG)
+
+
+def test_patch_marks_and_clears_not_applicable():
+    from custom_components.bms_equipment_builder import apply_patch
+
+    record = clean_record(hx("hx_np", SWT="sensor.np_swt"), CATALOG)
+    merged = apply_patch(record, {"not_applicable": {"LEAD": "fixed lead pump"}})
+    assert clean_record(merged, CATALOG)["not_applicable"] == {"LEAD": "fixed lead pump"}
+    cleared = apply_patch(clean_record(merged, CATALOG), {"not_applicable": {"LEAD": None}})
+    assert clean_record(cleared, CATALOG)["not_applicable"] == {}

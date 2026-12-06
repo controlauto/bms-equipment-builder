@@ -44,7 +44,12 @@ async def test_list_carries_insights_and_safety(hass, ws):
     insights = item["insights"]
     assert insights["counts"] == {"critical": 0, "warning": 1, "info": 0}
     assert insights["findings"][0]["rule"] == "sensor_implausible"
-    assert insights["safety"] == {"total": 1, "mapped": 0, "missing": ["HIGH_TEMP_TRIP"]}
+    assert insights["safety"] == {
+        "total": 1,
+        "mapped": 0,
+        "missing": ["HIGH_TEMP_TRIP"],
+        "not_applicable": [],
+    }
 
 
 async def test_suggest_all_respects_other_equipment(hass, ws):

@@ -1323,7 +1323,16 @@ async def ws_suggest_all(hass, connection, msg):
         _error(connection, msg, exc)
 
 
-PATCH_FIELDS = ("bindings", "controller", "location", "notes", "lifecycle", "archived", "checks")
+PATCH_FIELDS = (
+    "bindings",
+    "controller",
+    "location",
+    "notes",
+    "lifecycle",
+    "archived",
+    "checks",
+    "not_applicable",
+)
 PATCH_CHECK_FIELDS = ("result", "evidence")
 PATCH_BINDING_FIELDS = ("protocol", "entity_id", "settings", "unit_verified", "notes")
 
@@ -1355,6 +1364,16 @@ def apply_patch(record, changes):
         if not isinstance(changes["archived"], bool):
             raise ValueError("archived must be true or false")
         merged["archived"] = changes["archived"]
+    if "not_applicable" in changes:
+        if not isinstance(changes["not_applicable"], dict):
+            raise ValueError("not_applicable must be an object of point: reason")
+        na = dict(merged.get("not_applicable") or {})
+        for tag, reason in changes["not_applicable"].items():
+            if reason is None:
+                na.pop(tag, None)
+            else:
+                na[tag] = reason
+        merged["not_applicable"] = na
     for test, change in (changes.get("checks") or {}).items():
         if not isinstance(change, dict) or set(change) - set(PATCH_CHECK_FIELDS):
             raise ValueError(f"Invalid checklist patch for {test}")

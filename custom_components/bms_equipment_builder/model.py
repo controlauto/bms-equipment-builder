@@ -80,6 +80,7 @@ def clean_record(record, catalog):
         "monitor_entities",
         "trend_points",
         "alarm_reviews",
+        "not_applicable",
     }
     if set(record) - allowed:
         raise ValueError("Unexpected equipment fields")
@@ -214,7 +215,9 @@ def clean_record(record, catalog):
         if lo is None and hi is None or lo is not None and hi is not None and lo >= hi:
             raise ValueError("Invalid alarm thresholds")
         alarms[tag] = {"low": lo, "high": hi}
+    not_applicable = _not_applicable(record.get("not_applicable"), template, normalized)
     return {
+        "not_applicable": not_applicable,
         "trend_points": trend_points,
         "alarm_reviews": alarms,
         "lifecycle": lifecycle,
@@ -235,6 +238,30 @@ def clean_record(record, catalog):
         "checks": results,
         "archived": archived,
     }
+
+
+def _not_applicable(value, template, bindings):
+    """{tag: reason} for points the equipment does not have (no return fan, no VFD…).
+
+    The engineer states a reason for each; such points leave the coverage totals instead of
+    counting as missing. A point cannot be both mapped and not applicable."""
+    if value in (None, {}):
+        return {}
+    if not isinstance(value, dict) or len(value) > 64:
+        raise ValueError("Invalid not-applicable list")
+    tags = {p["tag"] for p in template["points"]}
+    result = {}
+    for tag, reason in value.items():
+        if tag not in tags:
+            raise ValueError(f"Not-applicable point {tag} is not in the template")
+        binding = bindings.get(tag) or {}
+        if binding.get("entity_id") or any((binding.get("settings") or {}).values()):
+            raise ValueError(f"Point {tag} has a source and cannot be marked not applicable")
+        reason = _one_line(reason, f"reason for {tag}", 200, True)
+        if len(reason) < 3:
+            raise ValueError(f"Give a reason why {tag} does not apply")
+        result[tag] = reason
+    return result
 
 
 STALE_SECONDS = 3600
@@ -346,8 +373,11 @@ def readiness(record, template, entities=None, states=None, shared=None, stale_s
     mapped = 0
     known = 0
     issues = []
+    not_applicable = record.get("not_applicable") or {}
     for point in template["points"]:
         tag = point["tag"]
+        if tag in not_applicable:
+            continue
         binding = record["bindings"].get(tag, {})
         entity = binding.get("entity_id")
         fields = binding.get("settings", {})
@@ -439,7 +469,8 @@ def readiness(record, template, entities=None, states=None, shared=None, stale_s
         "health": live["health"],
         "unit_matches": live["unit_matches"],
         "mapped": mapped,
-        "total": len(template["points"]),
+        "total": len(template["points"]) - len(not_applicable),
+        "not_applicable": len(not_applicable),
         "known_entities": known,
         "tests_passed": passed,
         "tests_total": len(template["tests"]),
@@ -465,6 +496,7 @@ def clone_record(record, new_id, new_name, catalog):
         "controller": {},
         "bindings": {},
         "checks": {},
+        "not_applicable": {},
         "archived": False,
         "monitor_entities": [],
         "dashboard_url": "",
