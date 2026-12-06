@@ -24,7 +24,9 @@ from . import art, pid
 READ_DOMAINS = ("sensor.", "binary_sensor.")
 LABEL_STYLE = {
     "color": "#e8eef4",
-    "font-size": "clamp(7px, 1.45vw, 19px)",
+    # Scales with the drawing so the longest state ("Not running", "Unavailable") stays inside
+    # its value box from phone to wide desktop.
+    "font-size": "clamp(6px, 1.25vw, 19px)",
     "font-weight": "700",
     "white-space": "nowrap",
     "pointer-events": "auto",
@@ -408,16 +410,48 @@ def dynamic_elements(drawing, bindings):
     return out
 
 
+# Value labels per screen: (media query, width taken by the sidebar and margins). The font
+# follows the card width (1.25 % of it for a 1200-unit drawing) so the longest state stays in
+# its value box. Phones get no labels on the drawing: the tiles under it show every value.
+LABEL_SCREENS = (
+    ("(min-width: 870px)", "272px"),
+    ("(min-width: 700px) and (max-width: 869px)", "16px"),
+)
+
+
+def label_font(gutter, width=pid.W):
+    k = 1.25 * pid.W / width / 100
+    return f"clamp(6px, calc((100vw - {gutter}) * {k:.5f}), 19px)"
+
+
+def screen_labels(labels, width=pid.W):
+    """The same value labels once per screen range, each with its own font size."""
+    return [
+        {
+            "type": "conditional",
+            "conditions": [{"condition": "screen", "media_query": query}],
+            "elements": [
+                {**lab, "style": {**lab["style"], "font-size": label_font(gutter, width)}}
+                for lab in labels
+            ],
+        }
+        for query, gutter in LABEL_SCREENS
+        if labels
+    ]
+
+
 def overlay(drawing, bindings):
     """picture-elements elements for a drawing: state labels on anchors and status icons."""
     w, h = drawing["width"], drawing["height"]
     elements = flow_elements(drawing, bindings)  # under the values and status looks
     elements += dynamic_elements(drawing, bindings)
+    labels = []
     for tag, a in drawing["anchors"].items():
         entity = bindings.get(tag)
         if not entity or a.get("status") in ("candidate", "unplaced"):
             continue
-        elements.append(_label(entity, a["x"], a["y"], w, h, a.get("anchor", "start")))
+        labels.append(_label(entity, a["x"], a["y"], w, h, a.get("anchor", "start")))
+    elements += screen_labels(labels, w)
     for sym in drawing.get("symbols", {}).values():
         proof = bindings.get(sym.get("proof") or "")
         fault = bindings.get(sym.get("fault") or "")
@@ -475,12 +509,13 @@ def equipment_cards(record, template, drawing, source=None):
         if not entity:
             unmapped.append(p["label"])
             continue
-        tiles.append(point_tile(p, entity))
+        short = drawing["anchors"].get(p["tag"], {}).get("label")
+        tiles.append(point_tile(p, entity, short))
         status = drawing["anchors"].get(p["tag"], {}).get("status")
         if status in ("candidate", "unplaced"):
             off_drawing.append(p["label"])
     if tiles:
-        cards.append({"type": "grid", "columns": 4, "square": False, "cards": tiles})
+        cards.extend(responsive_grid(tiles, (4, 3, 2)))
     notes = []
     if off_drawing:
         notes.append(
@@ -505,12 +540,37 @@ WRITE_FEATURES = {
 PROTECTED_ROLES = ("safety_feedback", "safety", "interlock")
 
 
-def point_tile(point, entity):
+# Viewport ranges for (desktop, tablet, phone) layouts.
+SCREENS = (
+    "(min-width: 1280px)",
+    "(min-width: 700px) and (max-width: 1279px)",
+    "(max-width: 699px)",
+)
+
+
+def responsive_grid(cards, columns):
+    """The same tiles as grids of (desktop, tablet, phone) columns, each shown on its screen."""
+    return [
+        {
+            "type": "conditional",
+            "conditions": [{"condition": "screen", "media_query": query}],
+            "card": {"type": "grid", "columns": cols, "square": False, "cards": cards},
+        }
+        for query, cols in zip(SCREENS, columns, strict=True)
+    ]
+
+
+def short_label(point, label=None):
+    """The drawing's short label of a point (\"Supply temp\"), else its template label."""
+    return label or point["label"]
+
+
+def point_tile(point, entity, label=None):
     """Read-only tile of one point; analog points get a 12 h trend line."""
     tile = {
         "type": "tile",
         "entity": entity,
-        "name": point["label"],
+        "name": short_label(point, label),
         "state_content": "state",
         **tap(entity),
         "icon_tap_action": {"action": "none"},
@@ -564,7 +624,8 @@ def settings_cards(record, template, drawing, locked=False):
         if p["role"] not in groups:
             continue
         feature = None if locked else _write_feature(entity)
-        tile = {"type": "tile", "entity": entity, "name": p["label"], "state_content": "state"}
+        name = short_label(p, drawing["anchors"].get(p["tag"], {}).get("label"))
+        tile = {"type": "tile", "entity": entity, "name": name, "state_content": "state"}
         if feature:
             tile.update(
                 {
@@ -580,7 +641,7 @@ def settings_cards(record, template, drawing, locked=False):
     for role, title in (("setpoint", "Setpoints"), ("command", "Commands")):
         if groups[role]:
             cards.append({"type": "heading", "heading": title, "heading_style": "subtitle"})
-            cards.append({"type": "grid", "columns": 3, "square": False, "cards": groups[role]})
+            cards.extend(responsive_grid(groups[role], (3, 2, 1)))
     notes = []
     if protected:
         notes.append("🛡️ **Protected (never operable)**: " + ", ".join(protected))
@@ -1256,16 +1317,15 @@ def system_config(system, members, drawings, health, url_path):
                     ],
                 }
             )
+    labels = []
     for record, template in members:
         x, y = over["boxes"][record["id"]]
         entity = health.get(record["id"])
         if entity:
-            elements.append(_label(entity, x + 70, y + 68, w, h))
+            labels.append(_label(entity, x + 70, y + 68, w, h))
         bound = bindings_of(record, template)
         for k, (_label_text, tag) in enumerate(over["values"][record["id"]]):
-            elements.append(
-                _label(bound[tag], x + over["box"][0] - 16, y + 92 + 26 * k, w, h, "end")
-            )
+            labels.append(_label(bound[tag], x + over["box"][0] - 16, y + 92 + 26 * k, w, h, "end"))
         elements.append(
             {
                 "type": "icon",
@@ -1284,6 +1344,7 @@ def system_config(system, members, drawings, health, url_path):
                 **NO_ACTIONS,
             }
         )
+    elements += screen_labels(labels, w)
 
     def end_text(end):
         record, template = by_id[end["equipment"]]

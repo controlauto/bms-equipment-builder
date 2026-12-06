@@ -97,7 +97,12 @@ def test_monitoring_view_has_compact_tiles_and_no_controls():
     assert "history-graph" not in text and "trend-graph" in text
     for word in ("toggle", "numeric-input", "select-options", "perform-action"):
         assert word not in text
-    tiles = [c for c in view["cards"][0]["cards"][2]["cards"]]
+    layouts = [c for c in view["cards"][0]["cards"] if c["type"] == "conditional"]
+    assert [c["card"]["columns"] for c in layouts] == [4, 3, 2]  # desktop, tablet, phone
+    assert all(c["conditions"][0]["condition"] == "screen" for c in layouts)
+    tiles = layouts[0]["card"]["cards"]
+    names = {t["entity"]: t["name"] for t in tiles}
+    assert names["sensor.hx_1_swt"] == "Supply temp"  # the drawing's short label
     assert all(t["icon_tap_action"] == {"action": "none"} for t in tiles)
     assert {t["tap_action"]["action"] for t in tiles} <= {"none", "more-info"}
 
@@ -105,7 +110,12 @@ def test_monitoring_view_has_compact_tiles_and_no_controls():
 def settings(r, locked=False):
     t = T[r["template_id"]]
     cards = views.settings_cards(r, t, views.generic_drawing(r, t), locked)
-    tiles = [x for c in cards if c["type"] == "grid" for x in c["cards"]]
+    tiles = [
+        x
+        for c in cards
+        if c["type"] == "conditional" and c["card"]["columns"] == 3  # desktop layout
+        for x in c["card"]["cards"]
+    ]
     return cards, {x["entity"]: x for x in tiles}
 
 
@@ -163,3 +173,37 @@ def test_configuration_page_lists_identity_map_and_checklist():
     assert "🛡️" in text  # safety points marked
     for word in ("toggle", "numeric-input", "perform-action", "call-service"):
         assert word not in json.dumps(view)
+
+
+def test_longest_state_fits_its_value_box_on_every_screen():
+    """'Not running' (5.31 em in Home Assistant's Roboto bold, measured) stays inside every
+    value box on tablet and desktop widths; phones get no labels on the drawing."""
+    import re
+
+    sidebar = {"(min-width: 870px)": 272, "(min-width: 700px) and (max-width: 869px)": 16}
+    for t in CATALOG["templates"]:
+        r = rec("u_1", t["id"], **{p["tag"]: f"sensor.u_1_{p['tag'].lower()}" for p in t["points"]})
+        d = views.generic_drawing(r, t)
+        widths = [
+            float(w)
+            for w in re.findall(
+                r'class="vbox" data-tag="[^"]+"><rect x="[\d.]+" y="[\d.]+" width="([\d.]+)"',
+                d["svg"],
+            )
+        ]
+        groups = [
+            e
+            for e in views.overlay(d, views.bindings_of(r, t))
+            if e["type"] == "conditional" and e["conditions"][0]["condition"] == "screen"
+        ]
+        assert [g["conditions"][0]["media_query"] for g in groups] == list(
+            sidebar
+        )  # none for phones
+        for g in groups:
+            gutter = sidebar[g["conditions"][0]["media_query"]]
+            k = float(re.search(r"\* ([\d.]+)\)", g["elements"][0]["style"]["font-size"]).group(1))
+            for vw in (700, 768, 869) if gutter == 16 else (870, 1024, 1280, 1920, 2560):
+                card = vw - gutter  # widest sidebar assumed; a collapsed one only adds room
+                font = min(19, max(6, (vw - gutter) * k))
+                scale = card / d["width"]
+                assert 5.31 * font + 10 * scale <= min(widths) * scale, (t["id"], vw)

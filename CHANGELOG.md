@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.1
+
+Text no longer spills out of value boxes and tiles, from phone to wide desktop.
+
+- P&ID and system values: the label font follows the card width (sidebar included) instead of the screen width, so the longest state (*Not running*, *Unavailable*) stays inside its box on tablet and desktop. Phones show the animated drawing without value labels, which would be unreadable at that size; every value is in the tiles under it.
+- Tiles use the drawing's short labels (*Supply temp* instead of *Supply water temperature*) and adapt their columns to the screen: 4 / 3 / 2 for monitoring, 3 / 2 / 1 for settings.
+- A test checks, with the measured width of *Not running* in Home Assistant's font, that it fits every value box of every template at tablet and desktop widths.
+
 ## 1.14.0
 
 Generated animations everywhere, compact trends, an opt-in Settings tab and a full Configuration page.
