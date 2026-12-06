@@ -1188,7 +1188,8 @@ def enhanced_cards(model, record, drawing_card, grafana_panel, locked, config_ca
     wr = m["writable"]
     cards = [nav_row(record, grafana_panel), banner(m)]
     drawing = dict(drawing_card)
-    drawing["card_mod"] = _mod(
+    drawing.setdefault("card_mod", None)
+    drawing["card_mod"] = drawing["card_mod"] or _mod(
         f"ha-card {{ background: #0d151d; border: 1px solid {BORDER}; border-radius: 16px;"
         " overflow: hidden; box-shadow: none; padding: 0; }"
     )

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.1
+
+- Enhanced pages reuse the machine's own drawing: when an existing view already shows the equipment with a floorplan card (and the drawing passes the reuse checks), the page embeds that same card with its live rules and styling instead of the generated P&ID. Native pages keep core cards only.
+
 ## 1.19.0
 
 Machine pages laid out like a hand-made operator view.
