@@ -11,6 +11,10 @@ const ES = {
   "Logic Lab": "Laboratorio de lógica",
   "Waiting for the Home Assistant connection.": "Esperando la conexión con Home Assistant.",
   "Retry": "Reintentar",
+  "Loading equipment workspace…": "Cargando el espacio de trabajo de equipos…",
+  "Loading the template catalog…": "Cargando el catálogo de plantillas…",
+  "Loading the equipment inventory…": "Cargando el inventario de equipos…",
+  "The equipment workspace could not be loaded": "No se pudo cargar el espacio de trabajo de equipos",
   "Refresh": "Actualizar",
   // Equipment manager
   "Equipment Manager": "Gestor de equipos",
@@ -770,7 +774,10 @@ Object.assign(ES, {
   "threshold pending": "umbral pendiente",
 });
 
+const LOAD_STAGES_ES = {"template catalog": "catálogo de plantillas", "equipment inventory": "inventario de equipos"};
+
 const ES_PATTERNS = [
+  [/^Failed step: (template catalog|equipment inventory)\. (?:No answer from Home Assistant after (\d+) s|(.*))$/, (m, stage, secs, other) => `Paso fallido: ${LOAD_STAGES_ES[stage]}. ` + (secs ? `Sin respuesta de Home Assistant tras ${secs} s` : other)],
   [/^System view \((\d+)\)$/, (m, n) => `Vista de sistema (${n})`],
   [/^System saved \(revision (\d+)\)\.$/, (m, n) => `Sistema guardado (revisión ${n}).`],
   [/^Created and verified monitoring dashboard: (.+)$/, (m, x) => `Dashboard de monitoreo creado y verificado: ${x}`],
