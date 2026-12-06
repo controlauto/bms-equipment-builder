@@ -14,7 +14,7 @@
     "step": {
       "init": {
         "title": "Umbrales de diagnóstico",
-        "description": "Umbrales de los diagnósticos en vivo. Solo cambian los hallazgos de revisión; nada se comanda.",
+        "description": "Umbrales de los diagnósticos en vivo. Solo cambian los hallazgos de revisión; nada se comanda. Pestaña Ajustes: los dashboards generados incluyen cajas numéricas e interruptores para los setpoints y comandos asignados que Home Assistant puede escribir. Los puntos de seguridad e interlocks nunca son operables; los equipos bloqueados se muestran solo lectura.",
         "data": {
           "stale_minutes": "Sin actualizar después de",
           "frozen_hours": "Temperatura congelada después de",
@@ -25,7 +25,9 @@
           "oscillation_window_minutes": "Ventana de oscilación",
           "oscillation_swing_pct": "Variación mínima de oscilación",
           "hx_capacity_band_f": "Banda de capacidad bajo el setpoint",
-          "hx_overheat_band_f": "Banda de sobrecalentamiento sobre el setpoint"
+          "hx_overheat_band_f": "Banda de sobrecalentamiento sobre el setpoint",
+          "settings_views": "Pestaña Ajustes en los dashboards generados",
+          "locked_equipment": "Equipos bloqueados (IDs separados por coma)"
         },
         "data_description": {
           "stale_minutes": "Un punto analógico sin muestras nuevas durante este tiempo se reporta como desactualizado.",

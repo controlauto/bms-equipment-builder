@@ -69,6 +69,7 @@ class Sheet:
         self.media = set()
         self.flows = {}
         self.occluders = []  # symbol areas the flow passes behind
+        self.dynamics = []  # dampers, valves, coils and safety instruments that show live state
 
     def has(self, *tags):
         return any(t in self.points for t in tags)
@@ -110,10 +111,16 @@ class Sheet:
     def occlude(self, x0, y0, x1, y1):
         self.occluders.append((x0, y0, x1, y1))
 
+    def dynamic(self, kind, x, y, tags, **extra):
+        """A symbol whose look follows live points: the first mapped of ``tags`` drives it."""
+        tags = [t for t in tags if t in self.points]
+        if tags:
+            self.dynamics.append({"kind": kind, "x": x, "y": y, "tags": tags, **extra})
+
     def signal(self, x1, y1, x2, y2):
         self.add(f'<path class="sig" d="M{x1} {y1} L{x2} {y2}"/>')
 
-    def inst(self, x, y, code, num="", alarm=False):
+    def inst(self, x, y, code, num="", alarm=False, trip=None):
         cls = "inst alarm-capable" if alarm else "inst"
         self.add(
             f'<g class="{cls}"><circle cx="{x}" cy="{y}" r="22"/>'
@@ -122,6 +129,8 @@ class Sheet:
             f'<text class="inum" x="{x}" y="{y + 15}">{_e(num)}</text></g>'
         )
         self.occlude(x - 22, y - 22, x + 22, y + 22)
+        if trip:
+            self.dynamic("trip", x, y, (trip,))
 
     def box(self, tag, x, y, w=156, label=None):
         """Value box for one template point; skipped when the template has no such point."""
@@ -148,7 +157,7 @@ class Sheet:
         }
         return True
 
-    def valve(self, x, y, vertical=False, name="CV"):
+    def valve(self, x, y, vertical=False, name="CV", position=()):
         if vertical:
             body = (
                 f'<path class="vbody" d="M{x - 14} {y - 16} L{x + 14} {y - 16} L{x - 14} {y + 16} '
@@ -165,6 +174,7 @@ class Sheet:
             act = f'<path class="act" d="M{x - 16} {y - 30} A16 16 0 0 1 {x + 16} {y - 30} Z"/>'
         self.add(f'<g class="valve">{body}{stem}{act}</g>')
         self.occlude(x - 16, y - 16, x + 16, y + 16)
+        self.dynamic("valve", x, y, position, vertical=vertical)
         if name:
             self.text(x + (52 if vertical else 24), y - (0 if vertical else 34), name, "etag")
 
@@ -229,7 +239,7 @@ class Sheet:
         if name:
             self.text(x + 84 * scale, y - 4, name, "ptag")
 
-    def coil(self, x, y, kind, name):
+    def coil(self, x, y, kind, name, position=()):
         color = {"heat": "#a6553f", "cool": "#3997c6", "steam": "#a6763f"}[kind]
         zig = " ".join(f"L{x + (8 if i % 2 else -8)} {y - 28 + i * 7}" for i in range(9))
         self.add(
@@ -237,9 +247,10 @@ class Sheet:
             f'stroke="{color}"/><path d="M{x} {y - 32} {zig}" stroke="{color}"/></g>'
         )
         self.occlude(x - 16, y - 32, x + 16, y + 32)
+        self.dynamic("coil", x, y, position, coil=kind)
         self.text(x, y + 50, name, "ctag", "middle")
 
-    def damper(self, x, y, name, vertical=False):
+    def damper(self, x, y, name, vertical=False, position=()):
         if vertical:
             blades = "".join(
                 f'<line x1="{x - 18}" y1="{y + d}" x2="{x + 18}" y2="{y + d}"/>'
@@ -255,6 +266,7 @@ class Sheet:
             f"{blades}</g>"
         )
         self.occlude(x - 22, y - 24, x + 22, y + 24)
+        self.dynamic("damper", x, y, position, vertical=vertical)
         if name:
             self.text(x, y - 32, name, "ctag", "middle")
 
@@ -387,7 +399,7 @@ def _hx(s):
         "lbl",
         "end",
     )
-    s.valve(sx, 170, vertical=True, name="")
+    s.valve(sx, 170, vertical=True, name="", position=("VALVE_FB", "VALVE_CMD"))
     s.text(sx - 26, 176, "CV", "etag", "end")
     s.box("VALVE_CMD", 806, 128, 156, label="Valve command")
     s.box("VALVE_FB", 968, 128, 196, label="Valve position (measured)")
@@ -434,7 +446,7 @@ def _hx(s):
     s.inst(1000, 358, "TT", "SWT")
     s.box("SWT", 1030, 336, 150, "Supply temp")
     s.signal(1080, 300, 1080, 262)
-    s.inst(1080, 240, "TSH", "TRIP")
+    s.inst(1080, 240, "TSH", "TRIP", trip="HIGH_TEMP_TRIP")
     s.box("HIGH_TEMP_TRIP", 1030, 392, 150, "High temp trip")
     s.box("WATER_SP", 1030, 448, 150, "Supply setpoint")
     s.signal(110, 300, 110, 336)
@@ -461,9 +473,12 @@ def _ahu(s):
     s.text(90, 166, "Exhaust air", "lbl")
     s.text(1120, 166, "Return air", "lbl", "end")
     s.text(1170, 384, "Supply air", "lbl", "end")
-    s.damper(120, 340, "OA damper")
+    s.damper(120, 340, "OA damper", position=("OA_DAMPER",))
     s.box("OA_DAMPER", 50, 400, 140, "OA damper")
-    s.damper(330, 240, "", vertical=True)
+    s.damper(330, 240, "", vertical=True, position=("RA_DAMPER",))
+    if s.has("EA_DAMPER"):  # exhaust / spill air leaving the building
+        s.damper(190, 120, "EA damper", position=("EA_DAMPER",))
+        s.box("EA_DAMPER", 212, 150, 96, "EA damper")
     s.text(300, 244, "RA damper", "ctag", "end")
     s.box("RA_DAMPER", 360, 216, 130, "RA damper")
     s.inst(230, 450, "TT", "OAT")
@@ -488,13 +503,13 @@ def _ahu(s):
         s.pipe(f"M{x - 16} 366 H{x - 50} V432", medium, flow=group)
         s.text(x - 10, 226, sup, "lbl", "end")
         s.text(x - 42, 436, ret, "lbl")
-        s.coil(x, 340, kind, name)
-        s.valve(x, 252, vertical=True, name="")
+        s.coil(x, 340, kind, name, position=(tag,))
+        s.valve(x, 252, vertical=True, name="", position=(tag,))
         s.text(x + 52, 257, short, "ctag")
         s.box(tag, x - 60, 150, 124, "Heating valve cmd" if kind == "heat" else "Cooling valve cmd")
         s.flow_when(group, opening=(tag,))
         x += 130
-    s.inst(x - 10, 450, "TSL", "FRZ")
+    s.inst(x - 10, 450, "TSL", "FRZ", trip="FREEZE_TRIP")
     s.signal(x - 10, 428, x - 10, 357)
     s.box("FREEZE_TRIP", 650, 490, 130, "Freeze trip")
     s.fan(860, 340, "supply_fan", "Supply fan", "SF_CMD", "SF_PROOF")
@@ -508,7 +523,7 @@ def _ahu(s):
     s.inst(960, 450, "TT", "SAT")
     s.signal(960, 428, 960, 357)
     s.box("SAT", 922, 490, 130, "Supply air")
-    s.inst(1070, 280, "PSH", "STAT")
+    s.inst(1070, 280, "PSH", "STAT", trip="STATIC_LIMIT")
     s.signal(1070, 302, 1070, 323)
     s.box("STATIC_LIMIT", 1040, 200, 140, "High static")
     s.inst(1100, 450, "PT", "DSP")
@@ -518,6 +533,8 @@ def _ahu(s):
     s.inst(960, 120, "TT", "RAT")
     s.box("RAT", 900, 30, 125, "Return air")
     s.box("OCC_MODE", 50, 456, 140, "Occupancy")
+    s.box("MIN_OA_SP", 50, 512, 140, "Min OA position")
+    s.box("SAT_SP", 786, 540, 130, "SAT setpoint")
     s.box("VAV_REQUESTS", 922, 540, 130, "VAV requests")
 
 
@@ -816,6 +833,7 @@ def render(record, template):
         "media": sorted(sheet.media),
         "flows": {k: v for k, v in sheet.flows.items() if v["paths"]},
         "occluders": sheet.occluders,
+        "dynamics": sheet.dynamics,
     }
 
 

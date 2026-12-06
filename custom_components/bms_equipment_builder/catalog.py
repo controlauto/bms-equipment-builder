@@ -395,6 +395,13 @@ def load_catalog():
             for p in source["points"]
             if not any(p["tag"] == x or p["tag"].startswith(x + "_") for x in exclude)
         ] + _extras(family, key)
+        if family == "air_handling_unit":
+            points += [point("SAT_SP", "Supply air temperature target", "analog", "°F", "setpoint")]
+            if any(p["tag"] == "OA_DAMPER" for p in points):
+                points += [
+                    point("EA_DAMPER", "Exhaust / spill air damper feedback", "analog", "%"),
+                    point("MIN_OA_SP", "Minimum outdoor air position", "analog", "%", "setpoint"),
+                ]
         tags = set()
         points = [p for p in points if not (p["tag"] in tags or tags.add(p["tag"]))]
         tests = [t["description"] for t in source["acceptance_tests"]]

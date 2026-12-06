@@ -210,10 +210,209 @@ def flow_elements(drawing, bindings):
     return out
 
 
+# ---- generated live looks of dampers, valves, coils and safety instruments ----------------
+
+
+def _num(entity, above=None, below=None):
+    cond = {"condition": "numeric_state", "entity": entity}
+    if above is not None:
+        cond["above"] = above
+    if below is not None:
+        cond["below"] = below
+    return cond
+
+
+def _look(svg, x, y, w, h, width, height, conditions, title):
+    """A small image centred on (x, y) of the drawing, shown while ``conditions`` hold."""
+    return {
+        "type": "conditional",
+        "conditions": conditions,
+        "elements": [
+            {
+                "type": "image",
+                "image": data_uri(svg),
+                "title": title,
+                "style": {
+                    "left": _pct(x, width),
+                    "top": _pct(y, height),
+                    "width": _pct(w, width),
+                    "transform": "translate(-50%, -50%)",
+                    "pointer-events": "none",
+                },
+                **tap(None),
+            }
+        ],
+    }
+
+
+def _svg(w, h, body):
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+        f'viewBox="0 0 {w} {h}">{body}</svg>'
+    )
+
+
+def damper_svg(angle, color, vertical):
+    """Damper frame with its three blades turned ``angle`` degrees from closed."""
+    blades = ""
+    for d in (-12, 0, 12):
+        if vertical:  # vertical duct: closed blades are horizontal
+            cx, cy, line = 22, 24 + d, f"M7 {24 + d} H37"
+        else:  # horizontal duct: closed blades are vertical
+            cx, cy, line = 22 + d, 24, f"M{22 + d} 9 V39"
+        blades += (
+            f'<path d="{line}" stroke="{color}" stroke-width="3.2" stroke-linecap="round" '
+            f'transform="rotate({angle} {cx} {cy})"/>'
+        )
+    return _svg(
+        44,
+        48,
+        f'<rect x="1" y="1" width="42" height="46" rx="3" fill="#0f1a24" stroke="{color}" '
+        f'stroke-width="2"/>{blades}',
+    )
+
+
+def valve_svg(color, vertical):
+    body = "M2 0 L30 0 L2 32 L30 32 Z" if vertical else "M0 2 L0 30 L32 2 L32 30 Z"
+    return _svg(
+        32,
+        32,
+        f'<path d="{body}" fill="{color}" fill-opacity=".85" stroke="#e8eef4" '
+        f'stroke-width="1.5" stroke-linejoin="round"/>',
+    )
+
+
+def coil_svg(kind):
+    color = {"heat": "#f87171", "cool": "#38bdf8", "steam": "#fbbf24"}.get(kind, "#fbbf24")
+    zig = " ".join(f"L{16 + (8 if i % 2 else -8)} {4 + i * 7}" for i in range(9))
+    return _svg(
+        32,
+        64,
+        f'<rect x="1" y="1" width="30" height="62" rx="3" fill="{color}" fill-opacity=".25" '
+        f'stroke="{color}" stroke-width="2"><animate attributeName="fill-opacity" '
+        f'values=".12;.45;.12" dur="2s" repeatCount="indefinite"/></rect>'
+        f'<path d="M16 1 {zig}" fill="none" stroke="{color}" stroke-width="2.2"/>',
+    )
+
+
+def trip_svg():
+    return _svg(
+        76,
+        76,
+        '<circle cx="38" cy="38" r="26" fill="#7f1d1d" fill-opacity=".35" stroke="#f87171" '
+        'stroke-width="4"><animate attributeName="r" values="24;34;24" dur="1s" '
+        'repeatCount="indefinite"/><animate attributeName="stroke-opacity" values="1;.2;1" '
+        'dur="1s" repeatCount="indefinite"/></circle>',
+    )
+
+
+def dynamic_elements(drawing, bindings):
+    """Generated looks that follow live values:
+
+    * dampers: blades half open (10-60 %) or open (60 % and above), from the position point;
+    * valves: amber while modulating (1-95 %), green when fully open (95 % and above);
+    * coils: glow while their valve is open (above 1 %);
+    * safety instruments: a pulsing red ring while the trip is on.
+    """
+    w, h = drawing["width"], drawing["height"]
+    out = []
+    for dyn in drawing.get("dynamics") or []:
+        entity = next((bindings[t] for t in dyn["tags"] if bindings.get(t)), None)
+        if not entity:
+            continue
+        x, y, kind = dyn["x"], dyn["y"], dyn["kind"]
+        if kind == "damper":
+            v = dyn.get("vertical", False)
+            out.append(
+                _look(
+                    damper_svg(45, "#fbbf24", v),
+                    x,
+                    y,
+                    44,
+                    48,
+                    w,
+                    h,
+                    [_num(entity, above=10, below=60)],
+                    "Damper partly open",
+                )
+            )
+            out.append(
+                _look(
+                    damper_svg(80, "#34d399", v),
+                    x,
+                    y,
+                    44,
+                    48,
+                    w,
+                    h,
+                    [_num(entity, above=59.9)],
+                    "Damper open",
+                )
+            )
+        elif kind == "valve":
+            v = dyn.get("vertical", False)
+            out.append(
+                _look(
+                    valve_svg("#f59e0b", v),
+                    x,
+                    y,
+                    32,
+                    32,
+                    w,
+                    h,
+                    [_num(entity, above=1, below=95)],
+                    "Valve modulating",
+                )
+            )
+            out.append(
+                _look(
+                    valve_svg("#34d399", v),
+                    x,
+                    y,
+                    32,
+                    32,
+                    w,
+                    h,
+                    [_num(entity, above=94.9)],
+                    "Valve open",
+                )
+            )
+        elif kind == "coil":
+            out.append(
+                _look(
+                    coil_svg(dyn.get("coil")),
+                    x,
+                    y,
+                    32,
+                    64,
+                    w,
+                    h,
+                    [_num(entity, above=1)],
+                    "Coil active",
+                )
+            )
+        elif kind == "trip":
+            out.append(
+                _look(
+                    trip_svg(),
+                    x,
+                    y,
+                    76,
+                    76,
+                    w,
+                    h,
+                    [{"condition": "state", "entity": entity, "state": "on"}],
+                    "Trip",
+                )
+            )
+    return out
+
+
 def overlay(drawing, bindings):
     """picture-elements elements for a drawing: state labels on anchors and status icons."""
     w, h = drawing["width"], drawing["height"]
     elements = flow_elements(drawing, bindings)  # under the values and status looks
+    elements += dynamic_elements(drawing, bindings)
     for tag, a in drawing["anchors"].items():
         entity = bindings.get(tag)
         if not entity or a.get("status") in ("candidate", "unplaced"):
@@ -250,7 +449,8 @@ def bindings_of(record, template):
 
 
 def equipment_cards(record, template, drawing, source=None):
-    """Cards of one equipment view: header, drawing, trends below it, then the point list."""
+    """Cards of one equipment view: header, drawing, then one compact tile per mapped point
+    (analog points carry a small trend line)."""
     bindings = bindings_of(record, template)
     header = [f"## {record['name']}", f"{template['name']}"]
     if record.get("location"):
@@ -269,35 +469,18 @@ def equipment_cards(record, template, drawing, source=None):
             "elements": overlay(drawing, bindings),
         },
     ]
-    trend = [
-        bindings[t]
-        for t in record.get("trend_points") or template.get("trends") or []
-        if t in bindings
-    ]
-    trend = list(dict.fromkeys(trend))
-    for i in range(0, len(trend), 6):
-        cards.append(
-            {
-                "type": "history-graph",
-                "title": "Trends",
-                "hours_to_show": 24,
-                "entities": trend[i : i + 6],
-            }
-        )
-    rows, unmapped, off_drawing = [], [], []
+    tiles, unmapped, off_drawing = [], [], []
     for p in template["points"]:
         entity = bindings.get(p["tag"])
         if not entity:
             unmapped.append(p["label"])
             continue
-        rows.append({"type": "simple-entity", "entity": entity, "name": p["label"], **tap(entity)})
+        tiles.append(point_tile(p, entity))
         status = drawing["anchors"].get(p["tag"], {}).get("status")
         if status in ("candidate", "unplaced"):
             off_drawing.append(p["label"])
-    if rows:
-        cards.append(
-            {"type": "entities", "title": "Points", "state_color": False, "entities": rows}
-        )
+    if tiles:
+        cards.append({"type": "grid", "columns": 4, "square": False, "cards": tiles})
     notes = []
     if off_drawing:
         notes.append(
@@ -308,6 +491,196 @@ def equipment_cards(record, template, drawing, source=None):
     if notes:
         cards.append({"type": "markdown", "content": "\n\n".join(notes)})
     return cards
+
+
+NUMERIC_DOMAINS = ("sensor.", "number.", "input_number.")
+WRITE_FEATURES = {
+    "number.": {"type": "numeric-input", "style": "buttons"},
+    "input_number.": {"type": "numeric-input", "style": "buttons"},
+    "switch.": {"type": "toggle"},
+    "input_boolean.": {"type": "toggle"},
+    "select.": {"type": "select-options"},
+    "input_select.": {"type": "select-options"},
+}
+PROTECTED_ROLES = ("safety_feedback", "safety", "interlock")
+
+
+def point_tile(point, entity):
+    """Read-only tile of one point; analog points get a 12 h trend line."""
+    tile = {
+        "type": "tile",
+        "entity": entity,
+        "name": point["label"],
+        "state_content": "state",
+        **tap(entity),
+        "icon_tap_action": {"action": "none"},
+    }
+    if point["data_type"] == "analog" and entity.startswith(NUMERIC_DOMAINS):
+        tile["features"] = [{"type": "trend-graph", "hours_to_show": 12}]
+        tile["features_position"] = "bottom"
+    return tile
+
+
+def _write_feature(entity):
+    return next((f for d, f in WRITE_FEATURES.items() if entity.startswith(d)), None)
+
+
+def settings_cards(record, template, drawing, locked=False):
+    """Operable tiles for setpoints and commands (numeric boxes, toggles, selects).
+
+    Only points whose role is setpoint or command and whose entity Home Assistant can write
+    (number, input_number, switch, input_boolean, select, input_select) get a control. Safety
+    and interlock points are never operable; a locked equipment (commissioning) gets none.
+    """
+    bindings = bindings_of(record, template)
+    header = [f"## {record['name']} · Settings", f"{template['name']}"]
+    if locked:
+        header.append(
+            "🔒 **Locked**: this equipment is listed as locked in the integration "
+            "options (for example commissioning pending). Values are shown read only."
+        )
+    else:
+        header.append(
+            "Changes are written to Home Assistant at once. Safety and interlock "
+            "points are never operable here."
+        )
+    cards = [
+        {"type": "markdown", "content": "\n\n".join(header)},
+        {
+            "type": "picture-elements",
+            "image": drawing["image"],
+            "elements": overlay(drawing, bindings),
+        },
+    ]
+    groups = {"setpoint": [], "command": []}
+    protected, read_only = [], []
+    for p in template["points"]:
+        entity = bindings.get(p["tag"])
+        if not entity:
+            continue
+        if p["role"] in PROTECTED_ROLES:
+            protected.append(p["label"])
+            continue
+        if p["role"] not in groups:
+            continue
+        feature = None if locked else _write_feature(entity)
+        tile = {"type": "tile", "entity": entity, "name": p["label"], "state_content": "state"}
+        if feature:
+            tile.update(
+                {
+                    "features": [feature],
+                    "features_position": "bottom",
+                    "tap_action": {"action": "more-info"},
+                }
+            )
+        else:
+            tile.update({**tap(entity), "icon_tap_action": {"action": "none"}})
+            read_only.append(p["label"])
+        groups[p["role"]].append(tile)
+    for role, title in (("setpoint", "Setpoints"), ("command", "Commands")):
+        if groups[role]:
+            cards.append({"type": "heading", "heading": title, "heading_style": "subtitle"})
+            cards.append({"type": "grid", "columns": 3, "square": False, "cards": groups[role]})
+    notes = []
+    if protected:
+        notes.append("🛡️ **Protected (never operable)**: " + ", ".join(protected))
+    if read_only and not locked:
+        notes.append(
+            "**Read only in Home Assistant** (sensor or other non-writable entity): "
+            + ", ".join(read_only)
+        )
+    if not groups["setpoint"] and not groups["command"]:
+        notes.append("No setpoint or command point is mapped for this equipment.")
+    if notes:
+        cards.append({"type": "markdown", "content": "\n\n".join(notes)})
+    return cards
+
+
+def settings_view(record, template, drawing, locked=False):
+    return {
+        "title": "Settings",
+        "path": "settings",
+        "type": "panel",
+        "icon": "mdi:tune-variant",
+        "cards": [
+            {"type": "vertical-stack", "cards": settings_cards(record, template, drawing, locked)}
+        ],
+    }
+
+
+def _md(value):
+    return str(value if value not in (None, "") else "—").replace("|", "\\|").replace("\n", " ")
+
+
+def configuration_view(record, template):
+    """Engineering configuration of the equipment: identity, point map, checklist, sequence."""
+    bindings = record.get("bindings", {})
+    controller = record.get("controller") or {}
+    info = [
+        "| | |",
+        "|---|---|",
+        f"| Equipment | **{_md(record['name'])}** (`{record['id']}`) |",
+        f"| Template | {_md(template['name'])} |",
+        f"| Location | {_md(record.get('location'))} |",
+        f"| Lifecycle | {_md(record.get('lifecycle'))} |",
+        f"| Protocol | {_md(record.get('protocol'))} |",
+        f"| Controller | {_md(controller.get('reference'))} {_md(controller.get('model'))} |",
+        f"| Revision | {_md(record.get('revision'))} · updated {_md(record.get('updated'))} |",
+    ]
+    rows = [
+        "| Tag | Point | Role | Unit | Entity | Unit ✓ | Live |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    mapped = 0
+    for p in template["points"]:
+        b = bindings.get(p["tag"]) or {}
+        eid = b.get("entity_id")
+        mapped += bool(eid)
+        live = (
+            "{{ states('"
+            + eid
+            + "') }} {{ state_attr('"
+            + eid
+            + "', 'unit_of_measurement') or '' }}"
+            if eid
+            else "—"
+        )
+        lock = " 🛡️" if p["role"] in PROTECTED_ROLES else ""
+        rows.append(
+            f"| `{p['tag']}` | {_md(p['label'])}{lock} | {p['role']} | "
+            f"{_md(p['engineering_unit'])} | {('`' + eid + '`') if eid else '*unmapped*'} | "
+            f"{'✓' if b.get('unit_verified') else '—'} | {live} |"
+        )
+    checks = record.get("checks") or {}
+    tests = ["| Test | Description | Result | Evidence |", "|---|---|---|---|"]
+    for t in template["tests"]:
+        c = checks.get(t["id"]) or {}
+        tests.append(
+            f"| {t['id']} | {_md(t['description'])} | {_md(c.get('result') or 'pending')} | "
+            f"{_md((c.get('evidence') or '')[:160])} |"
+        )
+    cards = [
+        {"type": "markdown", "content": "## Equipment\n" + "\n".join(info)},
+        {
+            "type": "markdown",
+            "content": f"## Point map · {mapped}/{len(template['points'])} mapped\n"
+            + "\n".join(rows),
+        },
+        {"type": "markdown", "content": "## Commissioning checklist\n" + "\n".join(tests)},
+        {
+            "type": "markdown",
+            "content": "## Sequence of operation (reference)\n" + template["sequence"],
+        },
+    ]
+    if record.get("notes"):
+        cards.insert(1, {"type": "markdown", "content": "## Notes\n" + _md(record["notes"])})
+    return {
+        "title": "Configuration",
+        "path": "configuration",
+        "icon": "mdi:cog",
+        "type": "panel",
+        "cards": [{"type": "vertical-stack", "cards": cards}],
+    }
 
 
 def generic_drawing(record, template):

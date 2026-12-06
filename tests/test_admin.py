@@ -215,7 +215,10 @@ async def test_dashboard_plan_reports_existing_paths(hass, setup, hass_ws_client
     client = await hass_ws_client(hass)
     plan = (await call(client, "dashboard_plan", equipment_id="hx_1"))["result"]
     assert plan["url_path"] == "bms-eq-hx-1" and plan["exists"] is False
-    assert plan["create"]["require_admin"] is True and plan["views"] == ["overview", "reference"]
+    assert plan["create"]["require_admin"] is True and plan["views"] == [
+        "overview",
+        "configuration",
+    ]
     assert plan["pid"]["review"]
     hass.data.setdefault("frontend_panels", {})["bms-eq-hx-1"] = object()
     taken = (await call(client, "dashboard_plan", equipment_id="hx_1"))["result"]

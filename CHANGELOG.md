@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0
+
+Generated animations everywhere, compact trends, an opt-in Settings tab and a full Configuration page.
+
+- **Animated equipment** (generated from the template, no setup): pump impellers and fan wheels turn while their run proof is on; cooling-tower propellers sweep; a fault blinks. Dampers show their blades partly open (10–60 %) or open (60 % and above) from their position point; valves turn amber while modulating and green when fully open; coils glow while their valve is open; safety instruments (high temperature, freeze, high static) pulse red while tripped.
+- **Spill damper**: every AHU template with an outdoor air damper now has `EA_DAMPER` (exhaust / spill air damper), drawn on the exhaust duct. AHU templates also get `SAT_SP` (supply air temperature target) and, with an outdoor air damper, `MIN_OA_SP` (minimum outdoor air position). Existing records simply show them as unmapped until mapped.
+- **Compact trends**: the monitoring tab no longer stacks large history graphs; every mapped point is a tile, and analog points carry a 12 h trend line. Monitoring tiles never operate anything (no toggle on the icon).
+- **Settings tab (opt-in)**: integration option *Settings tab in generated dashboards*. When on, generated dashboards get a Settings tab with the animated P&ID and numeric boxes (+/−, no sliders), toggles and selects for mapped setpoints and commands whose entity Home Assistant can write (`number`, `input_number`, `switch`, `input_boolean`, `select`, `input_select`). Safety and interlock points are never operable; equipment listed in *Equipment locked* (for example commissioning pending) is shown read only. Off by default.
+- **Configuration page** replaces the reference tab: equipment identity, controller and revision, the full point map (tag, role, unit, entity, unit verified, live value), the commissioning checklist with results and evidence, notes and the sequence of operation.
+
 ## 1.13.1
 
 - System views: value labels inside equipment boxes are no longer cut to 24 characters (two different points could show the same label, such as a temperature and its setpoint); values are right-aligned in the box.
