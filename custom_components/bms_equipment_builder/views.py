@@ -952,7 +952,14 @@ def configuration_cards(record, template):
         "|---|---|---|---|---|---|---|",
     ]
     mapped = 0
+    na = record.get("not_applicable") or {}
     for p in template["points"]:
+        if p["tag"] in na:
+            rows.append(
+                f"| `{p['tag']}` | {_md(p['label'])} | {p['role']} | "
+                f"{_md(p['engineering_unit'])} | *n/a: {_md(na[p['tag']])}* | — | — |"
+            )
+            continue
         b = bindings.get(p["tag"]) or {}
         eid = b.get("entity_id")
         mapped += bool(eid)
@@ -983,7 +990,9 @@ def configuration_cards(record, template):
         {"type": "markdown", "content": "## Equipment\n" + "\n".join(info)},
         {
             "type": "markdown",
-            "content": f"## Point map · {mapped}/{len(template['points'])} mapped\n"
+            "content": f"## Point map · {mapped}/{len(template['points']) - len(na)} mapped"
+            + (f" · {len(na)} n/a" if na else "")
+            + "\n"
             + "\n".join(rows),
         },
         {"type": "markdown", "content": "## Commissioning checklist\n" + "\n".join(tests)},
