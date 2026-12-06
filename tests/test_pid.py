@@ -124,11 +124,20 @@ def test_pump_without_run_proof_is_never_shown_running():
     assert not [e for e in elements if e["type"] == "conditional"]
     with_proof = rec(t["id"], "PUMP_A_CMD", "PUMP_A_PROOF")
     elements = views.overlay(views.generic_drawing(with_proof, t), views.bindings_of(with_proof, t))
-    running = [e for e in elements if e["type"] == "conditional"]
+    conditional = [e for e in elements if e["type"] == "conditional"]
+    flows = [e for e in conditional if e["elements"][0]["style"].get("width") == "100%"]
+    running = [e for e in conditional if e not in flows]
     assert len(running) == 1
     assert running[0]["conditions"] == [
         {"condition": "state", "entity": "sensor.unit_1_pump_a_proof", "state": "on"}
     ]
+    # Water moves in pump A's branch and the common loop, both from the same run proof.
+    assert len(flows) == 2
+    assert all(
+        f["conditions"]
+        == [{"condition": "state", "entity": "sensor.unit_1_pump_a_proof", "state": "on"}]
+        for f in flows
+    )
 
 
 def test_unmapped_unavailable_and_zero_stay_distinct():

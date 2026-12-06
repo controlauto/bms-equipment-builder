@@ -112,10 +112,108 @@ def _symbol_look(sym, state, entity, title, width, height):
     }
 
 
+# Moving dashes drawn over a pipe or duct while its medium flows: (colour, width, dash, gap).
+FLOW_LOOK = {
+    "water": ("#a9d6f5", 3, 10, 14),
+    "hot_water": ("#f4b39f", 3, 10, 14),
+    "chilled_water": ("#a6e0fb", 3, 10, 14),
+    "condenser_water": ("#9fe3c9", 3, 10, 14),
+    "steam": ("#f5d29a", 3, 6, 10),
+    "condensate": ("#c2ccd6", 2, 6, 12),
+    "primary": ("#c2ccd6", 3, 10, 14),
+    "air": ("#9fb3c6", 6, 18, 30),
+}
+
+
+def flow_svg(paths, width, height, occluders=()):
+    """Transparent layer, same size as the drawing, with dashes moving along each path.
+
+    Paths are drawn in flow direction, so a decreasing dash offset moves the dashes downstream.
+    ``occluders`` are symbol areas (valves, coils, fans...) the flow passes behind.
+    Plain CSS animation inside the SVG: no script, works in an <img>.
+    """
+    parts = []
+    for d, medium in paths:
+        color, w, dash, gap = FLOW_LOOK.get(medium, FLOW_LOOK["water"])
+        period = dash + gap
+        parts.append(
+            f'<path d="{escape(d)}" fill="none" stroke="{color}" stroke-width="{w}" '
+            f'stroke-linecap="round" stroke-dasharray="{dash} {gap}" '
+            f'style="animation:f{period} {period / 24:.2f}s linear infinite"/>'
+        )
+    periods = sorted({sum(FLOW_LOOK.get(m, FLOW_LOOK["water"])[2:]) for _d, m in paths})
+    css = "".join(
+        f"@keyframes f{p}{{from{{stroke-dashoffset:0}}to{{stroke-dashoffset:-{p}}}}}"
+        for p in periods
+    )
+    mask, body = "", "".join(parts)
+    if occluders:
+        holes = "".join(
+            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{x1 - x0:.1f}" height="{y1 - y0:.1f}" '
+            f'fill="#000"/>'
+            for x0, y0, x1, y1 in occluders
+        )
+        mask = (
+            f'<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="{width}" '
+            f'height="{height}"><rect width="{width}" height="{height}" fill="#fff"/>{holes}</mask>'
+        )
+        body = f'<g mask="url(#m)">{body}</g>'
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}"><style>{css}</style>{mask}{body}</svg>'
+    )
+
+
+def flow_conditions(flow, bindings):
+    """Conditions that show a flow layer: a mapped run proof on (any of them), else the first
+    mapped opening point above zero. None when nothing that proves flow is mapped."""
+    proofs = [bindings[t] for t in flow.get("proofs", []) if bindings.get(t)]
+    if proofs:
+        conds = [{"condition": "state", "entity": e, "state": "on"} for e in proofs]
+        return conds if len(conds) == 1 else [{"condition": "or", "conditions": conds}]
+    for tag in flow.get("open", []):
+        if bindings.get(tag):
+            return [{"condition": "numeric_state", "entity": bindings[tag], "above": 0.5}]
+    return None
+
+
+def flow_elements(drawing, bindings):
+    """One conditional full-size layer per flow group whose condition is mapped."""
+    w, h = drawing["width"], drawing["height"]
+    out = []
+    for flow in (drawing.get("flows") or {}).values():
+        conditions = flow_conditions(flow, bindings)
+        if not conditions:
+            continue
+        out.append(
+            {
+                "type": "conditional",
+                "conditions": conditions,
+                "elements": [
+                    {
+                        "type": "image",
+                        "image": data_uri(
+                            flow_svg(flow["paths"], w, h, drawing.get("occluders") or ())
+                        ),
+                        "style": {
+                            "left": "50%",
+                            "top": "50%",
+                            "width": "100%",
+                            "transform": "translate(-50%, -50%)",
+                            "pointer-events": "none",
+                        },
+                        **tap(None),
+                    }
+                ],
+            }
+        )
+    return out
+
+
 def overlay(drawing, bindings):
     """picture-elements elements for a drawing: state labels on anchors and status icons."""
     w, h = drawing["width"], drawing["height"]
-    elements = []
+    elements = flow_elements(drawing, bindings)  # under the values and status looks
     for tag, a in drawing["anchors"].items():
         entity = bindings.get(tag)
         if not entity or a.get("status") in ("candidate", "unplaced"):
@@ -581,7 +679,19 @@ def system_overview(system, members):
     Lines are drawn only for confirmed connections; without any, equipment is shown grouped.
     """
     cols = 3 if len(members) > 4 else 2 if len(members) > 1 else 1
-    bw, bh, gx, gy = 300, 190, 90, 80
+    used_ports = {}
+    for conn in system.get("connections", []):
+        for end in ("from", "to"):
+            used_ports.setdefault(conn[end]["equipment"], set()).add(conn[end]["port"])
+    most = 1
+    for record, template in members:
+        shown = [p for p in pid.ports(template) if p["id"] in used_ports.get(record["id"], ())]
+        for side in ("in", "out"):
+            most = max(most, len([p for p in shown if p["direction"] == side]))
+    values = {record["id"]: key_points(record, template) for record, template in members}
+    rows_v = max([len(v) for v in values.values()] + [0])
+    port_top = 92 + 26 * rows_v + 16
+    bw, bh, gx, gy = 300, port_top + 22 * most + 10, 90, 80
     rows = (len(members) + cols - 1) // cols
     width = max(1200, 80 + cols * bw + (cols - 1) * gx)
     height = 150 + rows * bh + (rows - 1) * gy + 90
@@ -599,7 +709,13 @@ def system_overview(system, members):
             f"{escape(record['name'])}</text>"
             f'<text x="{x + 16}" y="{y + 48}" fill="#7d8fa1" font-size="12">'
             f"{escape(template['name'])}</text>"
-            f'<text x="{x + 16}" y="{y + 72}" fill="#7d8fa1" font-size="12">Health</text></g>'
+            f'<text x="{x + 16}" y="{y + 72}" fill="#7d8fa1" font-size="12">Health</text>'
+            + "".join(
+                f'<text x="{x + 16}" y="{y + 96 + 26 * k}" fill="#7d8fa1" font-size="12">'
+                f"{escape(label)}</text>"
+                for k, (label, _tag) in enumerate(values[record["id"]])
+            )
+            + "</g>"
         )
         used = set()
         for conn in system.get("connections", []):
@@ -611,7 +727,7 @@ def system_overview(system, members):
             plist = [p for p in shown if p["direction"] == side]
             for k, port in enumerate(plist):
                 px = x if side == "in" else x + bw
-                py = y + 100 + k * 22
+                py = y + port_top + k * 22
                 color = pid.MEDIA[port["medium"]]["color"]
                 ports_at[(record["id"], port["id"])] = (px, py, y)
                 dots.append(
@@ -620,7 +736,7 @@ def system_overview(system, members):
                     f'font-size="11" text-anchor="{"start" if side == "in" else "end"}">'
                     f"{escape(port['label'])}</text>"
                 )
-    lines = []
+    lines, paths = [], []
     for n, conn in enumerate(system.get("connections", [])):
         a = ports_at.get((conn["from"]["equipment"], conn["from"]["port"]))
         b = ports_at.get((conn["to"]["equipment"], conn["to"]["port"]))
@@ -635,6 +751,7 @@ def system_overview(system, members):
         else:  # down the gutter under the source row, across, then into the inlet
             gutter = a[2] + bh + gy / 2 - 14 + 14 * n
             d = f"M{a[0]} {a[1]} H{x1} V{gutter} H{x2} V{b[1]} H{b[0]}"
+        paths.append((n, d, conn["medium"]))
         lines.append(
             f'<path d="{d}" fill="none" stroke="{spec["color"]}" '
             f'stroke-width="{min(spec["width"], 6)}" stroke-linejoin="round" '
@@ -682,19 +799,97 @@ def system_overview(system, members):
         + "".join(legend)
         + "</svg>"
     )
-    return {"svg": svg, "width": width, "height": height, "boxes": boxes, "box": (bw, bh)}
+    return {
+        "svg": svg,
+        "width": width,
+        "height": height,
+        "boxes": boxes,
+        "box": (bw, bh),
+        "paths": paths,
+        "values": values,
+    }
+
+
+def key_points(record, template, limit=4):
+    """[(label, tag)] shown inside a system box: mapped trend points first, then other mapped
+    analog feedback, at most ``limit``."""
+    bound = bindings_of(record, template)
+    by_tag = {p["tag"]: p for p in template["points"]}
+    order = [t for t in template.get("trends") or [] if t in by_tag]
+    order += [
+        p["tag"]
+        for p in template["points"]
+        if p["data_type"] == "analog" and p["role"] == "feedback" and p["tag"] not in order
+    ]
+    out = []
+    for tag in order:
+        if tag in bound and len(out) < limit:
+            out.append((by_tag[tag]["label"][:24], tag))
+    return out
+
+
+def connection_flow(conn, members_by_id, drawings):
+    """Conditions that animate a system connection: the run proofs (else openings) of the
+    flows of either end that carry the same medium family as the connection."""
+    family = pid.CONNECTION_MEDIA[conn["medium"]]
+    proofs, opening = [], []
+    for end in ("from", "to"):
+        eid = conn[end]["equipment"]
+        record, template = members_by_id[eid]
+        drawing = (drawings.get(eid) or (None, None))[0] or {}
+        bound = bindings_of(record, template)
+        for flow in (drawing.get("flows") or {}).values():
+            if not any(pid.CONNECTION_MEDIA.get(m) == family for _d, m in flow["paths"]):
+                continue
+            proofs += [bound[t] for t in flow["proofs"] if bound.get(t)]
+            opening += [bound[t] for t in flow["open"] if bound.get(t)]
+    proofs = list(dict.fromkeys(proofs))
+    if proofs:
+        conds = [{"condition": "state", "entity": e, "state": "on"} for e in proofs]
+        return conds if len(conds) == 1 else [{"condition": "or", "conditions": conds}]
+    if opening:
+        return [{"condition": "numeric_state", "entity": opening[0], "above": 0.5}]
+    return None
 
 
 def system_config(system, members, drawings, health, url_path):
     """Lovelace config: overview tab plus one tab per equipment, each from its own record."""
     over = system_overview(system, members)
     w, h = over["width"], over["height"]
+    by_id = {record["id"]: (record, template) for record, template in members}
     elements = []
-    for record, _template in members:
+    connections = system.get("connections", [])
+    for n, d, medium in over["paths"]:
+        conditions = connection_flow(connections[n], by_id, drawings)
+        if conditions:
+            elements.append(
+                {
+                    "type": "conditional",
+                    "conditions": conditions,
+                    "elements": [
+                        {
+                            "type": "image",
+                            "image": data_uri(flow_svg([(d, medium)], w, h)),
+                            "style": {
+                                "left": "50%",
+                                "top": "50%",
+                                "width": "100%",
+                                "transform": "translate(-50%, -50%)",
+                                "pointer-events": "none",
+                            },
+                            **tap(None),
+                        }
+                    ],
+                }
+            )
+    for record, template in members:
         x, y = over["boxes"][record["id"]]
         entity = health.get(record["id"])
         if entity:
             elements.append(_label(entity, x + 70, y + 68, w, h))
+        bound = bindings_of(record, template)
+        for k, (_label_text, tag) in enumerate(over["values"][record["id"]]):
+            elements.append(_label(bound[tag], x + 150, y + 92 + 26 * k, w, h))
         elements.append(
             {
                 "type": "icon",
@@ -713,10 +908,15 @@ def system_config(system, members, drawings, health, url_path):
                 **NO_ACTIONS,
             }
         )
+
+    def end_text(end):
+        record, template = by_id[end["equipment"]]
+        labels = {p["id"]: p["label"] for p in pid.ports(template)}
+        return f"{record['name']} · {labels.get(end['port'], end['port'])}"
+
     conn_rows = [
-        f"- {c['from']['equipment']} · {c['from']['port']} → {c['to']['equipment']} · "
-        f"{c['to']['port']} ({pid.MEDIA[c['medium']]['label']})"
-        for c in system.get("connections", [])
+        f"- {end_text(c['from'])} → {end_text(c['to'])} ({pid.MEDIA[c['medium']]['label']})"
+        for c in connections
     ]
     overview_cards = [
         {

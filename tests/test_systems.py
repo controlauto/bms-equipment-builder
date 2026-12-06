@@ -147,7 +147,7 @@ def test_dashboard_has_overview_and_one_tab_per_equipment_without_crossing():
     nav = [
         e["tap_action"]["navigation_path"]
         for e in config["views"][0]["cards"][0]["cards"][1]["elements"]
-        if e["tap_action"]["action"] == "navigate"
+        if e.get("tap_action", {}).get("action") == "navigate"
     ]
     assert nav == ["/bms-sys-plant-1/hx_1", "/bms-sys-plant-1/hx_2", "/bms-sys-plant-1/ahu_1"]
     for word in ("call-service", "perform-action", "toggle", "javascript"):
