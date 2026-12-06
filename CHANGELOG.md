@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.19.0
+
+Machine pages laid out like a hand-made operator view.
+
+- New page layout: navigation, status banner (alarm pill, offline and manual-mode states, mode chips, key values), P&ID, operator controls, process & pumps lists, 24-hour trends, engineering adjustments, outdoor reset curve, alarms and configuration.
+- Engineering groups named the way operators know them: *Supply setpoint*, *Steam valve control*, *Pump rotation*, *Heating enable and limits*, *Sensor diagnostics*, *Transducers & CTs*. Protected settings stay in their group, read only, with a lock.
+- *Process & pumps* are compact lists (*Process*, *Pumps*, *Outdoor reset / OAT link*). Read-only values that only repeat an adjustable one (for example *Min Supply SP* beside *Minimum Supply Setpoint*) are shown once, with the control.
+- Trends grouped the way they are compared: temperature (supply, return, outdoor air, setpoint), valve demand (with its manual value), pumps (run feedbacks) and pressure.
+- Editable fields are coloured by group (setpoint purple, valve amber, pumps blue, limits red); monitored values are neutral.
+- Alarms: all conditions, a 72 h logbook of alarm and status changes, and the reset button (operable pages only, with confirmation).
+- New option *Dashboard style*: auto (default), native or enhanced. Enhanced uses button-card and card-mod when installed; native uses core cards only.
+- Rows are always full: card rows wrap and grow, charts keep equal sizes.
+
 ## 1.18.1
 
 - Each entity appears once per page: a setpoint or command shown in *Operator controls* is not repeated in *Process & pumps*.

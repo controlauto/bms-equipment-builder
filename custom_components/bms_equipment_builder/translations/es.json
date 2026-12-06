@@ -28,7 +28,8 @@
           "hx_overheat_band_f": "Banda de sobrecalentamiento sobre el setpoint",
           "settings_views": "Controles operables en los dashboards generados",
           "locked_equipment": "Equipos bloqueados (IDs separados por coma)",
-          "grafana_panel": "Panel de la app Grafana (por ejemplo a0d7b954_grafana)"
+          "grafana_panel": "Panel de la app Grafana (por ejemplo a0d7b954_grafana)",
+          "dashboard_style": "Estilo de los dashboards (auto usa button-card y card-mod si están instalados)"
         },
         "data_description": {
           "stale_minutes": "Un punto analógico sin muestras nuevas durante este tiempo se reporta como desactualizado.",
