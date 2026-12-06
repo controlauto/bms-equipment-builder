@@ -163,6 +163,17 @@ def test_system_boxes_show_live_values_and_names():
     assert "secondary_supply_out" not in text
 
 
+def test_system_value_labels_are_distinct():
+    s = clean_system(LOOP, ITEMS, CATALOG)
+    sp = {"WATER_SP": {"entity_id": "sensor.hx_1_sp"}}
+    hx = {**ITEMS["hx_1"], "bindings": {**ITEMS["hx_1"]["bindings"], **sp}}
+    over = views.system_overview(
+        s, [(hx, TEMPLATES["hx_steam"]), (ITEMS["ahu_1"], TEMPLATES["ahu_economizer"])]
+    )
+    labels = [label for label, _tag in over["values"]["hx_1"]]
+    assert len(labels) == len(set(labels)), labels
+
+
 def test_system_connection_moves_with_the_pumps_of_its_loop():
     overview = system_config()["views"][0]["cards"][0]["cards"][1]
     layers = [e for e in overview["elements"] if e["type"] == "conditional"]
