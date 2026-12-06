@@ -247,10 +247,16 @@ def normalize_unit(value):
     return str(value or "").strip().lower().replace("₂", "2").replace(" ", "")
 
 
+def _minutes(seconds):
+    return f"{int(seconds // 60)} min"
+
+
 def live_checks(record, template, states=None, shared=None, stale_s=STALE_SECONDS):
     """Live point health, unit comparison and duplicate bindings.
 
-    states: {entity_id: {"state", "unit", "age"}} for bound entities that exist.
+    states: {entity_id: {"state", "unit", "age"[, "silent", "silent_scope"]}} for bound entities
+    that exist. "silent" (seconds the source has been quiet; None = cannot tell) drives the
+    stale check when present, so a steady value from a live device is not stale.
     shared: {entity_id: [(equipment_id, tag), ...]} over active saved records.
     """
     states = states or {}
@@ -294,20 +300,23 @@ def live_checks(record, template, states=None, shared=None, stale_s=STALE_SECOND
                 {"point": tag, "status": "offline", "message": f"Entity is {live['state']}"}
             )
             continue
+        silent = live.get("silent", live.get("age"))
         if (
             point["data_type"] == "analog"
             and point["role"] not in ("setpoint", "command")
-            and live.get("age") is not None
-            and live["age"] > stale_s
+            and silent is not None
+            and silent > stale_s
         ):
             health["stale"] += 1
-            issues.append(
-                {
-                    "point": tag,
-                    "status": "stale",
-                    "message": f"No update for {int(live['age'] // 60)} min",
-                }
-            )
+            if live.get("silent_scope") == "device":
+                message = (
+                    "No update from its device for " + _minutes(silent)
+                    if silent != float("inf")
+                    else "Its device has no live entity"
+                )
+            else:
+                message = "No update for " + _minutes(silent)
+            issues.append({"point": tag, "status": "stale", "message": message})
         else:
             health["online"] += 1
         expected = point["engineering_unit"]

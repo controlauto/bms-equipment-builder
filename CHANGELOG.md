@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.4
+
+- Fixed: steady readings were flagged *stale* ("No update for … min"). Many integrations (ESPHome, MQTT, Zigbee, templates) only send a value when it changes, so a damper parked at 0 % or a constant outdoor temperature is not a dead point. A point is now stale only when its **device** has been silent for the stale window (any of the device's entities reporting counts as a heartbeat); the message then reads "No update from its device for … min".
+- Points without a device from a push integration are no longer judged by age; their own *unavailable* state and the frozen-sensor rule still catch failures. Polling or unknown sources keep the per-entity check.
+
 ## 1.19.3
 
 - Fixed: the panel could stay on "Waiting for the Home Assistant connection." with no Retry. Home Assistant can hand the session to the panel element before the panel module has registered it; the panel now picks it up.

@@ -208,3 +208,77 @@ async def test_binding_index_keeps_drafts_archives_and_live_state(hass):
     hass.states.async_remove("sensor.shared")
     assert not _live_context(hass, inv)["entities"]
     assert inv.binding_index()[0] == {"sensor.shared"}
+
+
+def test_stale_follows_the_source_not_the_value():
+    record = hx(
+        "hx_s", SWT="sensor.s_swt", RWT="sensor.s_rwt", OAT="sensor.s_oat", WATER_DP="sensor.s_dp"
+    )
+    old = STALE_SECONDS + 600
+    states = {
+        # Steady value, but its device reported something else a moment ago: alive.
+        "sensor.s_swt": {**live(age=old), "silent": 5, "silent_scope": "device"},
+        # The whole device has been quiet: stale, and the message says so.
+        "sensor.s_rwt": {**live(age=old), "silent": old, "silent_scope": "device"},
+        # Push integration without a device: no heartbeat to judge, never stale by age.
+        "sensor.s_oat": {**live(age=old * 10), "silent": None, "silent_scope": "push"},
+        # Device with no live entity at all.
+        "sensor.s_dp": {
+            **live(state="5", unit="psi", age=old),
+            "silent": float("inf"),
+            "silent_scope": "device",
+        },
+    }
+    result = live_checks(record, HX, states, {})
+    assert result["health"] == {"online": 2, "offline": 0, "stale": 2}
+    assert messages(result, "SWT") == []
+    assert messages(result, "RWT") == ["No update from its device for 70 min"]
+    assert "No update" not in " ".join(messages(result, "OAT"))
+    assert messages(result, "WATER_DP") == ["Its device has no live entity"]
+
+
+async def test_live_context_uses_the_device_heartbeat(hass, freezer):
+    from datetime import timedelta
+
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from custom_components.bms_equipment_builder import _live_context
+
+    entry = MockConfigEntry(domain="demo")
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("demo", "hx_dev")}
+    )
+    ents = er.async_get(hass)
+    for uid in ("swt", "heartbeat"):
+        ents.async_get_or_create(
+            "sensor",
+            "demo",
+            uid,
+            device_id=device.id,
+            config_entry=entry,
+            suggested_object_id=f"dev_{uid}",
+        )
+    ents.async_get_or_create("sensor", "demo", "loose", suggested_object_id="loose")
+
+    inv = Inventory(hass, CATALOG)
+    await inv.save(hx("hx_dev", SWT="sensor.dev_swt", RWT="sensor.loose"), 0)
+    start = dt_util.utcnow()
+    hass.states.async_set("sensor.dev_swt", "150")
+    hass.states.async_set("sensor.dev_heartbeat", "1")
+    hass.states.async_set("sensor.loose", "140")
+
+    freezer.move_to(start + timedelta(seconds=STALE_SECONDS + 600))
+    hass.states.async_set("sensor.dev_heartbeat", "2")  # the device is still talking
+    ctx = _live_context(hass, inv)["states"]
+    assert ctx["sensor.dev_swt"]["age"] > STALE_SECONDS
+    assert ctx["sensor.dev_swt"]["silent"] < 1 and ctx["sensor.dev_swt"]["silent_scope"] == "device"
+    # 'demo' has no loaded integration here: treated as polling, entity age is kept.
+    assert ctx["sensor.loose"]["silent_scope"] == "entity"
+    assert ctx["sensor.loose"]["silent"] > STALE_SECONDS
+
+    freezer.move_to(start + timedelta(seconds=2 * STALE_SECONDS + 1200))
+    ctx = _live_context(hass, inv)["states"]
+    assert ctx["sensor.dev_swt"]["silent"] > STALE_SECONDS  # whole device quiet now
