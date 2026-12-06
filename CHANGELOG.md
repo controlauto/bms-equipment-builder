@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.20.2
+
+- Fix (1.20.1 regression): the − / + steppers were nested button-cards with a JavaScript
+  tap action, but button-card evaluates every `[[[ ]]]` template inside a nested card's
+  config when the parent card renders. The step code therefore ran on each render (writing
+  the current value again and raising "sending" toasts) and did nothing on a real press.
+  The buttons are now HTML rendered by the control card itself, with a click handler.
+- The pending target is shown dimmed in the control card ("135 °F …") until the entity
+  reports it (or for 20 s) instead of toasts; only a failed write raises a toast.
+- Tapping elsewhere on a number control does nothing (no more-info dialog over it).
+
 ## 1.20.1
 
 - Operator steppers (− / +) now add up fast presses in the browser and send one value after a

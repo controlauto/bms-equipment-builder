@@ -330,16 +330,17 @@ def test_number_control_is_one_card_with_steppers_and_back_button():
     assert wide and card["type"] == "custom:button-card"
     assert "card_mod" not in card and card["show_icon"] is False
     assert set(card["custom_fields"]) == {"minus", "plus"}
-    minus = card["custom_fields"]["minus"]["card"]
-    js = minus["tap_action"]["javascript"]
-    assert minus["tap_action"]["action"] == "javascript" and "hold_action" not in minus
+    minus, plus = card["custom_fields"]["minus"], card["custom_fields"]["plus"]
+    # The buttons are HTML with a click handler rendered by the control card itself:
+    # a nested card's [[[ ]]] action would be evaluated by the parent on every render.
+    assert isinstance(minus, str) and "@click=${go}" in minus and "mdi:minus" in minus
+    assert "sign = -1;" in minus and "sign = 1;" in plus and "mdi:plus" in plus
     # One debounced write from the accumulated target, never one write per press.
-    assert '"number.unit_sp", sign = -1, dom = "number"' in js
-    assert "callService(dom, 'set_value'" in js and "clearTimeout(p.h)" in js
-    assert "setTimeout(" in js and "}, 1200);" in js and "p.v" in js
-    plus = card["custom_fields"]["plus"]["card"]["tap_action"]["javascript"]
-    assert "sign = 1," in plus
-    assert minus["icon"] == "mdi:minus"
+    assert "'set_value'" in minus and "clearTimeout(p.h)" in minus and "}, 1200);" in minus
+    assert "pointer-events: auto" in minus and card["tap_action"] == {"action": "none"}
+    # The pending target is shown dimmed in the card until the entity reports it.
+    assert "__bmsStep" in card["state_display"] and "\u2026" in card["state_display"]
+    assert any("opacity" in d for d in card["styles"]["state"])
     areas = [d for d in card["styles"]["grid"] if "grid-template-areas" in d][0]
     assert areas["grid-template-areas"] == '"minus n plus" "minus s plus"'
 
