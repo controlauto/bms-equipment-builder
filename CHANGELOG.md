@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.3
+
+- Fixed: the panel could stay on "Waiting for the Home Assistant connection." with no Retry. Home Assistant can hand the session to the panel element before the panel module has registered it; the panel now picks it up.
+- The panel loads the template catalog, then the inventory, once; each step has a time limit, a failure names the step and offers Retry without reloading Home Assistant, and a late answer of an earlier attempt is ignored. Activity and systems load afterwards and never hide the inventory.
+
 ## 1.19.2
 
 - System dashboards in the same style as the machine pages: the overview has navigation to every member, a banner with each member's health and key values (and a pill while any member has findings), the animated overview drawing and the confirmed connections.
