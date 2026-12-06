@@ -258,3 +258,64 @@ def test_enhanced_page_reuses_the_machines_own_floorplan_card():
         RECORD, TEMPLATE, drawing, source, sections=s, info=INFO, style="native"
     )
     assert "custom:floorplan-card" not in json.dumps(native)  # core cards only
+
+
+def test_enhanced_system_overview_and_member_pages():
+    from custom_components.bms_equipment_builder.systems import clean_system
+
+    catalog = load_catalog()
+    ahu = {
+        "id": "ahu_7",
+        "name": "AHU-7",
+        "template_id": "ahu_economizer",
+        "bindings": {"SAT": {"entity_id": "sensor.ahu_7_sat"}},
+    }
+    items = {U: RECORD, "ahu_7": ahu}
+    raw = {
+        "id": "loop_7",
+        "name": "Loop 7",
+        "members": [U, "ahu_7"],
+        "connections": [
+            {
+                "from": {"equipment": U, "port": "secondary_supply_out"},
+                "to": {"equipment": "ahu_7", "port": "heating_coil_supply_in"},
+                "medium": "hot_water",
+                "confirmed": True,
+            }
+        ],
+    }
+    system = clean_system(raw, items, catalog)
+    members = [(items[e], T[items[e]["template_id"]]) for e in system["members"]]
+    drawings = {r["id"]: (views.generic_drawing(r, t), None) for r, t in members}
+    s = extras.classify(RECORD, set(BIND.values()), INFO)
+    page_hx = views.machine_view(
+        RECORD,
+        TEMPLATE,
+        DRAWING,
+        sections=s,
+        info=INFO,
+        style="enhanced",
+        system=("Loop 7", "/bms-sys-loop-7/system"),
+    )
+    config = views.system_config(
+        system,
+        members,
+        drawings,
+        {U: f"sensor.{U}_health"},
+        "bms-sys-loop-7",
+        pages={U: page_hx},
+        style="enhanced",
+        problems={U: f"binary_sensor.{U}_problem"},
+    )
+    overview, hx_tab, ahu_tab = config["views"]
+    cards = overview["cards"][0]["cards"]
+    names = [b["name"] for b in cards[0]["cards"]]
+    assert names == ["Home", "Loop 7", "UNIT-7", "AHU-7"]
+    banner = cards[1]
+    assert f"binary_sensor.{U}_problem" in banner["triggers_update"]
+    assert f"sensor.{U}_health" in banner["triggers_update"]
+    assert "equipment with findings" in banner["custom_fields"]["head"]
+    assert cards[2]["type"] == "picture-elements"
+    assert hx_tab["path"] == U and hx_tab["cards"] == page_hx["cards"]
+    assert [b["name"] for b in hx_tab["cards"][0]["cards"][0]["cards"]][:2] == ["Home", "Loop 7"]
+    assert ahu_tab["path"] == "ahu_7"  # no page given: the simple monitoring view

@@ -1024,6 +1024,7 @@ def machine_view(
     locked=False,
     grafana_panel=None,
     style="native",
+    system=None,
 ):
     """The whole machine on one page, in the order operators read it: drawing, active alarms,
     operator controls, process & pumps, 24 h trends, engineering adjustments, alarms and
@@ -1057,6 +1058,7 @@ def machine_view(
             grafana_panel,
             locked,
             configuration_cards(record, template),
+            system,
         )
         return {
             "title": record["name"],
@@ -1625,8 +1627,14 @@ def connection_flow(conn, members_by_id, drawings):
     return None
 
 
-def system_config(system, members, drawings, health, url_path):
-    """Lovelace config: overview tab plus one tab per equipment, each from its own record."""
+def system_config(
+    system, members, drawings, health, url_path, pages=None, style="native", problems=None
+):
+    """Lovelace config: overview tab plus one tab per equipment, each from its own record.
+
+    ``pages`` ({equipment_id: view}) are the members' full machine pages; without them each tab
+    is the simple monitoring view. ``style`` 'enhanced' draws the overview like the machine
+    pages (navigation, banner with member health and key values)."""
     over = system_overview(system, members)
     w, h = over["width"], over["height"]
     by_id = {record["id"]: (record, template) for record, template in members}
@@ -1693,14 +1701,40 @@ def system_config(system, members, drawings, health, url_path):
         f"- {end_text(c['from'])} → {end_text(c['to'])} ({pid.MEDIA[c['medium']]['label']})"
         for c in connections
     ]
-    overview_cards = [
-        {
-            "type": "markdown",
-            "content": f"## {system['name']}\n\nSystem overview · monitoring only\n\n"
-            + ("\n".join(conn_rows) if conn_rows else "Grouped: no confirmed connections."),
-        },
-        {"type": "picture-elements", "image": data_uri(over["svg"]), "elements": elements},
-    ]
+    overview_card = {
+        "type": "picture-elements",
+        "image": data_uri(over["svg"]),
+        "elements": elements,
+    }
+    if style == "enhanced":
+        from . import page
+
+        values = {}
+        for record, template in members:
+            bound = bindings_of(record, template)
+            units = {p["tag"]: p["engineering_unit"] for p in template["points"]}
+            values[record["id"]] = [
+                (label, bound[tag], units.get(tag)) for label, tag in over["values"][record["id"]]
+            ]
+        overview_cards = page.system_cards(
+            system,
+            members,
+            overview_card,
+            [row[2:] for row in conn_rows],
+            health,
+            problems or {},
+            values,
+            url_path,
+        )
+    else:
+        overview_cards = [
+            {
+                "type": "markdown",
+                "content": f"## {system['name']}\n\nSystem overview · monitoring only\n\n"
+                + ("\n".join(conn_rows) if conn_rows else "Grouped: no confirmed connections."),
+            },
+            overview_card,
+        ]
     views = [
         {
             "title": "Overview",
@@ -1710,7 +1744,12 @@ def system_config(system, members, drawings, health, url_path):
             "cards": [{"type": "vertical-stack", "cards": overview_cards}],
         }
     ]
+    if style == "enhanced":
+        views[0]["background"] = "#0a1017"
     for record, template in members:
         drawing, source = drawings[record["id"]]
-        views.append(equipment_view(record, template, drawing, source, path=record["id"]))
+        if pages and record["id"] in pages:
+            views.append({**pages[record["id"]], "path": record["id"]})
+        else:
+            views.append(equipment_view(record, template, drawing, source, path=record["id"]))
     return {"title": system["name"], "views": views}

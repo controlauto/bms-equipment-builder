@@ -900,15 +900,10 @@ def locked_equipment(options):
     return {x for x in re.split(r"[\s,;]+", str(options.get("locked_equipment") or "")) if x}
 
 
-async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=False):
-    """url_path, title, config and P&ID review of one equipment's monitoring dashboard."""
-    record = inv.get(equipment_id)
-    if record["archived"]:
-        raise ValueError("Archived equipment")
-    template = template_by_id(inv.catalog, record["template_id"])
-    drawing, source = await _drawing(hass, record, template, set(accepted), generic=generic)
+def machine_page(hass, inv, record, template, drawing, source, style, system=None):
+    """The one-page view of a machine, with the integration's options applied."""
     info, sections = equipment_sections(hass, record, template)
-    view = views.machine_view(
+    return views.machine_view(
         record,
         template,
         drawing,
@@ -918,8 +913,20 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         operable=bool(inv.options.get("settings_views")),
         locked=record["id"] in locked_equipment(inv.options),
         grafana_panel=inv.options.get("grafana_panel") or None,
-        style=await dashboard_style(hass, inv.options),
+        style=style,
+        system=system,
     )
+
+
+async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=False):
+    """url_path, title, config and P&ID review of one equipment's monitoring dashboard."""
+    record = inv.get(equipment_id)
+    if record["archived"]:
+        raise ValueError("Archived equipment")
+    template = template_by_id(inv.catalog, record["template_id"])
+    drawing, source = await _drawing(hass, record, template, set(accepted), generic=generic)
+    style = await dashboard_style(hass, inv.options)
+    view = machine_page(hass, inv, record, template, drawing, source, style)
     config = {"views": [view]}  # one page per machine
     return {
         "url_path": "bms-eq-" + record["id"].replace("_", "-"),
@@ -1006,7 +1013,9 @@ async def system_dashboard(hass, inv, raw_system, accepted=None):
     )
     sources = views.view_sources(await _lovelace_configs(hass))
     registry = er.async_get(hass)
-    members, drawings, health, pids = [], {}, {}, {}
+    members, drawings, health, pids, problems, pages = [], {}, {}, {}, {}, {}
+    url_path = "bms-sys-" + system["id"].replace("_", "-")
+    style = await dashboard_style(hass, inv.options)
     for eid in system["members"]:
         record = inv.items[eid]
         template = template_by_id(inv.catalog, record["template_id"])
@@ -1019,7 +1028,19 @@ async def system_dashboard(hass, inv, raw_system, accepted=None):
         entity = registry.async_get_entity_id("sensor", DOMAIN, f"{eid}_health")
         if entity:
             health[eid] = entity
-    url_path = "bms-sys-" + system["id"].replace("_", "-")
+        problem = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{eid}_problem")
+        if problem:
+            problems[eid] = problem
+        pages[eid] = machine_page(
+            hass,
+            inv,
+            record,
+            template,
+            drawing,
+            source,
+            style,
+            (system["name"], f"/{url_path}/system"),
+        )
     overview = views.system_overview(system, members)
     return {
         "system": system,
@@ -1028,7 +1049,9 @@ async def system_dashboard(hass, inv, raw_system, accepted=None):
         "composition": composition(system, inv.items, inv.catalog),
         "overview": views.data_uri(overview["svg"]),
         "pid": pids,
-        "config": views.system_config(system, members, drawings, health, url_path),
+        "config": views.system_config(
+            system, members, drawings, health, url_path, pages, style, problems
+        ),
     }
 
 
