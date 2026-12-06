@@ -815,10 +815,16 @@ GRAFANA_JS = """[[[
 ]]]"""
 
 
-def nav_row(record, grafana_panel):
+def nav_row(record, grafana_panel, system=None):
     buttons = [
         _pill_button("Home", "mdi:home-city", {"action": "navigate", "navigation_path": "/"})
     ]
+    if system:  # (name, path) of the system page this machine is a tab of
+        buttons.append(
+            _pill_button(
+                system[0], "mdi:sitemap", {"action": "navigate", "navigation_path": system[1]}
+            )
+        )
     url = record.get("dashboard_url") or ""
     if url.startswith("/"):
         buttons.append(
@@ -880,11 +886,12 @@ BANNER_JS = """[[[
   const alarms = specific > 0 ? specific : (B.general.some(on) ? 1 : 0);
   const manual = B.manual ? on(B.manual) : false;
   const cls = offline ? 'bad' : (alarms ? 'bad' : (manual ? 'warn' : 'ok'));
-  const txt = offline ? 'Controller offline' : (alarms ? alarms + ' active alarm' + (alarms > 1 ? 's' : '') :
+  const txt = offline ? 'Controller offline' : (alarms ? alarms + ' ' + (alarms > 1 ? (B.words || 'active alarms') : (B.word || 'active alarm')) :
     (manual ? 'Manual mode' : 'All normal'));
   const chip = c => {
     let value, good;
-    if (c.on === null) { const v = n(c.e); value = v === null ? '\\u2014' : Math.round(v); good = v !== null; }
+    if (c.on === 'text') { value = t(c.e); good = st(c.e) === c.good; }
+    else if (c.on === null) { const v = n(c.e); value = v === null ? '\\u2014' : Math.round(v); good = v !== null; }
     else { const s = st(c.e); value = s === 'on' ? c.on : (s === 'off' ? c.off : '\\u2014'); good = s === c.good; }
     return `<div class="m"><i style="background:${good ? '%s' : '#4b5d70'}"></i>${esc(c.l)} <b>${value}</b></div>`;
   };
@@ -921,6 +928,8 @@ def banner(model):
             {"l": k["label"], "e": k["entity"], "u": k["unit"], "c": k["color"]} for k in m["kpis"]
         ],
     }
+    if m.get("word"):
+        data["word"], data["words"] = m["word"]
     watched = sorted(
         {x for x in [m["status"], m["offline"], m["manual"], *m["general"], *m["specific"]] if x}
         | {c[1] for c in m["chips"]}
@@ -1183,10 +1192,10 @@ def _mode_label(locked, writable):
     return "Changes are written at once · limits, trips and safeties stay read only"
 
 
-def enhanced_cards(model, record, drawing_card, grafana_panel, locked, config_cards):
+def enhanced_cards(model, record, drawing_card, grafana_panel, locked, config_cards, system=None):
     m = model
     wr = m["writable"]
-    cards = [nav_row(record, grafana_panel), banner(m)]
+    cards = [nav_row(record, grafana_panel, system), banner(m)]
     drawing = dict(drawing_card)
     drawing.setdefault("card_mod", None)
     drawing["card_mod"] = drawing["card_mod"] or _mod(
@@ -1339,3 +1348,67 @@ def _readback(label, writable_words):
     'Minimum Supply Setpoint') is shown once, with the control."""
     words = _words(label)
     return len(words) >= 2 and any(words <= w and len(w - words) <= 1 for w in writable_words)
+
+
+def system_cards(system, members, overview_card, connections, health, problems, values, url_path):
+    """Enhanced overview of a system: navigation to every member, a banner with each member's
+    health and key values, the animated overview drawing and the confirmed connections."""
+    nav = [_pill_button("Home", "mdi:home-city", {"action": "navigate", "navigation_path": "/"})]
+    nav.append(_pill_button(system["name"], "mdi:sitemap", {"action": "none"}, current=True))
+    for record, _template in members:
+        nav.append(
+            _pill_button(
+                record["name"],
+                "mdi:pipe",
+                {"action": "navigate", "navigation_path": f"/{url_path}/{record['id']}"},
+            )
+        )
+    chips = [
+        (record["name"], health[record["id"]], "text", None, "ok")
+        for record, _t in members
+        if record["id"] in health
+    ]
+    kpis = []
+    for record, _t in members:
+        for label, entity, unit in values.get(record["id"], [])[:2]:
+            kpis.append(
+                {
+                    "entity": entity,
+                    "label": f"{record['name']} · {label}",
+                    "unit": unit or "",
+                    "color": TEXT,
+                }
+            )
+    linked = len(connections)
+    model = {
+        "title": system["name"],
+        "subtitle": f"System overview · {len(members)} equipment · "
+        + (f"{linked} confirmed connection{'s' if linked != 1 else ''}" if linked else "grouped"),
+        "status": None,
+        "offline": None,
+        "general": [],
+        "specific": [problems[r["id"]] for r, _t in members if r["id"] in problems],
+        "manual": None,
+        "chips": chips,
+        "kpis": kpis[:8],
+        "word": ("equipment with findings", "equipment with findings"),
+    }
+    drawing = dict(overview_card)
+    drawing["card_mod"] = _mod(
+        f"ha-card {{ background: #0d151d; border: 1px solid {BORDER}; border-radius: 16px;"
+        " overflow: hidden; box-shadow: none; padding: 0; }"
+    )
+    cards = [{"type": "horizontal-stack", "cards": nav}, banner(model), drawing]
+    if connections:
+        cards.append(section_header("Connections", "Confirmed port to port"))
+        cards.append(
+            {
+                "type": "markdown",
+                "content": "\n".join(f"- {row}" for row in connections),
+                "card_mod": _mod(
+                    f"ha-card {{ background:{CARD}; border:1px solid {BORDER}; border-radius:14px;"
+                    " box-shadow:none; }"
+                ),
+            }
+        )
+    return cards

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.2
+
+- System dashboards in the same style as the machine pages: the overview has navigation to every member, a banner with each member's health and key values (and a pill while any member has findings), the animated overview drawing and the confirmed connections.
+- Each member tab of a system is now the member's full machine page (operator controls, lists, trends, engineering, alarms, configuration) with a link back to the system.
+
 ## 1.19.1
 
 - Enhanced pages reuse the machine's own drawing: when an existing view already shows the equipment with a floorplan card (and the drawing passes the reuse checks), the page embeds that same card with its live rules and styling instead of the generated P&ID. Native pages keep core cards only.
