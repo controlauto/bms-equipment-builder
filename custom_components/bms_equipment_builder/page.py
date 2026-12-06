@@ -1021,8 +1021,8 @@ STEP_HTML_JS = (
     "bubbles: true, composed: true})); }); "
     "setTimeout(ref, 20500); }, %d); "
     "P[id] = e; ref(); }; "
-    "return html`<div role=\"button\" title=\"%s\" @click=${go} style=\"%s\">"
-    "<ha-icon icon=\"%s\" style=\"width: 22px; color: %s;\"></ha-icon></div>`; ]]]"
+    'return html`<div role="button" title="%s" @click=${go} style="%s">'
+    '<ha-icon icon="%s" style="width: 22px; color: %s;"></ha-icon></div>`; ]]]'
 )
 STEP_DEBOUNCE_MS = 1200
 # Pending target of this card's entity, dropped once the entity reports it (after the
@@ -1033,7 +1033,8 @@ _PENDING = (
     "|| Date.now() - q.t > 20000)) { delete P[id]; q = undefined; } "
 )
 PENDING_STATE_JS = (
-    "[[[ if (!entity) return '\u2014'; " + _PENDING
+    "[[[ if (!entity) return '\u2014'; "
+    + _PENDING
     + "const f = (x) => (hass.formatEntityState ? hass.formatEntityState(entity, String(x)) "
     ": x + (entity.attributes.unit_of_measurement ? ' ' + entity.attributes.unit_of_measurement : '')); "
     "return q ? f(q.v) + ' \u2026' : f(entity.state); ]]]"
