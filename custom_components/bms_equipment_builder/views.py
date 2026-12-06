@@ -1022,42 +1022,52 @@ def machine_view(
     operable=False,
     locked=False,
     grafana_panel=None,
+    style="native",
 ):
     """The whole machine on one page, in the order operators read it: drawing, active alarms,
     operator controls, process & pumps, 24 h trends, engineering adjustments, alarms and
     configuration. Controls are operable only with the option on and the machine not locked."""
+    from . import page
+
     sections = sections or {}
     info = info or {}
     writable = operable and not locked
-    controls = control_cards(record, template, drawing, writable, sections)
-    shown = {
-        c["entity"]
-        for card in controls
-        if card.get("type") == "conditional"
-        for c in _layout_cards(card["card"])
+    bindings = bindings_of(record, template)
+    model = page.page_model(record, template, drawing, sections, info, writable, bindings)
+    drawing_card = {
+        "type": "picture-elements",
+        "image": drawing["image"],
+        "elements": overlay(drawing, bindings),
     }
-    monitoring = equipment_cards(record, template, drawing, source, sections, shown, info)
-    header, picture, process = monitoring[0], monitoring[1], monitoring[2:]
-    process = [c for c in process if c.get("type") != "entity-filter"]  # active alarms go first
-    head = [header["content"].replace(" · monitoring only", ""), _mode_text(locked, operable)]
+    extra = []
+    if source:
+        extra.append(
+            f"Drawing reused from the existing view **{source['title']}** · "
+            f"[Open original view]({source['link']})"
+        )
+    if style == "enhanced":
+        cards = page.enhanced_cards(
+            model,
+            record,
+            drawing_card,
+            grafana_panel,
+            locked,
+            configuration_cards(record, template),
+        )
+        return {
+            "title": record["name"],
+            "path": "overview",
+            "type": "panel",
+            "icon": "mdi:pipe",
+            "background": page.BG,
+            "cards": [{"type": "vertical-stack", "cards": cards}],
+        }
+    extra.append(_mode_text(locked, operable))
     if grafana_panel:
-        head.append(grafana_link(record, grafana_panel))
+        extra.append(grafana_link(record, grafana_panel))
     if record.get("dashboard_url", "").startswith("/") and not source:
-        head.append(f"[Open the existing view]({record['dashboard_url']})")
-    cards = [{"type": "markdown", "content": "\n\n".join(head)}, picture]
-    cards += active_alarms(sections)
-    if controls:
-        cards += [_title("Operator controls", "mdi:tune-vertical"), *controls]
-    cards += [_title("Process & pumps", "mdi:gauge"), *process]
-    graphs = trend_graphs(record, template, sections, info)
-    if graphs:
-        cards += [_title("24-hour trends", "mdi:chart-line"), *responsive_grid(graphs, (2, 2, 1))]
-    engineering = engineering_cards(record, template, writable, sections)
-    if engineering:
-        cards += [_title("Engineering adjustments", "mdi:cog-outline"), *engineering]
-    alarms = alarm_cards(record, sections, writable)
-    if alarms:
-        cards += [_title("Alarms", "mdi:alarm-light"), *alarms]
+        extra.append(f"[Open the existing view]({record['dashboard_url']})")
+    cards = page.native_cards(model, drawing_card, extra, filled_grid, responsive_grid)
     cards += [
         _title("Configuration", "mdi:clipboard-list-outline"),
         *configuration_cards(record, template),

@@ -413,8 +413,8 @@ class Sheet:
             f'<path d="M40 0 H0 V40" fill="none" stroke="#132030" stroke-width="1"/></pattern>'
             f'<rect x="0" y="0" width="{W}" height="{height}" fill="url(#grid)" opacity=".55"/>'
             f'<text class="title" x="28" y="40">{_e(title)}</text>'
-            f'<text class="sub" x="28" y="62">Generated P&amp;ID · monitoring only · values live '
-            f"in Home Assistant</text>"
+            f'<text class="sub" x="28" y="62">Generated P&amp;ID · values live in Home Assistant'
+            f"</text>"
             + "".join(self.parts)
             + f'<g class="legend" transform="translate(0 {height - 18})">{"".join(legend)}</g>'
             + "</svg>"

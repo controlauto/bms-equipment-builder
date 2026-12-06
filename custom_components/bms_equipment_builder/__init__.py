@@ -876,6 +876,25 @@ def equipment_sections(hass, record, template):
     return info, sections
 
 
+async def dashboard_style(hass, options):
+    """'native' or 'enhanced' for generated machine pages. 'auto' (the default) picks enhanced
+    only when the custom:button-card and card-mod resources are registered in Lovelace."""
+    choice = options.get("dashboard_style", "auto")
+    if choice in ("native", "enhanced"):
+        return choice
+    data = hass.data.get("lovelace")
+    resources = getattr(data, "resources", None)
+    if resources is None and isinstance(data, dict):
+        resources = data.get("resources")
+    try:
+        if not getattr(resources, "loaded", True):
+            await resources.async_load()
+        urls = " ".join(str(r.get("url", "")) for r in resources.async_items() or [])
+    except Exception:  # no Lovelace resources (YAML errors, minimal setups): stay native
+        return "native"
+    return "enhanced" if "button-card" in urls and "card-mod" in urls else "native"
+
+
 def locked_equipment(options):
     """Equipment IDs the options list as locked (comma, space or newline separated)."""
     return {x for x in re.split(r"[\s,;]+", str(options.get("locked_equipment") or "")) if x}
@@ -899,6 +918,7 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         operable=bool(inv.options.get("settings_views")),
         locked=record["id"] in locked_equipment(inv.options),
         grafana_panel=inv.options.get("grafana_panel") or None,
+        style=await dashboard_style(hass, inv.options),
     )
     config = {"views": [view]}  # one page per machine
     return {

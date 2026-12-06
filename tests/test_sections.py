@@ -166,6 +166,19 @@ def test_controls_already_mapped_as_points_are_not_repeated():
     assert "number.unit_9_manual_supply_setpoint" not in json.dumps(s)
 
 
+def walk(card):
+    yield card
+    for key in ("cards",):
+        for c in card.get(key) or []:
+            yield from walk(c)
+    if isinstance(card.get("card"), dict):
+        yield from walk(card["card"])
+
+
+def all_cards(view):
+    return [c for top in view["cards"] for c in walk(top)]
+
+
 def headings(view):
     return [
         c["heading"]
@@ -186,8 +199,13 @@ def test_one_page_per_machine_in_operator_order():
         "Alarms",
         "Configuration",
     ]
-    cards = view["cards"][0]["cards"]
-    assert cards[1]["type"] == "picture-elements" and cards[2]["type"] == "entity-filter"
+    types = [c["type"] for c in view["cards"][0]["cards"]]
+    assert types[0] == "markdown"  # header with the live alarm pill and mode chips
+    assert types.index("picture-elements") < types.index("entity-filter")
+
+
+def tiles_of(view):
+    return {c["entity"]: c for c in all_cards(view) if c.get("type") == "tile"}
 
 
 def test_one_page_is_read_only_unless_operable():
@@ -207,9 +225,11 @@ def test_one_page_is_read_only_unless_operable():
     )
     text = json.dumps(op)
     assert "numeric-input" in text and "button.press" in text and "[Open Grafana](/g_app)" in text
-    tiles = {t["entity"]: t for t in desktop_tiles(op["cards"][0]["cards"]) if "entity" in t}
+    tiles = tiles_of(op)
     for protected in ("number.unit_9_valve_trip", "number.unit_9_high_pressure_alarm"):
         assert "features" not in tiles[protected]
+        assert tiles[protected]["color"] == "disabled"
+    assert tiles["number.unit_9_valve_kp"]["features"][0]["type"] == "numeric-input"
     locked = json.dumps(
         views.machine_view(
             RECORD, T["hx_steam"], drawing(), sections=s, info=INFO, operable=True, locked=True
@@ -218,24 +238,24 @@ def test_one_page_is_read_only_unless_operable():
     assert "numeric-input" not in locked and "button.press" not in locked
 
 
-def test_each_entity_once_and_trend_lines_only_with_units():
+def test_editable_fields_are_coloured_and_monitoring_is_neutral():
+    s = sections()
+    op = views.machine_view(RECORD, T["hx_steam"], drawing(), sections=s, info=INFO, operable=True)
+    for tile in tiles_of(op).values():
+        if tile.get("features") and tile["features"][0]["type"] != "trend-graph":
+            assert tile["color"] not in ("disabled", "grey"), tile["entity"]
+        elif "features" not in tile and tile["entity"].startswith(("number.", "switch.")):
+            assert tile["color"] == "disabled", tile["entity"]
+
+
+def test_readbacks_of_adjustable_values_are_not_repeated():
     record = {
         **RECORD,
-        "bindings": {
-            "SWT": {"entity_id": "sensor.unit_9_supply_temp"},
-            "WATER_SP": {"entity_id": "number.unit_9_manual_supply_setpoint"},
-        },
+        "monitor_entities": RECORD["monitor_entities"]
+        + [{"entity_id": "sensor.unit_9_min_supply_sp", "label": "UNIT-9 Min Supply SP"}],
     }
-    info = {**INFO, "sensor.unit_9_delta_t": {"unit": None, "device_class": None, "name": "x"}}
-    bound = {"sensor.unit_9_supply_temp", "number.unit_9_manual_supply_setpoint"}
-    s = extras.classify(record, bound, info)
-    view = views.machine_view(
-        record, T["hx_steam"], views.generic_drawing(record, T["hx_steam"]), sections=s, info=info
-    )
-    tiles = desktop_tiles(view["cards"][0]["cards"])
-    ids = [t["entity"] for t in tiles if "entity" in t]
-    assert ids.count("number.unit_9_manual_supply_setpoint") == 1  # controls only, not process
-    delta = next(t for t in tiles if t.get("entity") == "sensor.unit_9_delta_t")
-    assert "features" not in delta  # no unit: Home Assistant draws no trend line
-    supply = next(t for t in tiles if t.get("entity") == "sensor.unit_9_supply_temp")
-    assert supply["features"][0]["type"] == "trend-graph"
+    info = {**INFO, "sensor.unit_9_min_supply_sp": {"unit": "°F", "name": "x"}}
+    s = extras.classify(record, {"sensor.unit_9_supply_temp"}, info)
+    view = views.machine_view(record, T["hx_steam"], drawing(), sections=s, info=info)
+    assert "sensor.unit_9_min_supply_sp" not in json.dumps(view)
+    assert "number.unit_9_minimum_supply_setpoint" in json.dumps(view)

@@ -28,7 +28,8 @@
           "hx_overheat_band_f": "Overheat band above setpoint",
           "settings_views": "Operable controls in generated dashboards",
           "locked_equipment": "Equipment locked (IDs, comma separated)",
-          "grafana_panel": "Grafana app panel (for example a0d7b954_grafana)"
+          "grafana_panel": "Grafana app panel (for example a0d7b954_grafana)",
+          "dashboard_style": "Dashboard style (auto uses button-card and card-mod when installed)"
         },
         "data_description": {
           "stale_minutes": "An analog point with no new sample for this long is reported as stale.",

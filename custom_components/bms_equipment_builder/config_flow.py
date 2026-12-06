@@ -21,6 +21,9 @@ UNITS = {
 }
 
 
+STYLES = ("auto", "native", "enhanced")
+
+
 class EquipmentBuilderConfigFlow(config_entries.ConfigFlow, domain="bms_equipment_builder"):
     VERSION = 1
 
@@ -56,6 +59,14 @@ def thresholds_schema(current):
     fields[vol.Optional("grafana_panel", default=str(current.get("grafana_panel", "")))] = (
         selector.TextSelector(selector.TextSelectorConfig(multiline=False))
     )
+    style = current.get("dashboard_style", "auto")
+    fields[vol.Required("dashboard_style", default=style if style in STYLES else "auto")] = (
+        selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(STYLES), mode=selector.SelectSelectorMode.DROPDOWN
+            )
+        )
+    )
     return vol.Schema(fields)
 
 
@@ -69,6 +80,8 @@ class ThresholdsOptionsFlow(config_entries.OptionsFlow):
             data["locked_equipment"] = str(user_input.get("locked_equipment", "")).strip()[:500]
             panel = str(user_input.get("grafana_panel", "")).strip().strip("/")[:120]
             data["grafana_panel"] = panel if re.fullmatch(r"[a-z0-9_-]*", panel) else ""
+            style = user_input.get("dashboard_style", "auto")
+            data["dashboard_style"] = style if style in STYLES else "auto"
             return self.async_create_entry(data=data)
         return self.async_show_form(
             step_id="init", data_schema=thresholds_schema(dict(self.config_entry.options))

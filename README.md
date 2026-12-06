@@ -1,6 +1,6 @@
 # BMS Equipment Builder
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.8.0.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.19.0.
 
 > **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers.
 
@@ -67,7 +67,11 @@ actions:
 
 ### P&ID views and system dashboards
 
-**Create dashboard** on an equipment builds a new monitoring dashboard with a P&ID of the equipment. Every template has its own drawing, and the drawing follows the template's points. Live values sit next to their symbols, trends are under the drawing, and every point is listed below.
+**Create dashboard** on an equipment builds one page for the machine, in the order operators read it: navigation, a status banner (alarm pill, mode chips, key values), the animated P&ID, **Operator controls**, **Process & pumps**, **24-hour trends**, **Engineering adjustments** (grouped as supply setpoint, valve control, pump rotation, enable and limits, sensor diagnostics, transducers), the outdoor reset curve when the machine has one, **Alarms** (active conditions, 72 h history, reset) and **Configuration**. Every template has its own drawing, and the drawing follows the template's points; unmapped points are hidden.
+
+Editable fields carry their group's colour; monitored values stay neutral. Nothing is editable unless the option *Operable controls in generated dashboards* is on and the machine is not listed as locked; limits, trips, alarm thresholds, interlocks and safeties are always read only.
+
+The option *Dashboard style* chooses how the page is drawn. **native** uses core Home Assistant cards only. **enhanced** draws the same page with [button-card](https://github.com/custom-cards/button-card) and [card-mod](https://github.com/thomasloven/lovelace-card-mod) (pill navigation, banner with KPI tiles, +/- boxes, accent-coloured groups, a Grafana button that opens the machine's dashboard through ingress). **auto** (default) picks enhanced when both cards are installed.
 
 If another dashboard already shows the equipment with a local drawing (`/local/...` floorplan card), the Builder reuses that drawing. A value is placed only where that view binds an element to exactly the point's entity. Elements shared by several entities are shown for review in the preview, and you decide whether to place them. The dashboard links back to the original view.
 
