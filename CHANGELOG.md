@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.5
+
+- Fixed: adjustable numbers in *Operator controls* (setpoints, lead pump, manual valve) could render as three narrow cells with a cut-off name ("Ma…", "Lea…"). Each is now one card holding "− value +" in its own grid, without a nested grid or card-mod, so the layout cannot collapse.
+- Machine pages start with **Back** instead of *Home*: it returns to the page that opened the machine (a building overview, a system page, a floor plan), or to the start page when there is none.
+
 ## 1.19.4
 
 - Fixed: steady readings were flagged *stale* ("No update for … min"). Many integrations (ESPHome, MQTT, Zigbee, templates) only send a value when it changes, so a damper parked at 0 % or a constant outdoor temperature is not a dead point. A point is now stale only when its **device** has been silent for the stale window (any of the device's entities reporting counts as a heartbeat); the message then reads "No update from its device for … min".

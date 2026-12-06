@@ -815,9 +815,14 @@ GRAFANA_JS = """[[[
 ]]]"""
 
 
+BACK_JS = "[[[ if (window.history.length > 1) window.history.back(); else window.location.assign('/'); ]]]"
+
+
 def nav_row(record, grafana_panel, system=None):
+    # "Back" returns to whatever page opened the machine (a building overview, a system, a
+    # floor plan…), so the page fits any existing navigation without configuration.
     buttons = [
-        _pill_button("Home", "mdi:home-city", {"action": "navigate", "navigation_path": "/"})
+        _pill_button("Back", "mdi:arrow-left", {"action": "javascript", "javascript": BACK_JS})
     ]
     if system:  # (name, path) of the system page this machine is a tab of
         buttons.append(
@@ -1008,13 +1013,15 @@ def _stepper(eid, sign, color):
         "hold_action": action,
         "styles": {
             "card": _style(
-                border_radius="16px",
-                min_height="96px",
-                background=CARD,
-                border=f"1px solid {BORDER}",
+                border_radius="12px",
+                height="64px",
+                width="44px",
+                padding="0",
+                background="#0b1219",
+                border=f"1px solid {color}55",
                 box_shadow="none",
             ),
-            "icon": _style(width="26px", color=color),
+            "icon": _style(width="22px", color=color),
         },
     }
 
@@ -1074,20 +1081,31 @@ def control_card(control, writable):
         "styles": _value_card(eid, label, accent),
     }
     if writable and eid.startswith(NUMBER_DOMAINS):
-        card["styles"]["card"] += _style(border=f"1px solid {accent}66")
-        return (
-            {
-                "type": "grid",
-                "columns": 3,
-                "square": False,
-                "card_mod": _mod(
-                    "ha-card { background: transparent; border: none; box-shadow: none; }\n"
-                    "#root { grid-template-columns: 52px 1fr 52px !important; gap: 8px !important; }\n"
-                ),
-                "cards": [_stepper(eid, -1, accent), card, _stepper(eid, 1, accent)],
-            },
-            True,
+        # One button-card whose own grid holds "- value +": no nested grid card and no
+        # card-mod, so the layout cannot collapse into equal narrow cells.
+        styles = card["styles"]
+        styles["card"] += _style(border=f"1px solid {accent}66", padding="14px 12px")
+        styles["grid"] = _style(
+            grid_template_areas='"minus n plus" "minus s plus"',
+            grid_template_columns="44px minmax(0, 1fr) 44px",
+            grid_template_rows="min-content min-content",
+            column_gap="12px",
+            row_gap="6px",
         )
+        styles["name"] += _style(justify_self="center", text_align="center")
+        styles["state"] += _style(justify_self="center")
+        styles["custom_fields"] = {
+            "minus": _style(align_self="center"),
+            "plus": _style(align_self="center"),
+        }
+        card.update(
+            show_icon=False,
+            custom_fields={
+                "minus": {"card": _stepper(eid, -1, accent)},
+                "plus": {"card": _stepper(eid, 1, accent)},
+            },
+        )
+        return card, True
     return card, False
 
 
