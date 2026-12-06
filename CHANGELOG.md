@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.18.0
+
+No unused space on machine pages.
+
+- Tile rows are always full: complete rows share one grid and the last, shorter row gets its own grid whose tiles take the whole width (phone, tablet and desktop).
+- Tiles with a trend line and tiles without one are laid out in separate rows, so no tile carries an empty band; trend lines are added only to sensors, the only entities Home Assistant draws them for.
+- The P&ID is only as tall as its content (measured from everything drawn), so there is no empty band above the legend; the *Other points* strip follows the drawing.
+- Alarm history is a compact 72 h timeline (one row per condition) instead of a fixed-height logbook box.
+- Configuration: the equipment identity is one wide row with the notes in the same card; the controller shows only the fields that are set.
+
 ## 1.17.0
 
 One page per machine, like the hand-made BMS views.

@@ -3,6 +3,8 @@
 import base64
 import json
 
+from screens import desktop_tiles, layouts
+
 from custom_components.bms_equipment_builder import art, locked_equipment, pid, views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 
@@ -97,10 +99,11 @@ def test_monitoring_view_has_compact_tiles_and_no_controls():
     assert "history-graph" not in text and "trend-graph" in text
     for word in ("toggle", "numeric-input", "select-options", "perform-action"):
         assert word not in text
-    layouts = [c for c in view["cards"][0]["cards"] if c["type"] == "conditional"]
-    assert [c["card"]["columns"] for c in layouts] == [4, 3, 2]  # desktop, tablet, phone
-    assert all(c["conditions"][0]["condition"] == "screen" for c in layouts)
-    tiles = layouts[0]["card"]["cards"]
+    found = layouts(view["cards"][0]["cards"])
+    # The sensor gets a trend line; the setpoint helper and the command do not (Home Assistant
+    # draws trend lines for sensors only), so they share their own row.
+    assert [cols for _q, cols, _t in found] == [1, 1, 1, 2, 2, 2]
+    tiles = found[0][2] + found[3][2]
     names = {t["entity"]: t["name"] for t in tiles}
     assert names["sensor.hx_1_swt"] == "Supply temp"  # the drawing's short label
     assert all(t["icon_tap_action"] == {"action": "none"} for t in tiles)
@@ -110,12 +113,7 @@ def test_monitoring_view_has_compact_tiles_and_no_controls():
 def settings(r, locked=False):
     t = T[r["template_id"]]
     cards = views.settings_cards(r, t, views.generic_drawing(r, t), locked)
-    tiles = [
-        x
-        for c in cards
-        if c["type"] == "conditional" and c["card"]["columns"] == 3  # desktop layout
-        for x in c["card"]["cards"]
-    ]
+    tiles = desktop_tiles(cards)
     return cards, {x["entity"]: x for x in tiles}
 
 
@@ -167,7 +165,7 @@ def test_configuration_page_lists_identity_map_and_checklist():
     }
     view = views.configuration_view(r, T["ahu_economizer"])
     text = "\n".join(c["content"] for c in view["cards"][0]["cards"])
-    assert "| Location | Roof |" in text and "CTL-1" in text
+    assert "| Roof |" in text and "CTL-1" in text
     assert "`input_number.ahu_1_sat_sp`" in text and "*unmapped*" in text
     assert "| T1 |" in text and "ok \\| done" in text  # table cells stay intact
     assert "🛡️" in text  # safety points marked
@@ -222,3 +220,32 @@ def test_unmapped_points_are_hidden_everywhere_but_configuration():
     assert "Unmapped" not in text and "sensor.ahu_1_sat" in text
     config = "\n".join(c["content"] for c in views.configuration_view(r, t)["cards"][0]["cards"])
     assert "*unmapped*" in config  # the engineering page still lists every point
+
+
+def test_tile_layouts_leave_no_empty_cells():
+    from screens import grid_cards
+
+    for n in range(1, 12):
+        for cols in (1, 2, 3, 4):
+            card = views.filled_grid(
+                [{"type": "tile", "entity": f"sensor.t{i}"} for i in range(n)], cols
+            )
+            grids = [card] if card["type"] == "grid" else card["cards"]
+            for grid in grids:
+                assert len(grid["cards"]) % grid["columns"] == 0, (n, cols)
+            assert len(grid_cards(card)) == n
+
+
+def test_drawing_is_only_as_tall_as_its_content():
+    r = rec("hx_1", "hx_steam", SWT="sensor.hx_1_swt")
+    d = pid.render(r, T["hx_steam"])
+    assert d["height"] < 700  # no empty band above the legend
+    full = pid.render(
+        rec(
+            "hx_1",
+            "hx_steam",
+            **{p["tag"]: f"sensor.x_{p['tag'].lower()}" for p in T["hx_steam"]["points"]},
+        ),
+        T["hx_steam"],
+    )
+    assert d["height"] <= full["height"]

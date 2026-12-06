@@ -13,3 +13,30 @@ def desktop(elements):
             continue
         out.append(e)
     return out
+
+
+def grid_cards(card):
+    """Cards of a responsive layout (a grid, or a stack of grids with no empty cells)."""
+    if card["type"] == "grid":
+        return list(card["cards"])
+    return [c for grid in card["cards"] for c in grid["cards"]]
+
+
+def layouts(cards):
+    """(media query, max columns, cards) of every responsive tile layout in a card list."""
+    out = []
+    for c in cards:
+        if c.get("type") == "conditional" and "card" in c:
+            inner = c["card"]
+            cols = inner["columns"] if inner["type"] == "grid" else inner["cards"][0]["columns"]
+            out.append((c["conditions"][0]["media_query"], cols, grid_cards(inner)))
+    return out
+
+
+def desktop_tiles(cards):
+    return [
+        t
+        for q, _cols, tiles in layouts(cards)
+        if q.startswith("(min-width: 1280px)")
+        for t in tiles
+    ]
