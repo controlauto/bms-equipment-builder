@@ -152,7 +152,7 @@ def test_cards_link_to_original_view_and_list_off_drawing_points():
     assert "[Open original view](/lovelace/hx-9)" in cards[0]["content"]
     notes = cards[-1]["content"]
     assert "Not placed on the drawing" in notes and "Pump A proof" in notes
-    assert "Unmapped" in notes
+    assert "Unmapped" not in notes  # unmapped points are hidden on dashboards
 
 
 def test_only_local_files_are_read():

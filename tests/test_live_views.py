@@ -207,3 +207,18 @@ def test_longest_state_fits_its_value_box_on_every_screen():
                 font = min(19, max(6, (vw - gutter) * k))
                 scale = card / d["width"]
                 assert 5.31 * font + 10 * scale <= min(widths) * scale, (t["id"], vw)
+
+
+def test_unmapped_points_are_hidden_everywhere_but_configuration():
+    r = rec("ahu_1", "ahu_economizer", SAT="sensor.ahu_1_sat", SF_PROOF="binary_sensor.ahu_1_sf")
+    t = T["ahu_economizer"]
+    d = views.generic_drawing(r, t)
+    svg = d["svg"]
+    assert "Unmapped" not in svg and 'data-tag="SAT"' in svg and 'data-tag="MAT"' not in svg
+    assert ">SAT<" in svg and ">MAT<" not in svg and ">FRZ<" not in svg  # instruments too
+    assert "Other points" not in svg  # nothing unmapped is listed under the drawing
+    cards = views.equipment_cards(r, t, d)
+    text = json.dumps(cards)
+    assert "Unmapped" not in text and "sensor.ahu_1_sat" in text
+    config = "\n".join(c["content"] for c in views.configuration_view(r, t)["cards"][0]["cards"])
+    assert "*unmapped*" in config  # the engineering page still lists every point

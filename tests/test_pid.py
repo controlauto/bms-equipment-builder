@@ -118,8 +118,10 @@ def test_only_command_mapped_shows_only_command():
         if e["type"] == "state-label"
     ]
     assert [e["entity"] for e in labels] == ["sensor.unit_1_valve_cmd"]
-    box = drawing["svg"].split('data-tag="VALVE_FB"')[1].split("</g>")[0]
-    assert "Unmapped" in box
+    # Unmapped points are hidden on the drawing but kept for review.
+    assert 'data-tag="VALVE_FB"' not in drawing["svg"] and "Unmapped" not in drawing["svg"]
+    assert drawing["anchors"]["VALVE_FB"]["status"] == "unmapped"
+    assert drawing["anchors"]["VALVE_FB"]["kind"] == "hidden"
 
 
 def test_pump_without_run_proof_is_never_shown_running():
@@ -150,14 +152,14 @@ def test_pump_without_run_proof_is_never_shown_running():
 
 
 def test_unmapped_unavailable_and_zero_stay_distinct():
-    """Unmapped is drawn as text; mapped points are live state labels, never a static value."""
+    """Unmapped is hidden; mapped points are live state labels, never a static value."""
     t = tpl("pump_single")
     r = rec(t["id"], "P1_AMPS")
     drawing = views.generic_drawing(r, t)
     amps = drawing["svg"].split('data-tag="P1_AMPS"')[1].split("</g>")[0]
     assert "Unmapped" not in amps and ">0<" not in amps
-    other = drawing["svg"].split('data-tag="PRESSURE"')[1].split("</g>")[0]
-    assert "Unmapped" in other
+    assert 'data-tag="PRESSURE"' not in drawing["svg"]  # unmapped: no box, no instrument
+    assert ">DIS<" not in drawing["svg"]
     labels = [
         e
         for e in desktop(views.overlay(drawing, views.bindings_of(r, t)))
