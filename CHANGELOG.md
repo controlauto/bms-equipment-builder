@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.0
+
+One page per machine, like the hand-made BMS views.
+
+- An equipment dashboard is now a single view: header, animated P&ID, active alarms (only while one is on), **Operator controls** (setpoints, commands, modes & manual values), **Process & pumps** (point tiles, status, more process values), **24-hour trends** (graphs by unit in a two-column grid), **Engineering adjustments** (setting groups, protected settings, sensor diagnostics), **Alarms** (all conditions, action buttons when operable, 72 h history) and **Configuration** (identity, notes, point map, checklist, sequence). The separate Alarms, Settings, Trends and Configuration tabs of 1.16.0 are gone.
+- The option is now named *Operable controls in generated dashboards* (same key, same safety rules): without it the whole page is read only.
+- The Grafana link and a link to the machine's existing view (`dashboard_url`) sit in the header.
+
 ## 1.16.0
 
 Complete equipment dashboards from the curated monitor entities of each record.

@@ -889,19 +889,18 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
     template = template_by_id(inv.catalog, record["template_id"])
     drawing, source = await _drawing(hass, record, template, set(accepted), generic=generic)
     info, sections = equipment_sections(hass, record, template)
-    operable = bool(inv.options.get("settings_views"))
-    locked = record["id"] in locked_equipment(inv.options)
-    tabs = [views.equipment_view(record, template, drawing, source, sections=sections)]
-    if sections["alarms"] or sections["actions"]:
-        tabs.append(views.alarms_view(record, sections, operable and not locked))
-    tabs.append(views.settings_view(record, template, drawing, locked, sections, operable))
-    tabs.append(
-        views.trends_view(
-            record, template, sections, info, inv.options.get("grafana_panel") or None
-        )
+    view = views.machine_view(
+        record,
+        template,
+        drawing,
+        source,
+        sections=sections,
+        info=info,
+        operable=bool(inv.options.get("settings_views")),
+        locked=record["id"] in locked_equipment(inv.options),
+        grafana_panel=inv.options.get("grafana_panel") or None,
     )
-    tabs.append(views.configuration_view(record, template))
-    config = {"views": tabs}
+    config = {"views": [view]}  # one page per machine
     return {
         "url_path": "bms-eq-" + record["id"].replace("_", "-"),
         "title": record["name"],

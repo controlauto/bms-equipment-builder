@@ -14,7 +14,7 @@
     "step": {
       "init": {
         "title": "Umbrales de diagnóstico",
-        "description": "Umbrales de los diagnósticos en vivo. Solo cambian los hallazgos de revisión; nada se comanda. Pestaña Ajustes: los dashboards generados incluyen cajas numéricas e interruptores para los setpoints y comandos asignados que Home Assistant puede escribir. Los puntos de seguridad e interlocks nunca son operables; los equipos bloqueados se muestran solo lectura.",
+        "description": "Umbrales de los diagnósticos en vivo. Solo cambian los hallazgos de revisión; nada se comanda. Controles operables: los dashboards generados muestran cajas numéricas, interruptores y selectores para los setpoints, comandos y ajustes de operador que Home Assistant puede escribir. Los puntos de seguridad e interlocks, límites, trips y umbrales de alarma nunca son operables; los equipos bloqueados se muestran solo lectura.",
         "data": {
           "stale_minutes": "Sin actualizar después de",
           "frozen_hours": "Temperatura congelada después de",
@@ -26,7 +26,7 @@
           "oscillation_swing_pct": "Variación mínima de oscilación",
           "hx_capacity_band_f": "Banda de capacidad bajo el setpoint",
           "hx_overheat_band_f": "Banda de sobrecalentamiento sobre el setpoint",
-          "settings_views": "Pestaña Ajustes en los dashboards generados",
+          "settings_views": "Controles operables en los dashboards generados",
           "locked_equipment": "Equipos bloqueados (IDs separados por coma)",
           "grafana_panel": "Panel de la app Grafana (por ejemplo a0d7b954_grafana)"
         },
