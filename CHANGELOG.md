@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.3
+
+- The pending stepper value is kept until the device reports it, for up to 45 s counted
+  from when the write call returns (was 20 s from the send). A slow controller (a Modbus
+  struct write plus read-back took 21 s on a busy bus) no longer shows the old value
+  again before confirming, and further presses keep counting from the pending value.
+
 ## 1.20.2
 
 - Fix (1.20.1 regression): the − / + steppers were nested button-cards with a JavaScript
