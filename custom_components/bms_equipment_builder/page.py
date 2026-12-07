@@ -818,14 +818,12 @@ def engineering_flat(groups, writable):
             }
         )
     css = (
-        _flow_css(ENG_CELL)
-        + "#root { grid-auto-flow: row dense; row-gap: 10px !important; }\n"
+        _flow_css(ENG_CELL) + "#root { grid-auto-flow: row dense; row-gap: 10px !important; }\n"
         "#root > * { grid-column: 1 / -1; }\n"
     )
     if pairs:
         css += (
-            ", ".join(f"#root > :nth-child({i})" for i in pairs)
-            + " { grid-column: span 2; }\n"
+            ", ".join(f"#root > :nth-child({i})" for i in pairs) + " { grid-column: span 2; }\n"
             "@media (max-width: 1000px) { #root > * { grid-column: 1 / -1 !important; } }\n"
         )
     return {
