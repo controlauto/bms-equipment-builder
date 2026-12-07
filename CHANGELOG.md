@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.4
+
+- Process & pumps and Engineering adjustments are packed in balanced columns, each card at
+  its own height: a short list (one outdoor value, one setpoint) no longer stretches to the
+  height of its longest neighbour and leaves a block of empty space.
+- Compact lists: 15 px card titles and tight rows in Process & pumps, Active conditions and
+  Configuration (were the default 24 px titles and spaced rows).
+
 ## 1.20.3
 
 - The pending stepper value is kept until the device reports it, for up to 45 s counted

@@ -220,6 +220,25 @@ def test_grids_never_leave_empty_cells():
     assert "flex-wrap: wrap" in css and re.search(r"flex: 1 1 300px", css)
 
 
+def test_lists_and_adjustments_keep_their_own_height():
+    # 1.20.4: Process & pumps / Engineering adjustments cards are packed in balanced columns
+    # at their natural height (no card stretched to its neighbour), with compact rows.
+    s = extras.classify(RECORD, set(BIND.values()), INFO)
+    v = views.machine_view(RECORD, TEMPLATE, DRAWING, sections=s, info=INFO, style="enhanced")
+    cards = v["cards"][0]["cards"]
+    names = [c.get("name") for c in cards]
+    for header, width in (("Process & pumps", 300), ("Engineering adjustments", 360)):
+        if header not in names:
+            continue
+        grid = cards[names.index(header) + 1]
+        css = grid["card_mod"]["style"]
+        assert f"columns: {width}px" in css and "break-inside: avoid" in css
+        assert "flex: 1 1" not in css
+    lst = page.process_list([("Pumps", [("sensor.a", "A")])])["cards"][0]
+    assert lst["title"] == "Pumps"
+    assert "font-size: 15px" in lst["card_mod"]["style"] and "margin: 0" in lst["card_mod"]["style"]
+
+
 def fake_hass(urls):
     items = [{"url": u, "type": "module"} for u in urls]
     resources = SimpleNamespace(loaded=True, async_items=lambda: items)

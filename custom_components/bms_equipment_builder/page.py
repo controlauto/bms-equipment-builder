@@ -708,6 +708,51 @@ def _even_columns(n, most):
     return next((c for c in range(min(most, n), 1, -1) if n % c == 0), None if n > 1 else 1)
 
 
+def _masonry(cards, min_px):
+    """Cards in balanced columns, each at its own height (no card is stretched to its
+    neighbour's height, so short lists never show a block of empty space)."""
+    css = (
+        f"#root {{ display: block !important; columns: {min_px}px; column-gap: 10px; }}\n"
+        "#root > * { display: block; break-inside: avoid; margin-bottom: 10px; }\n"
+    )
+    return {
+        "type": "grid",
+        "columns": min(4, max(1, len(cards))),
+        "square": False,
+        "card_mod": _mod(css),
+        "cards": cards,
+    }
+
+
+def compact_list_css():
+    """Entities card with a small header and tight rows."""
+    return (
+        f"ha-card {{ background:{CARD}; border:1px solid {BORDER}; border-radius:14px; box-shadow:none; }}\n"
+        f".card-header {{ font-size: 15px !important; font-weight: 700 !important; color: {TEXT};"
+        " padding: 12px 16px 2px !important; line-height: 1.3 !important; }\n"
+        "#states { padding-top: 4px !important; padding-bottom: 8px !important; gap: 2px !important; }\n"
+        "#states > * { margin: 0 !important; }\n"
+    )
+
+
+def process_list(lists):
+    """One compact list per group (Process, Pumps, ...), each at its own height, packed in
+    balanced columns."""
+    return _masonry(
+        [
+            {
+                "type": "entities",
+                "title": title,
+                "state_color": True,
+                "card_mod": _mod(compact_list_css()),
+                "entities": _rows(items),
+            }
+            for title, items in lists
+        ],
+        300,
+    )
+
+
 def _grid(cards, min_px, spans=(), even=False):
     """Cards that wrap onto as many rows as the width needs; every row is filled (the cards of
     a shorter last row grow), so the page never shows an empty cell. ``spans`` (1-based) are
@@ -1274,26 +1319,10 @@ def enhanced_cards(model, record, drawing_card, grafana_panel, locked, config_ca
             if wide:
                 spans.append(i)
         cards.append(_grid(built, 210, spans))
-    list_mod = _mod(
-        f"ha-card {{ background:{CARD}; border:1px solid {BORDER}; border-radius:14px; box-shadow:none; }}"
-    )
+    list_mod = _mod(compact_list_css())
     if m["lists"]:
         cards.append(section_header("Process & pumps", "Live values"))
-        cards.append(
-            _grid(
-                [
-                    {
-                        "type": "entities",
-                        "title": t,
-                        "state_color": True,
-                        "card_mod": list_mod,
-                        "entities": _rows(items),
-                    }
-                    for t, items in m["lists"]
-                ],
-                300,
-            )
-        )
+        cards.append(process_list(m["lists"]))
     if m["trends"]:
         cards.append(
             section_header("24-hour trends", ", ".join(t for t, _ in m["trends"]).capitalize())
@@ -1321,7 +1350,7 @@ def enhanced_cards(model, record, drawing_card, grafana_panel, locked, config_ca
                 ", ".join(g["title"] for g in m["groups"]).capitalize(),
             )
         )
-        cards.append(_grid([engineering_card(g, wr) for g in m["groups"]], 400))
+        cards.append(_masonry([engineering_card(g, wr) for g in m["groups"]], 360))
     if m["curve"]:
         cards.append(curve_card(m["curve"]))
     if m["alarms"] or m["actions"]:
