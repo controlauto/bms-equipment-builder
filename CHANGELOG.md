@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.5
+
+- Replaces the 1.20.4 column packing, which left large gaps with real, uneven lists (23 / 4 / 4
+  values). Process & pumps is now one card and Engineering adjustments one grid: each group
+  starts on a full-width label and its values / adjustments fill complete rows left to right.
+- Labels drop a controller tag before the equipment name ("T3BB HX302 Kp" -> "Kp",
+  "DA HX-404 Supply Water Temp" -> "Supply Water Temp").
+
 ## 1.20.4
 
 - Process & pumps and Engineering adjustments are packed in balanced columns, each card at

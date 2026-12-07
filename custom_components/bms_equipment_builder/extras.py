@@ -62,6 +62,12 @@ def short_name(label, equipment_name):
     }:
         if prefix and label.lower().startswith(prefix.lower() + " "):
             return label[len(prefix) + 1 :].strip() or label
+        # controller tag first: 'T3BB HX302 Kp' / 'DA HX-404 Supply Temp' -> 'Kp' / 'Supply Temp'
+        i = f" {label.lower()} ".find(f" {prefix.lower()} ") if prefix else -1
+        if 0 < i and len(label[:i].split()) <= 2:
+            rest = label[i + len(prefix) :].strip()
+            if rest:
+                return rest
     return label
 
 
