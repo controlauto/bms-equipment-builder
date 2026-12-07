@@ -338,6 +338,9 @@ def test_number_control_is_one_card_with_steppers_and_back_button():
     # One debounced write from the accumulated target, never one write per press.
     assert "'set_value'" in minus and "clearTimeout(p.h)" in minus and "}, 1200);" in minus
     assert "pointer-events: auto" in minus and card["tap_action"] == {"action": "none"}
+    # A slow controller (Modbus write + read-back up to ~20 s) keeps the pending value.
+    assert "< 45000" in minus and "e.t = Date.now(); ref(); setTimeout(ref, 45500)" in minus
+    assert "> 45000" in card["state_display"]
     # The pending target is shown dimmed in the card until the entity reports it.
     assert "__bmsStep" in card["state_display"] and "\u2026" in card["state_display"]
     assert any("opacity" in d for d in card["styles"]["state"])

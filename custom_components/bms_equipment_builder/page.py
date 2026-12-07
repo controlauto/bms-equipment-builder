@@ -992,12 +992,16 @@ def _value_card(eid, label, icon_color, show_state=True):
 # get one write per press, each computed from the not-yet-updated state: fast presses
 # did not add up and queued writes landed late, so the value "jumped back".
 # The pending target is shown dimmed in the control card itself (PENDING_*_JS) until the
-# entity reports it, or for 20 s; only a failed write raises a toast.
+# entity reports it (PENDING_HOLD_MS after the write returns); only a failed write
+# raises a toast.
 #
 # The − / + buttons are HTML rendered by the control card itself, with a click handler.
 # They must NOT be nested cards with a JS tap_action: button-card evaluates every
 # [[[ ]]] template inside a nested card's config when the PARENT renders, so the
 # action code ran on each render (writing the current value) and never on a press.
+# How long a sent value is shown (and used as the base of further presses) while the
+# controller has not reported it yet, counted from when the write call returns.
+PENDING_HOLD_MS = 45000
 STEP_HTML_JS = (
     "[[[ if (!entity) return ''; const card = this, id = entity.entity_id, sign = %d; "
     "const go = (ev) => { ev.stopPropagation(); ev.preventDefault(); "
@@ -1007,30 +1011,33 @@ STEP_HTML_JS = (
     # watches (_spinnerActive, value unchanged) makes it re-render the state text.
     "const ref = () => card.requestUpdate('_spinnerActive', !card._spinnerActive); "
     "const st = parseFloat(s.attributes.step) || 1; "
-    "const base = (p && Date.now() - p.t < 20000) ? p.v : parseFloat(s.state); "
+    "const base = (p && Date.now() - p.t < %d) ? p.v : parseFloat(s.state); "
     "if (Number.isNaN(base)) return; let v = +(base + sign * st).toFixed(6); "
     "const lo = parseFloat(s.attributes.min), hi = parseFloat(s.attributes.max); "
     "if (!Number.isNaN(lo)) v = Math.max(lo, v); if (!Number.isNaN(hi)) v = Math.min(hi, v); "
     "if (p) clearTimeout(p.h); "
     "const e = {v: v, t: Date.now(), sent: false}; "
     "e.h = setTimeout(() => { e.sent = true; e.t = Date.now(); "
-    "(card._hass || h).callService(id.split('.')[0], 'set_value', {entity_id: id, value: v}).then(ref)"
+    "(card._hass || h).callService(id.split('.')[0], 'set_value', {entity_id: id, value: v})"
+    # The hold window restarts when the write call returns: a slow controller can take
+    # 20 s to accept the write and report the new value back.
+    ".then(() => { e.t = Date.now(); ref(); setTimeout(ref, %d); })"
     ".catch((err) => { if (P[id] === e) delete P[id]; ref(); "
     "card.dispatchEvent(new CustomEvent('hass-notification', {detail: {message: "
     "(s.attributes.friendly_name || id) + ': ' + ((err && err.message) || 'write failed')}, "
     "bubbles: true, composed: true})); }); "
-    "setTimeout(ref, 20500); }, %d); "
+    "setTimeout(ref, %d); }, %d); "
     "P[id] = e; ref(); }; "
     'return html`<div role="button" title="%s" @click=${go} style="%s">'
     '<ha-icon icon="%s" style="width: 22px; color: %s;"></ha-icon></div>`; ]]]'
 )
 STEP_DEBOUNCE_MS = 1200
 # Pending target of this card's entity, dropped once the entity reports it (after the
-# write) or after 20 s. Shared by the state text and its dimmed style.
+# write) or PENDING_HOLD_MS later. Shared by the state text and its dimmed style.
 _PENDING = (
     "const P = window.__bmsStep || {}; const id = entity ? entity.entity_id : ''; let q = P[id]; "
     "if (q && ((q.sent && Math.abs(parseFloat(entity.state) - q.v) < 1e-6) "
-    "|| Date.now() - q.t > 20000)) { delete P[id]; q = undefined; } "
+    "|| Date.now() - q.t > %d)) { delete P[id]; q = undefined; } " % PENDING_HOLD_MS
 )
 PENDING_STATE_JS = (
     "[[[ if (!entity) return '\u2014'; "
@@ -1051,6 +1058,9 @@ def _stepper(sign, color):
     )
     return STEP_HTML_JS % (
         -1 if sign < 0 else 1,
+        PENDING_HOLD_MS,
+        PENDING_HOLD_MS + 500,
+        PENDING_HOLD_MS + 500,
         STEP_DEBOUNCE_MS,
         "Decrease" if sign < 0 else "Increase",
         style,
