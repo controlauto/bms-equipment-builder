@@ -736,21 +736,103 @@ def compact_list_css():
 
 
 def process_list(lists):
-    """One compact list per group (Process, Pumps, ...), each at its own height, packed in
-    balanced columns."""
-    return _masonry(
-        [
-            {
-                "type": "entities",
-                "title": title,
-                "state_color": True,
-                "card_mod": _mod(compact_list_css()),
-                "entities": _rows(items),
-            }
-            for title, items in lists
-        ],
-        300,
+    """All live values in ONE card: each group starts on a full-width labelled line and its
+    values fill complete rows left to right, so uneven groups (23 / 4 / 4 values) leave no
+    empty columns."""
+    rows = []
+    for title, items in lists:
+        rows.append({"type": "section", "label": title})
+        rows += _rows(items)
+    return {
+        "type": "entities",
+        "state_color": True,
+        "card_mod": _mod(
+            compact_list_css()
+            + "#states { display: grid !important; grid-template-columns: repeat(auto-fill,"
+            " minmax(260px, 1fr)); column-gap: 32px; row-gap: 0 !important; }\n"
+            "#states > :has(hui-section-row) { grid-column: 1 / -1; }\n"
+        ),
+        "entities": rows,
+    }
+
+
+def _group_label(title, accent):
+    return {
+        "type": "custom:button-card",
+        "name": title,
+        "show_icon": False,
+        "tap_action": {"action": "none"},
+        "styles": {
+            "card": _style(
+                background="transparent",
+                border="none",
+                border_left=f"3px solid {accent}",
+                border_radius="0",
+                box_shadow="none",
+                padding="2px 0 2px 10px",
+                margin_top="6px",
+                cursor="default",
+            ),
+            "name": _style(justify_self="start", font_size="13px", font_weight=700, color=TEXT),
+        },
+    }
+
+
+ENG_CELL = 330  # px, minimum width of one adjustment
+
+
+def _flow_css(min_px):
+    return (
+        "#root { display: grid !important; grid-template-columns: repeat(auto-fill,"
+        f" minmax({min_px}px, 1fr)) !important; gap: 6px 8px !important; }}\n"
     )
+
+
+def engineering_flat(groups, writable):
+    """Engineering adjustments as ONE flowing grid of groups. Each group is a labelled block
+    whose adjustments fill complete rows; groups of one or two adjustments take two cells so
+    two of them share a row (dense packing) instead of leaving half a row empty."""
+    blocks, pairs = [], []
+    for g in groups:
+        accent, _native = ACCENT[g["key"]]
+        tiles = []
+        for i in g["items"]:
+            editable = writable and not i["protected"] and i["entity"].startswith(CONTROL_DOMAINS)
+            label = i["label"] + (
+                " 🔒" if i["protected"] and i["entity"].startswith(CONTROL_DOMAINS) else ""
+            )
+            tile = _native_tile(i["entity"], label, g["key"], editable, inline=True)
+            tile["card_mod"] = _row_mod(accent, editable, boxed=True)
+            tiles.append(tile)
+        if len(tiles) <= 2:
+            pairs.append(len(blocks) + 1)
+        blocks.append(
+            {
+                "type": "grid",
+                "columns": 1,  # fallback where card-mod does not reach (phones)
+                "square": False,
+                "card_mod": _mod(
+                    _flow_css(ENG_CELL) + "#root > :first-child { grid-column: 1 / -1; }\n"
+                ),
+                "cards": [_group_label(g["title"], accent)] + tiles,
+            }
+        )
+    css = (
+        _flow_css(ENG_CELL) + "#root { grid-auto-flow: row dense; row-gap: 10px !important; }\n"
+        "#root > * { grid-column: 1 / -1; }\n"
+    )
+    if pairs:
+        css += (
+            ", ".join(f"#root > :nth-child({i})" for i in pairs) + " { grid-column: span 2; }\n"
+            "@media (max-width: 1000px) { #root > * { grid-column: 1 / -1 !important; } }\n"
+        )
+    return {
+        "type": "grid",
+        "columns": 1,  # fallback where card-mod does not reach (phones)
+        "square": False,
+        "card_mod": _mod(css),
+        "cards": blocks,
+    }
 
 
 def _grid(cards, min_px, spans=(), even=False):
@@ -1198,7 +1280,12 @@ def control_card(control, writable):
     return card, False
 
 
-def _row_mod(accent, editable):
+def _row_mod(accent, editable, boxed=False):
+    if boxed and not editable:  # read-only cell of a flowing grid: plain panel, no tint
+        return _mod(
+            f"ha-card {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px;"
+            " box-shadow: none; }\n"
+        )
     if editable:
         css = (
             f"ha-card {{ background: {accent}14; border: 1px solid {accent}59; border-radius: 12px;"
@@ -1350,7 +1437,7 @@ def enhanced_cards(model, record, drawing_card, grafana_panel, locked, config_ca
                 ", ".join(g["title"] for g in m["groups"]).capitalize(),
             )
         )
-        cards.append(_masonry([engineering_card(g, wr) for g in m["groups"]], 360))
+        cards.append(engineering_flat(m["groups"], wr))
     if m["curve"]:
         cards.append(curve_card(m["curve"]))
     if m["alarms"] or m["actions"]:

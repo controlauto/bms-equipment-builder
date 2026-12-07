@@ -186,11 +186,11 @@ def test_enhanced_page_matches_the_operator_layout():
     assert "'set_value'" in text and "button.press" in text
     assert "'grafana_app'" not in text and '\\"grafana_app\\"' in text  # JSON-quoted in JS
     assert "Outdoor air reset curve" in text
-    # Editable rows are tinted with their group colour; read-only rows are transparent.
+    # Editable rows are tinted with their group colour; read-only rows are a plain panel.
     rows = [c for c in cards(v) if c.get("type") == "tile"]
     trip = next(r for r in rows if r["entity"] == f"number.{U}_steam_valve_trip")
     kp = next(r for r in rows if r["entity"] == f"number.{U}_steam_valve_kp")
-    assert "features" not in trip and "transparent" in trip["card_mod"]["style"]
+    assert "features" not in trip and "#f59e0b" not in trip["card_mod"]["style"]
     assert kp["features"][0]["style"] == "buttons" and "#f59e0b" in kp["card_mod"]["style"]
 
 
@@ -220,23 +220,38 @@ def test_grids_never_leave_empty_cells():
     assert "flex-wrap: wrap" in css and re.search(r"flex: 1 1 300px", css)
 
 
-def test_lists_and_adjustments_keep_their_own_height():
-    # 1.20.4: Process & pumps / Engineering adjustments cards are packed in balanced columns
-    # at their natural height (no card stretched to its neighbour), with compact rows.
+def test_lists_and_adjustments_fill_full_rows():
+    # 1.20.5: Process & pumps is ONE card and Engineering adjustments ONE grid; each group
+    # starts on a full-width label and its items fill complete rows (no stretched or uneven
+    # per-group boxes leaving empty space).
     s = extras.classify(RECORD, set(BIND.values()), INFO)
     v = views.machine_view(RECORD, TEMPLATE, DRAWING, sections=s, info=INFO, style="enhanced")
     cards = v["cards"][0]["cards"]
     names = [c.get("name") for c in cards]
-    for header, width in (("Process & pumps", 300), ("Engineering adjustments", 360)):
-        if header not in names:
-            continue
-        grid = cards[names.index(header) + 1]
-        css = grid["card_mod"]["style"]
-        assert f"columns: {width}px" in css and "break-inside: avoid" in css
-        assert "flex: 1 1" not in css
-    lst = page.process_list([("Pumps", [("sensor.a", "A")])])["cards"][0]
-    assert lst["title"] == "Pumps"
-    assert "font-size: 15px" in lst["card_mod"]["style"] and "margin: 0" in lst["card_mod"]["style"]
+    proc = cards[names.index("Process & pumps") + 1]
+    assert proc["type"] == "entities"
+    assert "grid-template-columns: repeat(auto-fill" in proc["card_mod"]["style"]
+    assert [r["type"] for r in proc["entities"] if "type" in r][0] == "section"
+    eng = cards[names.index("Engineering adjustments") + 1]
+    css = eng["card_mod"]["style"]
+    assert "repeat(auto-fill" in css and "grid-column: 1 / -1" in css
+    assert "grid-auto-flow: row dense" in css
+    for block in eng["cards"]:
+        assert block["type"] == "grid" and block["cards"][0]["type"] == "custom:button-card"
+        assert all(c["type"] == "tile" for c in block["cards"][1:])
+        small = len(block["cards"]) <= 3
+        i = eng["cards"].index(block) + 1
+        assert (f":nth-child({i})" in css) == small
+
+
+def test_short_name_drops_controller_and_equipment_prefix():
+    assert extras.short_name("T3BB HX302 KP", "HX-302") == "KP"
+    assert extras.short_name("DA HX-404 Supply Water Temp", "HX-404") == "Supply Water Temp"
+    assert extras.short_name("HX302-007 Supply Sensor Failure", "HX-302") == (
+        "HX302-007 Supply Sensor Failure"
+    )
+    assert extras.short_name("T3BB HX Rate Limit", "HX-302") == "T3BB HX Rate Limit"
+    assert extras.short_name("T3BB HX302", "HX-302") == "T3BB HX302"
 
 
 def fake_hass(urls):
