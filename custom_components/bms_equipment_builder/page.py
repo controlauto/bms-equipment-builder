@@ -991,56 +991,72 @@ def _value_card(eid, label, icon_color, show_state=True):
 # Controllers that write slowly (a Modbus struct write + read-back takes ~3-4 s) used to
 # get one write per press, each computed from the not-yet-updated state: fast presses
 # did not add up and queued writes landed late, so the value "jumped back".
-STEP_JS = (
-    "[[[ const id = %s, sign = %d, dom = %s; const s = states[id]; if (!s) return; "
+# The pending target is shown dimmed in the control card itself (PENDING_*_JS) until the
+# entity reports it, or for 20 s; only a failed write raises a toast.
+#
+# The − / + buttons are HTML rendered by the control card itself, with a click handler.
+# They must NOT be nested cards with a JS tap_action: button-card evaluates every
+# [[[ ]]] template inside a nested card's config when the PARENT renders, so the
+# action code ran on each render (writing the current value) and never on a press.
+STEP_HTML_JS = (
+    "[[[ if (!entity) return ''; const card = this, id = entity.entity_id, sign = %d; "
+    "const go = (ev) => { ev.stopPropagation(); ev.preventDefault(); "
+    "const h = card._hass || hass; const s = h.states[id]; if (!s) return; "
     "const P = (window.__bmsStep = window.__bmsStep || {}); const p = P[id]; "
+    # button-card's shouldUpdate ignores a bare requestUpdate(); naming a property it
+    # watches (_spinnerActive, value unchanged) makes it re-render the state text.
+    "const ref = () => card.requestUpdate('_spinnerActive', !card._spinnerActive); "
     "const st = parseFloat(s.attributes.step) || 1; "
     "const base = (p && Date.now() - p.t < 20000) ? p.v : parseFloat(s.state); "
     "if (Number.isNaN(base)) return; let v = +(base + sign * st).toFixed(6); "
     "const lo = parseFloat(s.attributes.min), hi = parseFloat(s.attributes.max); "
     "if (!Number.isNaN(lo)) v = Math.max(lo, v); if (!Number.isNaN(hi)) v = Math.min(hi, v); "
     "if (p) clearTimeout(p.h); "
-    "const u = s.attributes.unit_of_measurement ? ' ' + s.attributes.unit_of_measurement : ''; "
-    "const name = s.attributes.friendly_name || id; "
-    "const say = (m) => this.dispatchEvent(new CustomEvent('hass-notification', "
-    "{detail: {message: m}, bubbles: true, composed: true})); "
-    "const e = {v: v, t: Date.now()}; "
-    "e.h = setTimeout(() => { e.t = Date.now(); "
-    "hass.callService(dom, 'set_value', {entity_id: id, value: v})"
-    ".then(() => say(name + ' \u2192 ' + v + u + ' sent'))"
-    ".catch((err) => { delete P[id]; say(name + ': ' + ((err && err.message) || 'write failed')); }); "
-    "}, %d); "
-    "P[id] = e; say(name + ' \u2192 ' + v + u + ' (sending\u2026)'); ]]]"
+    "const e = {v: v, t: Date.now(), sent: false}; "
+    "e.h = setTimeout(() => { e.sent = true; e.t = Date.now(); "
+    "(card._hass || h).callService(id.split('.')[0], 'set_value', {entity_id: id, value: v}).then(ref)"
+    ".catch((err) => { if (P[id] === e) delete P[id]; ref(); "
+    "card.dispatchEvent(new CustomEvent('hass-notification', {detail: {message: "
+    "(s.attributes.friendly_name || id) + ': ' + ((err && err.message) || 'write failed')}, "
+    "bubbles: true, composed: true})); }); "
+    "setTimeout(ref, 20500); }, %d); "
+    "P[id] = e; ref(); }; "
+    'return html`<div role="button" title="%s" @click=${go} style="%s">'
+    '<ha-icon icon="%s" style="width: 22px; color: %s;"></ha-icon></div>`; ]]]'
 )
 STEP_DEBOUNCE_MS = 1200
+# Pending target of this card's entity, dropped once the entity reports it (after the
+# write) or after 20 s. Shared by the state text and its dimmed style.
+_PENDING = (
+    "const P = window.__bmsStep || {}; const id = entity ? entity.entity_id : ''; let q = P[id]; "
+    "if (q && ((q.sent && Math.abs(parseFloat(entity.state) - q.v) < 1e-6) "
+    "|| Date.now() - q.t > 20000)) { delete P[id]; q = undefined; } "
+)
+PENDING_STATE_JS = (
+    "[[[ if (!entity) return '\u2014'; "
+    + _PENDING
+    + "const f = (x) => (hass.formatEntityState ? hass.formatEntityState(entity, String(x)) "
+    ": x + (entity.attributes.unit_of_measurement ? ' ' + entity.attributes.unit_of_measurement : '')); "
+    "return q ? f(q.v) + ' \u2026' : f(entity.state); ]]]"
+)
+PENDING_OPACITY_JS = "[[[ " + _PENDING + "return q ? '0.55' : '1'; ]]]"
 
 
-def _stepper(eid, sign, color):
-    domain = eid.split(".", 1)[0]
-    action = {
-        "action": "javascript",
-        "javascript": STEP_JS
-        % (json.dumps(eid), -1 if sign < 0 else 1, json.dumps(domain), STEP_DEBOUNCE_MS),
-    }
-    return {
-        "type": "custom:button-card",
-        "icon": "mdi:minus" if sign < 0 else "mdi:plus",
-        "show_name": False,
-        "show_state": False,
-        "tap_action": action,
-        "styles": {
-            "card": _style(
-                border_radius="12px",
-                height="64px",
-                width="44px",
-                padding="0",
-                background="#0b1219",
-                border=f"1px solid {color}55",
-                box_shadow="none",
-            ),
-            "icon": _style(width="22px", color=color),
-        },
-    }
+def _stepper(sign, color):
+    """Custom-field template of one − / + button of a number control."""
+    style = (
+        "display: flex; align-items: center; justify-content: center; box-sizing: border-box;"
+        f" width: 44px; height: 64px; border-radius: 12px; background: #0b1219;"
+        f" border: 1px solid {color}55; cursor: pointer; user-select: none; pointer-events: auto;"
+    )
+    return STEP_HTML_JS % (
+        -1 if sign < 0 else 1,
+        STEP_DEBOUNCE_MS,
+        "Decrease" if sign < 0 else "Increase",
+        style,
+        "mdi:minus" if sign < 0 else "mdi:plus",
+        color,
+    )
 
 
 ICONS = {
@@ -1110,17 +1126,18 @@ def control_card(control, writable):
             row_gap="6px",
         )
         styles["name"] += _style(justify_self="center", text_align="center")
-        styles["state"] += _style(justify_self="center")
+        styles["state"] += _style(justify_self="center", opacity=PENDING_OPACITY_JS)
         styles["custom_fields"] = {
             "minus": _style(align_self="center"),
             "plus": _style(align_self="center"),
         }
         card.update(
             show_icon=False,
-            custom_fields={
-                "minus": {"card": _stepper(eid, -1, accent)},
-                "plus": {"card": _stepper(eid, 1, accent)},
-            },
+            state_display=PENDING_STATE_JS,
+            # The − / + handle the presses; a tap elsewhere on the card does nothing,
+            # so a press that misses a button cannot open a dialog over the control.
+            tap_action={"action": "none"},
+            custom_fields={"minus": _stepper(-1, accent), "plus": _stepper(1, accent)},
         )
         return card, True
     return card, False
