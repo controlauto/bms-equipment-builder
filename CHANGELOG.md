@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.20.6
+
+- The outdoor air reset curve is drawn for reset helpers named in either word order
+  ("OAT Reset Low" or "Reset OAT Low", "Maximum Supply Setpoint" or "Reset SP Max") and when
+  the supply setpoint is a `number` / `input_number` instead of a sensor. Before, such an
+  equipment page showed no curve at all.
+- An "OAT Reset Enable" toggle is recognised as the curve's auto/manual switch, and
+  "OAT ON" / "OAT OFF" settings are drawn as the heating enable / disable lines.
+
 ## 1.20.5
 
 - Replaces the 1.20.4 column packing, which left large gaps with real, uneven lists (23 / 4 / 4
