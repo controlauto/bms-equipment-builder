@@ -69,7 +69,8 @@ MATCH = (
     (
         "setpoint",
         re.compile(
-            r"setpoint|\bsp\b|_sp\b|reset (low|high)|oat reset|outdoor reset|deadband", re.I
+            r"setpoint|\bsp\b|_sp\b|reset (oat |outdoor )?(low|high)|oat reset|outdoor reset|deadband",
+            re.I,
         ),
     ),
     ("valve", re.compile(r"valve|\bkp\b|\bki\b|\bkd\b|\bpid\b|integral", re.I)),
@@ -86,6 +87,8 @@ LINK_TEXT = re.compile(
     re.I,
 )
 OAT = r"(?<![a-z])oat(?![a-z])|outdoor"
+RESET_OAT = r"reset ((oat?|outdoor( air)?( temp(erature)?)?) )?%s\b"
+RESET_SP = r"%s supply|reset (supply )?(sp|setpoint) %s\b"
 SENSOR_FAULT = re.compile(r"sensor|offline|modbus|comm", re.I)
 TEMP_UNITS = ("°F", "°C")
 PRESSURE_UNITS = ("psi", "inH₂O", "inH2O", "kPa", "Pa", "bar")
@@ -349,7 +352,7 @@ def page_model(record, template, drawing, sections, info, writable, bindings):
             low = label.lower()
             if _system_enable(label) or low == "system enable":
                 chips.append(("System", e, "Enabled", "Disabled", "on"))
-            elif "outdoor reset" in low or "oa reset" in low:
+            elif re.search(r"\b(outdoor|oat?) reset\b", low):
                 chips.append(("Setpoint", e, "Outdoor reset", "Manual", "on"))
             elif "manual" in low:
                 chips.append(
@@ -424,21 +427,23 @@ def page_model(record, template, drawing, sections, info, writable, bindings):
         (
             e
             for tag, e, _l in bound
-            if points[tag]["role"] == "setpoint" and e.startswith("sensor.")
+            if points[tag]["role"] == "setpoint" and e.startswith(("sensor.",) + NUMBER_DOMAINS)
         ),
         None,
     )
     parts = {
-        "oc": find(r"reset low|reset lo\b"),
-        "ow": find(r"reset high|reset hi\b"),
-        "sc": find(r"max(imum)? supply"),
-        "sw": find(r"min(imum)? supply"),
+        # Both word orders: "OAT Reset Low" and "Reset OAT Low"; "Maximum Supply Setpoint"
+        # and "Reset SP Max".
+        "oc": find(RESET_OAT % "lo(w)?"),
+        "ow": find(RESET_OAT % "hi(gh)?"),
+        "sc": find(RESET_SP % ("max(imum)?", "max(imum)?")),
+        "sw": find(RESET_SP % ("min(imum)?", "min(imum)?")),
     }
     if all(parts.values()) and oat_point and sp_point:
         curve = {
             **parts,
-            "on": find(r"heating enable"),
-            "off": find(r"heating disable"),
+            "on": find(r"heating enable|\boat on\b"),
+            "off": find(r"heating disable|\boat off\b"),
             "oat": oat_point,
             "sp": sp_point,
             "autoE": next((c[1] for c in chips if c[0] == "Setpoint"), None),

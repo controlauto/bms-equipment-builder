@@ -384,3 +384,57 @@ def test_number_control_is_one_card_with_steppers_and_back_button():
     nav = page.nav_row({"name": "UNIT", "dashboard_url": ""}, None)
     back = nav["cards"][0] if isinstance(nav, dict) else nav[0]
     assert back["name"] == "Back" and back["tap_action"]["action"] == "javascript"
+
+
+def test_reset_curve_for_helpers_named_reset_oat_low_and_reset_sp_max():
+    """1.20.6: helpers named "Reset OAT Low" / "Reset SP Max" and a number setpoint."""
+    u = "unit_9"
+    mon = [
+        (f"sensor.{u}_supply_temperature", "UNIT-9 Supply Temperature", "point", "°F"),
+        (f"sensor.{u}_return_temperature", "UNIT-9 Return Temperature", "point", "°F"),
+        ("sensor.outdoor_air_site", "Outdoor Air Site", "point", "°F"),
+        (f"number.{u}_supply_setpoint", "UNIT-9 Supply Setpoint", "setting", "°F"),
+        (f"input_boolean.{u}_oat_reset_enable", "UNIT-9 OAT Reset Enable", "point", None),
+        (f"input_number.{u}_reset_sp_max", "UNIT-9 Reset SP Max", "setting", "°F"),
+        (f"input_number.{u}_reset_sp_min", "UNIT-9 Reset SP Min", "setting", "°F"),
+        (f"input_number.{u}_reset_oat_low", "UNIT-9 Reset OAT Low", "setting", "°F"),
+        (f"input_number.{u}_reset_oat_high", "UNIT-9 Reset OAT High", "setting", "°F"),
+        (f"number.{u}_valve_high_threshold", "UNIT-9 Valve High Threshold", "setting", "%"),
+        (f"number.{u}_oat_on", "UNIT-9 OAT ON", "setting", "°F"),
+        (f"number.{u}_oat_off", "UNIT-9 OAT OFF", "setting", "°F"),
+    ]
+    bind = {
+        "SWT": f"sensor.{u}_supply_temperature",
+        "RWT": f"sensor.{u}_return_temperature",
+        "WATER_SP": f"number.{u}_supply_setpoint",
+        "OAT": "sensor.outdoor_air_site",
+    }
+    record = {
+        "id": u,
+        "name": "UNIT-9",
+        "template_id": "hx_leadlag",
+        "monitor_entities": [{"entity_id": e, "label": n, "category": c} for e, n, c, _ in mon],
+        "bindings": {k: {"entity_id": v} for k, v in bind.items()},
+    }
+    info = {e: {"unit": un, "device_class": None, "name": n} for e, n, _c, un in mon}
+    template = T["hx_leadlag"]
+    s = extras.classify(record, set(bind.values()), info)
+    m = page.page_model(
+        record,
+        template,
+        views.generic_drawing(record, template),
+        s,
+        info,
+        True,
+        views.bindings_of(record, template),
+    )
+    assert m["curve"] is not None
+    assert m["curve"]["oc"] == f"input_number.{u}_reset_oat_low"
+    assert m["curve"]["ow"] == f"input_number.{u}_reset_oat_high"
+    assert m["curve"]["sc"] == f"input_number.{u}_reset_sp_max"
+    assert m["curve"]["sw"] == f"input_number.{u}_reset_sp_min"
+    assert m["curve"]["sp"] == f"number.{u}_supply_setpoint"
+    assert m["curve"]["oat"] == "sensor.outdoor_air_site"
+    assert m["curve"]["autoE"] == f"input_boolean.{u}_oat_reset_enable"
+    assert m["curve"]["on"] == f"number.{u}_oat_on"
+    assert m["curve"]["off"] == f"number.{u}_oat_off"
