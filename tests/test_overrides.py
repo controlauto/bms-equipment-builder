@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from custom_components.bms_equipment_builder import apply_patch, overrides, views
+from custom_components.bms_equipment_builder import apply_patch, model, overrides, views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 from custom_components.bms_equipment_builder.model import clean_record, template_by_id
 
@@ -231,3 +231,85 @@ def test_exclusion_is_validated():
     ):
         with pytest.raises(ValueError):
             clean_record({**base, "output_overrides": [bad]}, CATALOG)
+
+
+def test_linked_symbols_follow_the_output_while_not_in_auto():
+    # the drawing shows the program's command and loop output; in Manual the symbol must show
+    # the forced output instead, while proof stays real feedback
+    card = {
+        "type": "custom:floorplan-card",
+        "config": {
+            "rules": [
+                {
+                    "element": "tv0",
+                    "entity": "sensor.hx_valve_1",
+                    "state_action": {
+                        "service": "floorplan.class_set",
+                        "service_data": {
+                            "class": "> return (Number(entity.state) > 1 ? 'valve open' "
+                            "  : 'valve shut');"
+                        },
+                    },
+                },
+                {
+                    "element": "pump1",
+                    "entities": ["binary_sensor.hx_ct1_ok", "binary_sensor.hx_pump_1_command"],
+                    "state_action": {
+                        "service": "floorplan.class_set",
+                        "service_data": {
+                            "class": "> return (hass.states['binary_sensor.hx_ct1_ok'].state"
+                            " === 'on' ? 'run' : "
+                            "hass.states['binary_sensor.hx_pump_1_command'].state"
+                            " === 'on' ? 'wait' : 'stop');"
+                        },
+                    },
+                },
+            ]
+        },
+    }
+    found = [
+        {
+            "mode_entity": "sensor.c_out18_mode",
+            "entities": ["sensor.hx_valve_1"],
+            "source": "confirmed",
+        },
+        {
+            "mode_entity": "sensor.c_out4_mode",
+            "entities": ["binary_sensor.hx_ct1_ok", "binary_sensor.hx_pump_1_command"],
+            "source": "confirmed",
+        },
+    ]
+    new, placed = overrides.apply(card, found)
+    assert len(placed) == 2
+    valve, pump = new["config"]["rules"][0], new["config"]["rules"][1]
+    assert valve["entities"] == ["sensor.hx_valve_1", "sensor.c_out18_mode"]
+    assert "__e('sensor.hx_valve_1')" in valve["state_action"]["service_data"]["class"]
+    js = pump["state_action"]["service_data"]["class"]
+    assert "__e('binary_sensor.hx_pump_1_command')" in js
+    assert "hass.states['binary_sensor.hx_ct1_ok'].state" in js  # proof is never replaced
+    assert pump["entities"][-1] == "sensor.c_out4_mode"
+    again, placed_again = overrides.apply(new, found)
+    assert again == new and len(placed_again) == 2
+
+
+def test_feedback_can_be_listed_explicitly():
+    record = {
+        "output_overrides": [
+            {
+                "mode_entity": "sensor.c_out1_mode",
+                "entities": ["switch.a", "binary_sensor.b"],
+                "feedback": ["binary_sensor.b"],
+            }
+        ]
+    }
+    assert model._output_overrides(record["output_overrides"])[0]["feedback"] == ["binary_sensor.b"]
+    with pytest.raises(ValueError):
+        model._output_overrides(
+            [
+                {
+                    "mode_entity": "sensor.c_out1_mode",
+                    "entities": ["switch.a"],
+                    "feedback": ["switch.x"],
+                }
+            ]
+        )

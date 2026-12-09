@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.21.1 (unreleased)
+
+- P&ID symbols with an output override now follow the output while it is not in Auto. The
+  drawing usually shows the program's command or loop output (fan enable, valve PID output),
+  which does not change when the output is forced in the controller, so a fan in Manual ON
+  never turned and a valve in Manual showed the Auto value. Generated rules now show the
+  output's real value (from its Auto/Manual sensor) while it is Manual / HAND / OFF; proof,
+  current, fault and alarm entities stay real feedback, so a pump or fan still turns only
+  with proof. A link may list its feedback entities (`feedback`) when names do not tell.
 ## 1.21.0
 
 - **Output overrides on the P&ID.** With BAS Wire Sheet 0.13.0 managing a controller's outputs,

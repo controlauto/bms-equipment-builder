@@ -258,6 +258,7 @@ def _output_overrides(value):
             "mode_entity",
             "entities",
             "elements",
+            "feedback",
             "off",
             "reason",
         }:
@@ -301,10 +302,17 @@ def _output_overrides(value):
             or any(not isinstance(e, str) or not SVG_ID.fullmatch(e) for e in elements)
         ):
             raise ValueError("Output override: 1 to 20 drawing element IDs")
+        feedback = link.get("feedback")
+        if feedback is not None and (
+            not isinstance(feedback, list) or any(e not in entities for e in feedback)
+        ):
+            raise ValueError("Output override: feedback must list some of the link's entities")
         seen.add(mode)
         item = {"mode_entity": mode, "entities": list(entities)}
         if elements:
             item["elements"] = list(dict.fromkeys(elements))
+        if feedback is not None:
+            item["feedback"] = list(dict.fromkeys(feedback))
         out.append(item)
     return out
 

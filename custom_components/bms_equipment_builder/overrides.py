@@ -21,10 +21,28 @@ combine other signals are never made operable; a confirmed link may also name th
 from __future__ import annotations
 
 import copy
+import json
+import re
 
 RULE_KEY = "bws_override"
 BIND_JS = "> window.bwsOverride && window.bwsOverride.bind(element, entity); return true;"
 MODE_ATTRS = ("instance", "output", "software_mode", "hw_switch")
+
+# Drawing entities that are feedback from the field (proof, current, faults, alarms) keep their
+# own state; everything else a linked symbol shows (the program's command or loop output) is
+# replaced by the output's real value while the output is not in Auto. A link may list its
+# feedback entities explicitly ("feedback"); otherwise these names are taken as feedback.
+FEEDBACK = re.compile(r"(proof|fault|alarm|current|amps|_ok$|_ct\d|_ct_|_status$|_running$)")
+EFF_MARK = re.compile(r"/\*bws-eff:([a-z0-9_.]+)\*/")
+EFF_JS = (
+    "/*bws-eff:{mode}*/const __m = hass.states['{mode}']; const __e = (id) => {{ "
+    "const s = hass.states[id]; const m = __m && __m.state; "
+    "if (m !== 'manual' && m !== 'hand' && m !== 'off') return s ? s.state : undefined; "
+    "const d = /^(binary_sensor|switch|input_boolean)\\./.test(id); "
+    "const v = m === 'off' ? 0 : (m === 'hand' && d) ? 1 : Number(__m.attributes.value); "
+    "if (Number.isNaN(v)) return s ? s.state : undefined; "
+    "return d ? (v > 0 ? 'on' : 'off') : String(v); }}; "
+)
 
 
 def mode_sensors(hass):
@@ -48,6 +66,51 @@ def _rule_entities(rule):
         elif isinstance(item, dict) and isinstance(item.get("entity"), str):
             out.append(item["entity"])
     return out
+
+
+def _shown(rule):
+    """Entities a rule shows, without the Auto/Manual sensor an effective-value rewrite added."""
+    ents = _rule_entities(rule)
+    mark = EFF_MARK.search(json.dumps(rule.get("state_action") or {}))
+    return [e for e in ents if not mark or e != mark.group(1)]
+
+
+def _effective(rule, mode, commands):
+    """Rewrite one display rule so the commands it shows follow the output while not in Auto.
+
+    Returns True when the rule changed. Rules already rewritten, rules that read ``entity``
+    other than its state, and rules that show none of the commands are left alone."""
+    action = rule.get("state_action")
+    if not isinstance(action, dict) or not isinstance(action.get("service_data"), dict):
+        return False
+    if EFF_MARK.search(json.dumps(action)):
+        return False
+    own = rule.get("entity") if isinstance(rule.get("entity"), str) else None
+    data, changed = {}, False
+    for key, text in action["service_data"].items():
+        if not isinstance(text, str) or not text.startswith(">"):
+            data[key] = text
+            continue
+        body = text[1:].lstrip()
+        new = body
+        for cmd in commands:
+            for q in ("'", '"'):
+                new = new.replace(f"hass.states[{q}{cmd}{q}].state", f"__e('{cmd}')")
+        if own in commands:
+            new = re.sub(r"\bentity\.state\b", f"__e('{own}')", new)
+        if re.search(r"\bentity\.", new) and new != body:
+            return False  # the rule reads more of its entity: leave it as drawn
+        if new != body:
+            changed = True
+            new = EFF_JS.format(mode=mode) + new
+        data[key] = "> " + new if new != body else text
+    if not changed:
+        return False
+    action["service_data"] = data
+    ents = _rule_entities(rule)
+    rule.pop("entity", None)
+    rule["entities"] = ents + [mode]
+    return True
 
 
 def _conf(card):
@@ -139,7 +202,7 @@ def apply(card, found):
         for rule in rules:
             if not isinstance(rule, dict):
                 continue
-            if set(_rule_entities(rule)) != wanted:
+            if set(_shown(rule)) != wanted:
                 continue
             names = rule.get("elements")
             names = names if isinstance(names, list) else [rule.get("element")]
@@ -150,6 +213,17 @@ def apply(card, found):
             elements = [e for e in elements if e in link["elements"]]
         if not elements:
             continue
+        feedback = link.get("feedback")
+        commands = [
+            e
+            for e in link["entities"]
+            if (e not in feedback if feedback is not None else not FEEDBACK.search(e))
+        ]
+        for rule in rules:
+            names = rule.get("elements") if isinstance(rule, dict) else None
+            names = names if isinstance(names, list) else [rule.get("element")]
+            if commands and set(names) & set(elements):
+                _effective(rule, link["mode_entity"], commands)
         rules.append(
             {
                 "entity": link["mode_entity"],
