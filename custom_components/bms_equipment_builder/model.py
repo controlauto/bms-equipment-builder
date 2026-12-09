@@ -81,6 +81,7 @@ def clean_record(record, catalog):
         "trend_points",
         "alarm_reviews",
         "not_applicable",
+        "output_overrides",
     }
     if set(record) - allowed:
         raise ValueError("Unexpected equipment fields")
@@ -216,7 +217,9 @@ def clean_record(record, catalog):
             raise ValueError("Invalid alarm thresholds")
         alarms[tag] = {"low": lo, "high": hi}
     not_applicable = _not_applicable(record.get("not_applicable"), template, normalized)
+    output_overrides = _output_overrides(record.get("output_overrides"))
     return {
+        "output_overrides": output_overrides,
         "not_applicable": not_applicable,
         "trend_points": trend_points,
         "alarm_reviews": alarms,
@@ -238,6 +241,50 @@ def clean_record(record, catalog):
         "checks": results,
         "archived": archived,
     }
+
+
+SVG_ID = re.compile(r"[A-Za-z_][A-Za-z0-9_.:-]{0,79}")
+
+
+def _output_overrides(value):
+    """Confirmed links of a BAS Wire Sheet output Auto/Manual sensor to the drawing entities
+    that show that output: [{mode_entity, entities}]."""
+    value = value or []
+    if not isinstance(value, list) or len(value) > 64:
+        raise ValueError("Invalid output overrides")
+    out, seen = [], set()
+    for link in value:
+        if not isinstance(link, dict) or set(link) - {"mode_entity", "entities", "elements"}:
+            raise ValueError("Invalid output override link")
+        mode = link.get("mode_entity")
+        if (
+            not isinstance(mode, str)
+            or not mode.startswith("sensor.")
+            or not ENTITY.fullmatch(mode)
+            or mode in seen
+        ):
+            raise ValueError("Output override: invalid or duplicate Auto/Manual sensor")
+        entities = link.get("entities")
+        if (
+            not isinstance(entities, list)
+            or not 1 <= len(entities) <= 8
+            or any(not isinstance(e, str) or not ENTITY.fullmatch(e) for e in entities)
+            or len(set(entities)) != len(entities)
+        ):
+            raise ValueError("Output override: 1 to 8 distinct drawing entities")
+        elements = link.get("elements")
+        if elements is not None and (
+            not isinstance(elements, list)
+            or not 1 <= len(elements) <= 20
+            or any(not isinstance(e, str) or not SVG_ID.fullmatch(e) for e in elements)
+        ):
+            raise ValueError("Output override: 1 to 20 drawing element IDs")
+        seen.add(mode)
+        item = {"mode_entity": mode, "entities": list(entities)}
+        if elements:
+            item["elements"] = list(dict.fromkeys(elements))
+        out.append(item)
+    return out
 
 
 def _not_applicable(value, template, bindings):

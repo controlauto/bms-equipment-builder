@@ -1,8 +1,8 @@
 # BMS Equipment Builder
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.19.3.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.21.0.
 
-> **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers.
+> **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers. The only exception is opt-in: with *Operable controls in generated dashboards* on, generated pages place Home Assistant controls and BAS Wire Sheet output overrides, and the write is always made and checked by Home Assistant or BAS Wire Sheet, never by the Builder.
 
 ## Highlights
 
@@ -76,6 +76,17 @@ The option *Dashboard style* chooses how the page is drawn. **native** uses core
 If another dashboard already shows the equipment with a local drawing (`/local/...` floorplan card), the Builder reuses that drawing. A value is placed only where that view binds an element to exactly the point's entity. Elements shared by several entities are shown for review in the preview, and you decide whether to place them. The dashboard links back to the original view.
 
 Select two or more equipment in **Equipment Manager → System view** to build one dashboard with an overview and a tab per equipment. You choose the order, and you confirm each connection port to port (for example *HX secondary supply → AHU heating coil supply*). Nothing is ever inferred from names or from being selected together. Without confirmed connections, the equipment is shown grouped.
+
+### Output overrides on the P&ID (BAS Wire Sheet 0.13.0+)
+
+When BAS Wire Sheet manages a controller's outputs (option *Outputs with Auto/Manual in Home Assistant*), a generated page lets operators **press and hold an output's symbol on the P&ID for 3 seconds** to put it in Auto, Manual ON / OFF or Manual at a value. A ring fills while holding; releasing earlier does nothing; the choice must be confirmed. A symbol shows **MAN**, **HAND** or **OFF** while its output is not in Auto. BAS Wire Sheet performs the write and its checks: an editor in person, full access, the output listed, safety and commissioning locks, read-back and history.
+
+The hold is placed only when *Operable controls in generated dashboards* is on and the machine is not locked, and only on drawing rules that show exactly the output's entities:
+
+- **same entity**: the drawing shows the output's own entity (the sensor's `point_entity_id`); placed automatically;
+- **confirmed**: the drawing shows the output through another entity (a template, MQTT or Node-RED copy). Link it once in the equipment record (`output_overrides`: `[{mode_entity, entities, elements?}]`, through *patch*); `elements` optionally names the symbols, so pipes drawn from the same signal stay indicators. The dashboard preview lists the controller's outputs as candidates (same Home Assistant device as the machine's bound entities); nothing is inferred from names.
+
+A rule receives the hold only when it shows exactly the linked entities: ducts, banners and other rules that combine other signals never do.
 
 ### BAS Wire Sheet, dashboards and Node-RED
 

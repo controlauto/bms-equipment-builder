@@ -22,6 +22,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .catalog import VERSION, load_catalog
+from . import overrides
 from .const import PLATFORMS, SIGNAL_INVENTORY
 from .coordinator import BuilderCoordinator, equipment_status
 from .insights import analyze, resolve_limits, safety_coverage, summarize
@@ -973,6 +974,7 @@ def machine_page(hass, inv, record, template, drawing, source, style, system=Non
         template,
         drawing,
         source,
+        overrides=overrides.mode_sensors(hass),
         sections=sections,
         info=info,
         operable=bool(inv.options.get("settings_views")),
@@ -998,6 +1000,27 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         "title": record["name"],
         "config": config,
         "pid": _pid_summary(drawing, source, record, template),
+        "overrides": override_summary(hass, inv, record, drawing),
+    }
+
+
+def override_summary(hass, inv, record, drawing):
+    """Which output symbols the page makes holdable for Auto/Manual, and the controller's
+    outputs still waiting for a confirmed link (shown in the preview for review)."""
+    sensors = overrides.mode_sensors(hass)
+    writable = bool(inv.options.get("settings_views")) and record["id"] not in locked_equipment(
+        inv.options
+    )
+    placed = []
+    card = drawing.get("floorplan_card")
+    if writable and isinstance(card, dict):
+        _card, placed = overrides.apply(
+            card, overrides.links(record, sensors, overrides.referenced(card))
+        )
+    return {
+        "enabled": writable,
+        "placed": placed,
+        "candidates": overrides.candidates(hass, record, sensors),
     }
 
 
@@ -1332,6 +1355,7 @@ PATCH_FIELDS = (
     "archived",
     "checks",
     "not_applicable",
+    "output_overrides",
 )
 PATCH_CHECK_FIELDS = ("result", "evidence")
 PATCH_BINDING_FIELDS = ("protocol", "entity_id", "settings", "unit_verified", "notes")
@@ -1374,6 +1398,9 @@ def apply_patch(record, changes):
             else:
                 na[tag] = reason
         merged["not_applicable"] = na
+    if "output_overrides" in changes:
+        # the whole list: links are reviewed together
+        merged["output_overrides"] = changes["output_overrides"]
     for test, change in (changes.get("checks") or {}).items():
         if not isinstance(change, dict) or set(change) - set(PATCH_CHECK_FIELDS):
             raise ValueError(f"Invalid checklist patch for {test}")

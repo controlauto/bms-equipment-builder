@@ -1,0 +1,200 @@
+"""1.21.0: output Auto/Manual override holds on reused P&IDs (BAS Wire Sheet sensors)."""
+
+import json
+
+import pytest
+
+from custom_components.bms_equipment_builder import apply_patch, overrides, views
+from custom_components.bms_equipment_builder.catalog import load_catalog
+from custom_components.bms_equipment_builder.model import clean_record, template_by_id
+
+CATALOG = load_catalog()
+TEMPLATE = template_by_id(CATALOG, "ahu_economizer")
+
+CARD = {
+    "type": "custom:floorplan-card",
+    "config": {
+        "image": "/local/ahu.svg",
+        "rules": [
+            {"element": "sf", "entities": ["binary_sensor.fan_proof", "binary_sensor.enabled"]},
+            {"element": "dmp_oa", "entity": "sensor.oa_damper"},
+            {"element": "oa_val", "entity": "sensor.oa_damper"},
+            {"element": "d_oa", "entities": ["binary_sensor.enabled", "sensor.oa_damper"]},
+            {"elements": ["pump1", "p1_st"], "entity": "switch.dev_out1"},
+            {"element": "sat_val", "entity": "sensor.sat"},
+        ],
+    },
+}
+
+SENSORS = {
+    "sensor.dev_out1_mode": {
+        "instance": 9,
+        "output": 1,
+        "software_mode": "auto",
+        "hw_switch": "auto",
+        "point_entity_id": "switch.dev_out1",
+    },
+    "sensor.dev_out4_mode": {
+        "instance": 9,
+        "output": 4,
+        "software_mode": "auto",
+        "hw_switch": "auto",
+        "point_entity_id": "number.dev_out4",
+    },
+    "sensor.dev_out5_mode": {
+        "instance": 9,
+        "output": 5,
+        "software_mode": "auto",
+        "hw_switch": "auto",
+        "point_entity_id": "number.dev_out5",
+    },
+}
+
+RECORD = {
+    "id": "unit_9",
+    "name": "Unit 9",
+    "template_id": "ahu_economizer",
+    "bindings": {},
+    "output_overrides": [{"mode_entity": "sensor.dev_out4_mode", "entities": ["sensor.oa_damper"]}],
+}
+
+
+def _ours(card):
+    return [r for r in card["config"]["rules"] if overrides._is_ours(r)]
+
+
+def test_same_entity_and_confirmed_links():
+    found = overrides.links(RECORD, SENSORS, overrides.referenced(CARD))
+    assert [(f["mode_entity"], f["source"]) for f in found] == [
+        ("sensor.dev_out4_mode", "confirmed"),
+        ("sensor.dev_out1_mode", "same entity"),
+    ]  # OUT5 is neither shown nor confirmed: nothing is guessed
+
+
+def test_hold_only_on_rules_showing_exactly_the_output():
+    card, placed = overrides.apply(
+        CARD, overrides.links(RECORD, SENSORS, overrides.referenced(CARD))
+    )
+    rules = {r["entity"]: r for r in _ours(card)}
+    assert rules["sensor.dev_out4_mode"]["elements"] == ["dmp_oa", "oa_val"]  # not the d_oa duct
+    assert rules["sensor.dev_out1_mode"]["elements"] == ["pump1", "p1_st"]
+    rule = rules["sensor.dev_out1_mode"]
+    assert rule["tap_action"] is False and rule["hover_action"] is False
+    assert rule["state_action"]["service"] == "floorplan.execute"
+    assert (
+        "window.bwsOverride.bind(element, entity)"
+        in rule["state_action"]["service_data"]["bws_override"]
+    )
+    assert len(placed) == 2
+    assert len(CARD["config"]["rules"]) == 6  # the source card is untouched
+
+
+def test_apply_is_idempotent():
+    found = overrides.links(RECORD, SENSORS, overrides.referenced(CARD))
+    once, _ = overrides.apply(CARD, found)
+    twice, _ = overrides.apply(once, found)
+    assert once == twice
+
+
+def test_link_without_a_drawing_rule_is_not_placed():
+    rec = {
+        **RECORD,
+        "output_overrides": [
+            {"mode_entity": "sensor.dev_out5_mode", "entities": ["sensor.nowhere"]}
+        ],
+    }
+    _card, placed = overrides.apply(CARD, overrides.links(rec, SENSORS, set()))
+    assert placed == []
+
+
+def _drawing():
+    drawing = views.generic_drawing({**RECORD, "output_overrides": []}, TEMPLATE)
+    return {**drawing, "floorplan_card": CARD}
+
+
+@pytest.mark.parametrize(
+    "operable,locked,expected", [(True, False, 2), (False, False, 0), (True, True, 0)]
+)
+def test_machine_view_places_holds_only_when_operable(operable, locked, expected):
+    view = views.machine_view(
+        RECORD,
+        TEMPLATE,
+        _drawing(),
+        style="enhanced",
+        operable=operable,
+        locked=locked,
+        overrides=SENSORS,
+    )
+    text = json.dumps(view)
+    assert text.count('"bws_override"') == expected
+
+
+def test_record_validation():
+    base = {"id": "unit_9", "name": "Unit 9", "template_id": "ahu_economizer", "bindings": {}}
+    ok = clean_record({**base, "output_overrides": RECORD["output_overrides"]}, CATALOG)
+    assert ok["output_overrides"] == RECORD["output_overrides"]
+    assert clean_record(base, CATALOG)["output_overrides"] == []
+    for bad in (
+        [{"mode_entity": "switch.x", "entities": ["sensor.a"]}],
+        [{"mode_entity": "sensor.x", "entities": []}],
+        [{"mode_entity": "sensor.x", "entities": ["sensor.a", "sensor.a"]}],
+        [{"mode_entity": "sensor.x", "entities": ["sensor.a"]}] * 2,
+        [{"mode_entity": "sensor.x", "entities": ["sensor.a"], "extra": 1}],
+        "sensor.x",
+    ):
+        with pytest.raises(ValueError):
+            clean_record({**base, "output_overrides": bad}, CATALOG)
+
+
+def test_patch_replaces_the_list():
+    merged = apply_patch({**RECORD, "revision": 2}, {"output_overrides": []})
+    assert merged["output_overrides"] == []
+
+
+def test_rule_must_show_exactly_the_linked_entities():
+    # a fan drawn from enable + proof: linking those two makes the fan holdable, not the ducts
+    card = {
+        "config": {
+            "rules": [
+                {"element": "sf", "entities": ["binary_sensor.en", "binary_sensor.proof"]},
+                {"element": "d_mx", "entities": ["binary_sensor.en"]},
+                {"element": "d_oa", "entities": ["binary_sensor.en", "binary_sensor.proof", "x.y"]},
+            ]
+        }
+    }
+    link = {
+        "mode_entity": "sensor.dev_out1_mode",
+        "entities": ["binary_sensor.en", "binary_sensor.proof"],
+    }
+    _card, placed = overrides.apply(card, [link])
+    assert placed[0]["elements"] == ["sf"]
+
+
+def test_confirmed_link_can_name_its_symbols():
+    card = {
+        "config": {
+            "rules": [
+                {"element": "pipe_steam", "entity": "number.dev_out7"},
+                {"element": "tv0", "entity": "number.dev_out7"},
+                {"element": "tv0_val", "entity": "number.dev_out7"},
+            ]
+        }
+    }
+    link = {
+        "mode_entity": "sensor.dev_out7_mode",
+        "entities": ["number.dev_out7"],
+        "elements": ["tv0", "tv0_val"],
+    }
+    _card, placed = overrides.apply(card, [link])
+    assert placed[0]["elements"] == ["tv0", "tv0_val"]
+
+
+def test_elements_are_validated():
+    base = {"id": "unit_9", "name": "Unit 9", "template_id": "ahu_economizer", "bindings": {}}
+    link = {"mode_entity": "sensor.x", "entities": ["sensor.a"], "elements": ["tv0", "tv0"]}
+    assert clean_record({**base, "output_overrides": [link]}, CATALOG)["output_overrides"][0][
+        "elements"
+    ] == ["tv0"]
+    for bad in ([], ["<script>"], "tv0"):
+        with pytest.raises(ValueError):
+            clean_record({**base, "output_overrides": [{**link, "elements": bad}]}, CATALOG)

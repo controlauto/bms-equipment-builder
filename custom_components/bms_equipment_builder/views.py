@@ -1034,6 +1034,7 @@ def machine_view(
     grafana_panel=None,
     style="native",
     system=None,
+    overrides=None,
 ):
     """The whole machine on one page, in the order operators read it: drawing, active alarms,
     operator controls, process & pumps, 24 h trends, engineering adjustments, alarms and
@@ -1060,6 +1061,12 @@ def machine_view(
         if isinstance(drawing.get("floorplan_card"), dict):
             # The machine's own floorplan card, with its live rules, exactly as its view has it.
             drawing_card = copy.deepcopy(drawing["floorplan_card"])
+            if writable and overrides:
+                # press and hold an output's symbol 3 s for Auto / Manual (BAS Wire Sheet)
+                from . import overrides as ovr
+
+                found = ovr.links(record, overrides, ovr.referenced(drawing_card))
+                drawing_card, _placed = ovr.apply(drawing_card, found)
         cards = page.enhanced_cards(
             model,
             record,

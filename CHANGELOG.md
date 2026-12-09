@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.21.0
+
+- **Output overrides on the P&ID.** With BAS Wire Sheet 0.13.0 managing a controller's outputs,
+  generated pages make each output's symbol a 3-second press-and-hold: Auto, Manual ON / OFF or
+  Manual at a value, with confirmation; the symbol shows MAN / HAND / OFF while not in Auto.
+  BAS Wire Sheet writes and checks every change. Placed only with *Operable controls in
+  generated dashboards* on and the machine not locked, and only on drawing rules that show
+  exactly the output (its own entity, or the drawing entities linked to it in the new
+  `output_overrides` record field, which may also name the symbols).
+- The dashboard preview returns `overrides`: the holds it places and the controller's outputs
+  waiting for a confirmed link.
+
 ## 1.20.6
 
 - The outdoor air reset curve is drawn for reset helpers named in either word order
