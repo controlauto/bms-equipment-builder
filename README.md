@@ -94,6 +94,8 @@ The device entities are ordinary Home Assistant entities, so they can be used as
 
 With BAS Wire Sheet installed, **BAS sheet** on an equipment builds a monitoring sheet from its bound points: Entity Input → Status Display per point, Data Freshness on analog readings and a critical Alarm on independent safety statuses. BAS Wire Sheet validates it and stores it as a draft named `mon_<equipment id>`; you review and start it there. The sheet only reads, checks and displays.
 
+To keep an output without the hold, add `{"mode_entity": "sensor.<controller>_outN_mode", "off": true, "reason": "..."}` to `output_overrides`. Do this when Home Assistant itself writes that output: the controller's Manual would not hold against it.
+
 ## Diagnostic rules
 
 | Rule | Severity | When |

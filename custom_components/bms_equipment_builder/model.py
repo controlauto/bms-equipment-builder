@@ -254,7 +254,13 @@ def _output_overrides(value):
         raise ValueError("Invalid output overrides")
     out, seen = [], set()
     for link in value:
-        if not isinstance(link, dict) or set(link) - {"mode_entity", "entities", "elements"}:
+        if not isinstance(link, dict) or set(link) - {
+            "mode_entity",
+            "entities",
+            "elements",
+            "off",
+            "reason",
+        }:
             raise ValueError("Invalid output override link")
         mode = link.get("mode_entity")
         if (
@@ -264,6 +270,22 @@ def _output_overrides(value):
             or mode in seen
         ):
             raise ValueError("Output override: invalid or duplicate Auto/Manual sensor")
+        if link.get("off") is not None:
+            # no override for this output (e.g. Home Assistant itself writes it, so a Manual in
+            # the controller would not hold): the engineer says why
+            if link["off"] is not True or set(link) - {"mode_entity", "off", "reason"}:
+                raise ValueError(
+                    "Output override: an excluded output takes only off: true and a reason"
+                )
+            seen.add(mode)
+            out.append(
+                {
+                    "mode_entity": mode,
+                    "off": True,
+                    "reason": _one_line(link.get("reason"), "exclusion reason", 200, required=True),
+                }
+            )
+            continue
         entities = link.get("entities")
         if (
             not isinstance(entities, list)

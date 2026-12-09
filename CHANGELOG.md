@@ -11,6 +11,7 @@
   `output_overrides` record field, which may also name the symbols).
 - The dashboard preview returns `overrides`: the holds it places and the controller's outputs
   waiting for a confirmed link.
+- An output can be excluded on purpose: `{"mode_entity": ..., "off": true, "reason": ...}` in `output_overrides`. It never gets the hold, not even through the same-entity rule (use it when Home Assistant itself writes that output, so a Manual in the controller would not hold).
 
 ## 1.20.6
 

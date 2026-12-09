@@ -198,3 +198,36 @@ def test_elements_are_validated():
     for bad in ([], ["<script>"], "tv0"):
         with pytest.raises(ValueError):
             clean_record({**base, "output_overrides": [{**link, "elements": bad}]}, CATALOG)
+
+
+def test_an_excluded_output_never_gets_a_hold():
+    """Home Assistant itself writes some outputs: a Manual in the controller would not hold, so the
+    engineer excludes them, and not even the same-entity rule places a hold there."""
+    record = {
+        **RECORD,
+        "output_overrides": [
+            {
+                "mode_entity": "sensor.dev_out1_mode",
+                "off": True,
+                "reason": "HA automation writes OUT1",
+            }
+        ],
+    }
+    found = overrides.links(record, SENSORS, overrides.referenced(CARD))
+    assert found == []
+    card, placed = overrides.apply(CARD, found)
+    assert placed == [] and _ours(card) == []
+
+
+def test_exclusion_is_validated():
+    base = {"id": "unit_9", "name": "Unit 9", "template_id": "ahu_economizer", "bindings": {}}
+    off = {"mode_entity": "sensor.x", "off": True, "reason": "HA writes it"}
+    assert clean_record({**base, "output_overrides": [off]}, CATALOG)["output_overrides"] == [off]
+    for bad in (
+        {"mode_entity": "sensor.x", "off": True},  # a reason is required
+        {"mode_entity": "sensor.x", "off": False, "reason": "r"},
+        {**off, "entities": ["sensor.a"]},
+        {**off, "reason": "two\nlines"},
+    ):
+        with pytest.raises(ValueError):
+            clean_record({**base, "output_overrides": [bad]}, CATALOG)

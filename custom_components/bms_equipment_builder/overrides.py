@@ -64,6 +64,11 @@ def links(record, sensors, shown):
     """[{mode_entity, entities, source}] for one machine and the entities its drawing shows."""
     out, seen = [], set()
     for link in record.get("output_overrides") or []:
+        if link.get("off"):
+            seen.add(
+                link["mode_entity"]
+            )  # excluded on purpose: never placed, not even by same entity
+            continue
         if link["mode_entity"] in sensors and link["mode_entity"] not in seen:
             seen.add(link["mode_entity"])
             out.append({**link, "source": "confirmed"})
@@ -87,7 +92,14 @@ def candidates(hass, record, sensors):
     mine = {b.get("entity_id") for b in (record.get("bindings") or {}).values()}
     mine |= {m.get("entity_id") for m in record.get("monitor_entities") or []}
     devices = {e.device_id for e in (reg.async_get(x) for x in mine if x) if e and e.device_id}
-    linked = {link["mode_entity"] for link in record.get("output_overrides") or []}
+    linked = {
+        link["mode_entity"] for link in record.get("output_overrides") or [] if not link.get("off")
+    }
+    excluded = {
+        link["mode_entity"]: link.get("reason")
+        for link in record.get("output_overrides") or []
+        if link.get("off")
+    }
     out = []
     order = sorted(sensors.items(), key=lambda kv: (kv[1].get("instance"), kv[1].get("output")))
     for eid, attrs in order:
@@ -102,6 +114,7 @@ def candidates(hass, record, sensors):
                     "point_entity_id": point,
                     "locked": attrs.get("locked"),
                     "linked": eid in linked,
+                    "excluded": excluded.get(eid),
                 }
             )
     return out
