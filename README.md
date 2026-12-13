@@ -1,5 +1,29 @@
 # BMS Equipment Builder
 
+**Connect. Visualize. Diagnose. Optimize.**
+
+Open-source equipment engineering and operational intelligence for Home Assistant.
+
+[Releases](https://github.com/controlauto/bms-equipment-builder/releases) · [Report an issue](https://github.com/controlauto/bms-equipment-builder/issues) · [Companion: BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet)
+
+### At a glance
+
+| Engineering capability | What you can do |
+| --- | --- |
+| Equipment modeling | Start with 26 templates and map existing Home Assistant entities |
+| Visualization | Generate animated P&ID views and multi-equipment dashboards |
+| Diagnostics | Review live and historical fault findings, point health and safety coverage |
+| Commissioning | Capture live evidence, verify units and document equipment |
+| Documentation | Export point schedules, sequences of operation and engineering reports |
+
+Designed for HVAC professionals, controls engineers, system integrators and advanced Home Assistant users. Works with existing entities from BACnet, Modbus, MQTT, ESPHome and other integrations.
+
+### The ControlAuto ecosystem
+
+Use **BMS Equipment Builder** for equipment modeling, visualization and diagnostics, and [**BAS Wire Sheet**](https://github.com/controlauto/bas-wiresheet) for visual logic, simulation and TEMCO controller engineering. BAS Wire Sheet is optional; the Builder works independently.
+
+**Get started:** see [Installation](#installation) and [Quick start](#quick-start). Available as a HACS custom repository.
+
 Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.21.0.
 
 > **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers. The only exception is opt-in: with *Operable controls in generated dashboards* on, generated pages place Home Assistant controls and BAS Wire Sheet output overrides, and the write is always made and checked by Home Assistant or BAS Wire Sheet, never by the Builder.
