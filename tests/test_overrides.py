@@ -313,3 +313,151 @@ def test_feedback_can_be_listed_explicitly():
                 }
             ]
         )
+
+
+# --- candidates() and override_summary(): need Home Assistant's entity registry ---------------
+
+
+def _mode_attrs(instance, output, point_entity, **extra):
+    return {
+        "instance": instance,
+        "output": output,
+        "software_mode": "auto",
+        "hw_switch": "auto",
+        "point_entity_id": point_entity,
+        **extra,
+    }
+
+
+def _plant(hass):
+    """Controller A holds the unit's SAT and OAT sensors and three outputs; controller B is
+    another machine's. Each output has its BAS Wire Sheet Auto/Manual sensor."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain="demo")
+    entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    ents = er.async_get(hass)
+    a = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("demo", "a")})
+    b = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("demo", "b")})
+    for domain, uid, device in (
+        ("sensor", "dev_sat", a),
+        ("sensor", "dev_oat", a),
+        ("switch", "dev_out1", a),
+        ("number", "dev_out4", a),
+        ("number", "dev_out5", a),
+        ("number", "other_out1", b),
+    ):
+        ents.async_get_or_create(
+            domain, "demo", uid, device_id=device.id, config_entry=entry, suggested_object_id=uid
+        )
+    # registered, but on no device
+    ents.async_get_or_create("number", "demo", "loose_out", suggested_object_id="loose_out")
+    # set out of output order, so the sort is exercised
+    hass.states.async_set("sensor.dev_out5_mode", "auto", _mode_attrs(9, 5, "number.dev_out5"))
+    hass.states.async_set(
+        "sensor.dev_out1_mode",
+        "auto",
+        _mode_attrs(9, 1, "switch.dev_out1", point="OUT1", label="Supply fan", locked=True),
+    )
+    hass.states.async_set("sensor.dev_out4_mode", "auto", _mode_attrs(9, 4, "number.dev_out4"))
+    hass.states.async_set("sensor.other_out1_mode", "auto", _mode_attrs(3, 1, "number.other_out1"))
+    hass.states.async_set("sensor.loose_mode", "auto", _mode_attrs(1, 1, "number.loose_out"))
+    hass.states.async_set("sensor.unmanaged", "12", {"instance": 9, "output": 2})  # not Wire Sheet
+
+
+def _record(**extra):
+    return {
+        **RECORD,
+        "bindings": {"SAT": {"entity_id": "sensor.dev_sat"}},
+        "output_overrides": [
+            {"mode_entity": "sensor.dev_out4_mode", "entities": ["sensor.oa_damper"]},
+            {"mode_entity": "sensor.dev_out5_mode", "off": True, "reason": "HA writes OUT5"},
+        ],
+        **extra,
+    }
+
+
+OWN_OUTPUTS = ["sensor.dev_out1_mode", "sensor.dev_out4_mode", "sensor.dev_out5_mode"]
+
+
+async def test_mode_sensors_are_only_wire_sheet_outputs(hass):
+    _plant(hass)
+    assert set(overrides.mode_sensors(hass)) == {
+        *OWN_OUTPUTS,
+        "sensor.other_out1_mode",
+        "sensor.loose_mode",
+    }
+    assert overrides.mode_sensors(None) == {}
+
+
+async def test_candidates_are_the_outputs_of_the_machines_own_controller(hass):
+    _plant(hass)
+    found = overrides.candidates(hass, _record(), overrides.mode_sensors(hass))
+    # controller B and the device-less output are never offered; ordered by instance, output
+    assert [c["mode_entity"] for c in found] == OWN_OUTPUTS
+    out1, out4, out5 = found
+    assert out1 == {
+        "mode_entity": "sensor.dev_out1_mode",
+        "point": "OUT1",
+        "label": "Supply fan",
+        "point_entity_id": "switch.dev_out1",
+        "locked": True,
+        "linked": False,
+        "excluded": None,
+    }
+    assert out4["linked"] is True and out4["excluded"] is None
+    assert out5["linked"] is False and out5["excluded"] == "HA writes OUT5"
+
+
+async def test_candidates_follow_monitored_entities_too(hass):
+    _plant(hass)
+    record = _record(bindings={}, monitor_entities=[{"entity_id": "sensor.dev_oat"}])
+    found = overrides.candidates(hass, record, overrides.mode_sensors(hass))
+    assert [c["mode_entity"] for c in found] == OWN_OUTPUTS
+
+
+async def test_no_candidates_without_a_registered_device(hass):
+    _plant(hass)
+    record = _record(bindings={"SAT": {"entity_id": "sensor.not_registered"}})
+    assert overrides.candidates(hass, record, overrides.mode_sensors(hass)) == []
+
+
+def _inv(**options):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(options=options)
+
+
+BOTH = ["sensor.dev_out4_mode", "sensor.dev_out1_mode"]  # confirmed first, then same entity
+
+
+@pytest.mark.parametrize(
+    "options,enabled,placed",
+    [
+        ({"settings_views": True}, True, BOTH),
+        ({"settings_views": False}, False, []),
+        ({}, False, []),
+        ({"settings_views": True, "locked_equipment": "hx_1, unit_9"}, False, []),
+        ({"settings_views": True, "locked_equipment": "hx_1 unit_99"}, True, BOTH),  # exact id
+    ],
+)
+async def test_override_summary(hass, options, enabled, placed):
+    from custom_components.bms_equipment_builder import override_summary
+
+    _plant(hass)
+    summary = override_summary(hass, _inv(**options), _record(), {"floorplan_card": CARD})
+    assert summary["enabled"] is enabled
+    assert [p["mode_entity"] for p in summary["placed"]] == placed
+    # the review list is shown whether or not the page may operate the outputs
+    assert [c["mode_entity"] for c in summary["candidates"]] == OWN_OUTPUTS
+
+
+async def test_override_summary_without_a_floorplan_card(hass):
+    from custom_components.bms_equipment_builder import override_summary
+
+    _plant(hass)
+    summary = override_summary(hass, _inv(settings_views=True), _record(), {})
+    assert summary["enabled"] is True and summary["placed"] == []
+    assert [c["mode_entity"] for c in summary["candidates"]] == OWN_OUTPUTS
