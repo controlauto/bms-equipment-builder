@@ -7,6 +7,8 @@
   the parts of its template.
 - **Dual deck units.** A unit with a hot deck and a cold deck valve gets its own drawing: mixing,
   filter, preheat coil, supply fan, then the hot deck above the cold deck.
+- **Spill / exhaust air.** The return duct runs straight to the discharge, with its damper, linkage
+  and actuator, and the return air drops to the mixing box through a tee.
 - **Heat exchangers have an isometric drawing** with the pumps and valves they have: one or two
   pumps, one or two valves, steam with condensate trap or a water primary.
 - Run proofs that the controller reports as 0 and 1 are understood by the drawing.

@@ -1,4 +1,4 @@
-/* Parts of an air handling unit added to the base artwork: exhaust duct, return fan and the hot
+/* Parts of an air handling unit added to the base artwork: straight return duct with its exhaust, return fan and the hot
  * and cold decks. Static SVG markup in the coordinates of ahu-isometric-art.js (inside its
  * stretched group), so a circle needs ROUND to stay round. */
 const DX = 70.4; // depth of the casing: right and up
@@ -47,17 +47,55 @@ function coil(kind, x, y0, y1, pipe) {
   return s + "</g>";
 }
 
-/** Exhaust air leaving the return duct, with its damper. Drawn behind the return elbow. */
-export const EXHAUST =
-  '<g data-part="exhaust">' +
-  duct(48, 440, 128, 236, [48, 200, 330]) +
+/** The return duct of a unit with exhaust (spill) air: it runs straight to the discharge and the
+ * return air drops to the mixing box through a tee. Takes the place of the elbow. */
+const [EX, TOP, BOTTOM] = [48, 112, 250]; // discharge end and front face of the return duct
+const TEE_L = 365;
+const TEE_R = 500;
+const rail = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#bright)" stroke="#8ba1ac" stroke-width="1.2"/>`;
+const floorOf = (x0, x1) => poly([[x0, BOTTOM], [x1, BOTTOM], [x1 + DX, BOTTOM + DY], [x0 + DX, BOTTOM + DY]], "url(#neckShadow)", "#a8bbc3", 1.6);
+
+const blades = [0, 1, 2, 3, 4].map((i) => 134 + i * 24);
+const [FX, FT, FB] = [150, 116, 247]; // spill damper frame
+const hub = (y, i) =>
+  `<g transform="translate(${FX - 2} ${y + 3}) ${ROUND}"><rect x="-6" y="-6" width="12" height="12" rx="2" fill="url(#damperHub)" stroke="#526f7d" stroke-width=".8"/><circle r="4.2" fill="#3d5664" stroke="#e0e7e6" stroke-width="1.25"/></g>` +
+  `<path data-crank="ea" data-cx="${FX - 2}" data-cy="${y + 3}" data-index="${i}" stroke="#b2c6cc" stroke-width="3.8" stroke-linecap="round" fill="none"/><circle data-pin="ea" data-index="${i}" r="3.2" fill="url(#damperHub)" stroke="#4a6572"/>`;
+const bar = (points) => poly(points, "url(#damperFrame)", "#526f7d", 1.45);
+
+const SPILL_DAMPER =
   '<g id="ea-damper-real">' +
-  poly([[128, 128], [138, 128], [138 + DX, 128 + DY], [128 + DX, 128 + DY]], "url(#damperFrame)", "#526f7d") +
-  poly([[128, 226], [138, 226], [138 + DX, 226 + DY], [128 + DX, 226 + DY]], "url(#damperFrame)", "#526f7d") +
-  [0, 1, 2, 3, 4].map((i) => `<g data-louver="ea" data-x="133" data-y="${142 + i * 19}" data-half="9.8" data-depth="110" data-index="${i}"></g>`).join("") +
-  poly([[128, 128], [138, 128], [138, 236], [128, 236]], "url(#damperFrame)", "#526f7d") +
-  "</g>" +
-  '<path class="air" data-air="ea" d="M430 168H62" marker-end="url(#arrow)"/></g>';
+  poly([[FX, FT], [FX + DX, FT + DY], [FX + DX, FB + DY], [FX, FB]], "#0b2533", "#a9c1ca", 2) +
+  blades.map((y, i) => `<g data-louver="ea" data-x="${FX}" data-y="${y}" data-half="12.4" data-depth="110" data-index="${i}"></g>`).join("") +
+  bar([[FX - 10, FT], [FX + 8, FT], [FX + 8, FB], [FX - 10, FB]]) +
+  bar([[FX - 10 + DX, FT + DY], [FX + 8 + DX, FT + DY], [FX + 8 + DX, FB + DY], [FX - 10 + DX, FB + DY]]) +
+  bar([[FX - 10, FT], [FX - 10 + DX, FT + DY], [FX - 10 + DX, FT + DY + 11], [FX - 10, FT + 11]]) +
+  bar([[FX - 10, FB - 11], [FX - 10 + DX, FB - 11 + DY], [FX - 10 + DX, FB + DY], [FX - 10, FB]]) +
+  blades.map(hub).join("") +
+  '<path data-rod="ea" stroke="#263f4c" stroke-width="5.2" fill="none"/><path data-rod-hi="ea" stroke="#c0ced2" stroke-width="2.4" fill="none"/>' +
+  "</g>";
+
+/** Where the outdoor damper's actuator is drawn again for the spill damper. */
+export const SPILL_ACTUATOR = `translate(${FX + 32} 198) ${ROUND}`;
+
+export const RETURN_TEE =
+  '<g data-part="exhaust">' +
+  // drop to the mixing box
+  poly([[TEE_L, BOTTOM], [TEE_L + DX, BOTTOM + DY], [TEE_L + DX, 380], [TEE_L, 428]], "#203d4d", "#a5b9c1", 1.6) +
+  poly([[TEE_L + DX, BOTTOM + DY], [TEE_R + DX, BOTTOM + DY], [TEE_R + DX, 380], [TEE_L + DX, 380]], "url(#returnWall)", "#9db2ba", 1.6) +
+  poly([[TEE_R, BOTTOM], [TEE_R + DX, BOTTOM + DY], [TEE_R + DX, 380], [TEE_R, 428]], "url(#neckShadow)", "#a8bbc3", 1.6) +
+  // straight duct
+  poly([[EX + DX, TOP + DY], [1315, TOP + DY], [1315, BOTTOM + DY], [EX + DX, BOTTOM + DY]], "url(#returnWall)", "#9db2ba", 1.6) +
+  poly([[EX + DX, TOP + DY], [1315, TOP + DY], [1315, BOTTOM + DY], [EX + DX, BOTTOM + DY]], "url(#micro)", "none", 0) +
+  floorOf(EX, TEE_L) + floorOf(TEE_R, 1245) +
+  poly([[EX, TOP], [1245, TOP], [1315, TOP + DY], [EX + DX, TOP + DY]], "url(#roof3)", "#d2ddde", 2) +
+  // discharge opening
+  poly([[EX, TOP], [EX + DX, TOP + DY], [EX + DX, BOTTOM + DY], [EX, BOTTOM]], "url(#returnMouth)", "#b4c8ce", 2.4) +
+  `<path d="M${EX + 80} 83H1304" stroke="#d5dfe1" stroke-width="1.5" opacity=".7"/><path d="M280 65V201" stroke="#405d69" stroke-width="1.2"/><path d="M282 65V201" stroke="#aebfc4" stroke-width="1.2" opacity=".8"/>` +
+  SPILL_DAMPER +
+  rail(EX, TOP, 1245 - EX, 14) + rail(EX, BOTTOM, TEE_L + 14 - EX, 9) + rail(TEE_R, BOTTOM, 1245 - TEE_R, 9) +
+  rail(TEE_L, BOTTOM + 9, 14, 169) + rail(TEE_R, BOTTOM + 9, 9, 169) +
+  rib(EX, 108, 254) + rib(300, 108, 254) +
+  '<path class="air" data-air="ea" d="M552 184H66" marker-end="url(#arrow)"/></g>';
 
 /** Hot deck above the cold deck, after the supply fan. */
 export const DECKS =

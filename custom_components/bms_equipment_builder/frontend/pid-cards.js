@@ -10,7 +10,7 @@
  */
 // The parts carry this file's ?v=: a browser never mixes the drawings of two versions.
 const load = (name) => import(new URL(name + new URL(import.meta.url).search, import.meta.url).href);
-const [{ ART, LOUVER }, { DECKS, EXHAUST, PREHEAT_AFTER_FILTER, RETURN_FAN }, { hxArt, hxBoxes }] = await Promise.all(
+const [{ ART, LOUVER }, { DECKS, PREHEAT_AFTER_FILTER, RETURN_FAN, RETURN_TEE, SPILL_ACTUATOR }, { hxArt, hxBoxes }] = await Promise.all(
   ["./ahu-isometric-art.js", "./ahu-layouts.js", "./hx-isometric.js"].map(load),
 );
 
@@ -230,7 +230,7 @@ const SINGLE = [
   { key: "static", label: "DUCT STATIC", x: 1490, y: 808, w: 340, color: "#708c9a", kind: "number", sub: "staticSp", subLabel: "SP" },
 ];
 const RETURN_BOXES = [
-  { key: "ea", label: "EXHAUST DAMPER", x: 40, y: 36, w: 240, color: "#a5c9ff", kind: "percent", leader: "M210 104V128" },
+  { key: "ea", label: "SPILL / EXHAUST DAMPER", x: 40, y: 36, w: 300, color: "#a5c9ff", kind: "percent", leader: "M210 104V128" },
   { key: "rf", label: "RETURN FAN", x: 880, y: 32, w: 330, color: "#b3cbd5", kind: "fan", proof: "rfProof", command: "rfCommand" },
 ];
 SINGLE.push(...RETURN_BOXES);
@@ -693,7 +693,15 @@ class BmsAhuIsometricCard extends IsometricCard {
       for (const n of copy.querySelectorAll("[id]")) n.removeAttribute("id");
       casing.before(copy);
     }
-    if (e.ea) add(casing.parentNode.firstElementChild, EXHAUST);
+    if (e.ea) {
+      const elbow = [...svg.querySelectorAll("[data-part=elbow]")];
+      add(elbow[0], RETURN_TEE);
+      for (const g of elbow) g.remove();
+      const actuator = part("[data-actuator=oa]").parentNode.cloneNode(true);
+      actuator.setAttribute("transform", SPILL_ACTUATOR);
+      actuator.querySelector("[data-actuator]").dataset.actuator = "ea";
+      part("#ea-damper-real").append(actuator);
+    }
     if (this._dual) {
       // Mixed air, filter, preheat coil, fan, then the hot and the cold deck.
       const [first, ...rest] = svg.querySelectorAll("[data-part=discharge]");

@@ -263,3 +263,13 @@ def test_heat_exchanger_shows_its_own_pumps_and_valves():
     assert "sensor.h_valve_total" in [e["entity"] for e in two["extra"]]
     assert iso_of(rec("hx_water", points), sections={}, info={})["medium"] == "water"
     assert iso_of(rec("hx_leadlag", points), sections={}, info={})["medium"] == "primary"
+
+
+def test_spill_air_leaves_straight_through_its_own_damper():
+    layouts = (FRONTEND / "ahu-layouts.js").read_text(encoding="utf-8")
+    code = (FRONTEND / "pid-cards.js").read_text(encoding="utf-8")
+    art = (FRONTEND / "ahu-isometric-art.js").read_text(encoding="utf-8")
+    assert art.count('data-part="elbow"') == 2  # replaced by the tee when there is spill air
+    for piece in ("data-louver", "data-crank", "data-pin", "data-rod", "data-rod-hi"):
+        assert f'{piece}="ea"' in layouts, piece
+    assert 'dataset.actuator = "ea"' in code

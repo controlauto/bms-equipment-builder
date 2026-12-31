@@ -34,7 +34,7 @@ export const ART = `<defs>
 <g id="ahuLegLong_n"><use href="#ahuLegLong" transform="scale(.76923 1)"/></g><g id="ahuLegShort_n"><use href="#ahuLegShort" transform="scale(.76923 1)"/></g><g id="damperRivet_n"><use href="#damperRivet" transform="scale(.76923 1)"/></g><g id="r1_45_n"><use href="#r1_45" transform="scale(.76923 1)"/></g><g id="r1_5_n"><use href="#r1_5" transform="scale(.76923 1)"/></g><g id="r1_6_n"><use href="#r1_6" transform="scale(.76923 1)"/></g><g id="r1_65_n"><use href="#r1_65" transform="scale(.76923 1)"/></g><g id="r1_8_n"><use href="#r1_8" transform="scale(.76923 1)"/></g><g id="r2_n"><use href="#r2" transform="scale(.76923 1)"/></g></defs>
 <g transform="translate(0 55) scale(1.3 1)" filter="url(#drop3)">
 <!-- Raised return duct, segmented 90 degree elbow and vertical drop -->
-<path d="M365 428V224Q365 112 474 112H1245V250H510Q500 250 500 262V428Z" fill="#203d4d" stroke="#a5b9c1" stroke-width="2.4"/>
+<g data-part="elbow"><path d="M365 428V224Q365 112 474 112H1245V250H510Q500 250 500 262V428Z" fill="#203d4d" stroke="#a5b9c1" stroke-width="2.4"/>
 <path d="M435 380V176Q435 64 544 64H1315V202H580Q570 202 570 214V380Z" fill="url(#returnWall)" stroke="#9db2ba" stroke-width="1.6"/>
 <path d="M365 224Q365 112 474 112H1245l70 -48H544q-109 0 -109 112z" fill="url(#roof3)" stroke="#d2ddde" stroke-width="2"/>
 <path d="M500 262Q500 250 510 250H1245l70 -48H580q-10 0 -10 12v166l-70 48z" fill="url(#neckShadow)" stroke="#a8bbc3" stroke-width="1.6"/>
@@ -42,12 +42,12 @@ export const ART = `<defs>
 <path d="M500 262Q500 250 510 250H1245v9H510q-1 0 -1 3v166h-9z" fill="url(#bright)" stroke="#8ba1ac" stroke-width="1.2"/>
 <path d="M435 380V176Q435 64 544 64H1315V202H580Q570 202 570 214V380Z" fill="url(#micro)" opacity=".7"/><!-- continuous sheet-metal liner and return seams -->
 <path d="M503 101Q525 78 568 78H1303" stroke="#f0f3ef" stroke-width="1.8" opacity=".55" fill="none"/><path d="M570 83H1304" stroke="#d5dfe1" stroke-width="1.5" opacity=".7"/>
-<path d="M581 194H1300" stroke="#203f4c" stroke-width="1.6" opacity=".8"/>
+<path d="M581 194H1300" stroke="#203f4c" stroke-width="1.6" opacity=".8"/></g>
 <path d="M760 65V201" fill="none" stroke="#405d69" stroke-width="1.2"/><path d="M762 65V201" stroke="#aebfc4" stroke-width="1.2" opacity=".8"/>
 <path d="M690 246l70 -48" fill="none" stroke="#bccbd0" stroke-width="2.2"/><path d="M693 247l70 -48" stroke="#455d6a" stroke-width="2.4"/><path d="M992 65V201" fill="none" stroke="#405d69" stroke-width="1.2"/><path d="M994 65V201" stroke="#aebfc4" stroke-width="1.2" opacity=".8"/>
 <path d="M922 246l70 -48" fill="none" stroke="#bccbd0" stroke-width="2.2"/><path d="M925 247l70 -48" stroke="#455d6a" stroke-width="2.4"/><path d="M1223 65V201" fill="none" stroke="#405d69" stroke-width="1.2"/><path d="M1225 65V201" stroke="#aebfc4" stroke-width="1.2" opacity=".8"/>
 <path d="M1153 246l70 -48" fill="none" stroke="#bccbd0" stroke-width="2.2"/><path d="M1156 247l70 -48" stroke="#455d6a" stroke-width="2.4"/>
-<path d="M474 126H1245" stroke="#cbd8d9" stroke-width="1.7" opacity=".8"/>
+<g data-part="elbow"><path d="M474 126H1245" stroke="#cbd8d9" stroke-width="1.7" opacity=".8"/>
 <path d="M510 250H1245" stroke="#243f4c" stroke-width="2" opacity=".8"/>
 <!-- full-width curved galvanized turning plates --><g>
 <path d="M438 276V224Q438 156 506 156H529L580 121H557Q489 121 489 189V241Z" fill="url(#turnVane)" stroke="#526d79" stroke-width="1.2"/>
@@ -67,7 +67,7 @@ export const ART = `<defs>
 <path d="M391 276V224Q391 135 480 135H503" fill="none" stroke="#536f7b" stroke-width="1.2"/>
 <path d="M388 276l51 -35" fill="none" stroke="#b7c8ce" stroke-width="1.4"/>
 <use href="#damperRivet_n" x="388" y="270"/>
-</g><path d="M381 174L445 129" stroke="#6a838d" stroke-width="2"/><path d="M383 176L447 131" stroke="#d9e3e4" stroke-width="1.1"/><path d="M407 139L476 91" stroke="#6a838d" stroke-width="2"/><path d="M409 141L478 93" stroke="#d9e3e4" stroke-width="1.1"/><path d="M456 116L523 68" stroke="#6a838d" stroke-width="2"/><path d="M458 118L525 70" stroke="#d9e3e4" stroke-width="1.1"/>
+</g><path d="M381 174L445 129" stroke="#6a838d" stroke-width="2"/><path d="M383 176L447 131" stroke="#d9e3e4" stroke-width="1.1"/><path d="M407 139L476 91" stroke="#6a838d" stroke-width="2"/><path d="M409 141L478 93" stroke="#d9e3e4" stroke-width="1.1"/><path d="M456 116L523 68" stroke="#6a838d" stroke-width="2"/><path d="M458 118L525 70" stroke="#d9e3e4" stroke-width="1.1"/></g>
 <g><polygon points="596,108 604,108 674.4,59.6 666.4,59.6" fill="url(#bright)" stroke="#8da4af" stroke-width="1"/><polygon points="596,108 604,108 604,254 596,254" fill="url(#bright)" stroke="#778e98" stroke-width="1"/>
 <polygon points="596,247 604,247 674.4,198.6 666.4,198.6" fill="url(#bright)" stroke="#8397a0" stroke-width="1"/>
 <use href="#r1_8_n" x="600" y="123"/><use href="#r1_8_n" x="600" y="145"/><use href="#r1_8_n" x="600" y="167"/><use href="#r1_8_n" x="600" y="189"/><use href="#r1_8_n" x="600" y="211"/><use href="#r1_8_n" x="600" y="233"/><use href="#r1_6_n" x="608.3" y="102.3"/><use href="#r1_6_n" x="623.7" y="91.7"/><use href="#r1_6_n" x="639" y="81.2"/><use href="#r1_6_n" x="654.4" y="70.6"/></g><g><polygon points="856,108 864,108 934.4,59.6 926.4,59.6" fill="url(#bright)" stroke="#8da4af" stroke-width="1"/><polygon points="856,108 864,108 864,254 856,254" fill="url(#bright)" stroke="#778e98" stroke-width="1"/>
