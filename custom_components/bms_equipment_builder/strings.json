@@ -45,7 +45,7 @@
           "hx_capacity_band_f": "Supply this far below setpoint with the valve fully open is reported as not reaching setpoint.",
           "hx_overheat_band_f": "Supply this far above setpoint with the valve open is reported as overheating.",
           "original_view_link": "Show an 'Original view' button (and link) to the hand-made view of the equipment. Turn off when the generated page replaces it; the drawing is still reused.",
-          "pid_views": "The isometric drawing exists for air handling units; other equipment always shows its P&ID. Each browser remembers the drawing it chose; add ?pid=isometric or ?pid=pid to the address to fix one on a wall display."
+          "pid_views": "The isometric drawing exists for air handling units and heat exchangers; other equipment always shows its P&ID. Each browser remembers the drawing it chose; add ?pid=isometric or ?pid=pid to the address to fix one on a wall display."
         }
       }
     }

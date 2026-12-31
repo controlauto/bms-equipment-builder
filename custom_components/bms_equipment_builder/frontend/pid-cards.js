@@ -3,11 +3,16 @@
  * bms-pid-switch-card      one drawing at a time out of several, with a selector; the choice is
  *                          kept in the browser, per machine.
  * bms-ahu-isometric-card   cutaway drawing of an air handling unit with live values.
+ * bms-hx-isometric-card    the same for a heat exchanger with its valves and pumps.
  *
  * Every live look needs proof: air and wheel move only with the fan proof on, and a value that
  * is missing shows as a dash, never as zero.
  */
-import { ART, LOUVER } from "./ahu-isometric-art.js";
+// The parts carry this file's ?v=: a browser never mixes the drawings of two versions.
+const load = (name) => import(new URL(name + new URL(import.meta.url).search, import.meta.url).href);
+const [{ ART, LOUVER }, { DECKS, EXHAUST, PREHEAT_AFTER_FILTER, RETURN_FAN }, { hxArt, hxBoxes }] = await Promise.all(
+  ["./ahu-isometric-art.js", "./ahu-layouts.js", "./hx-isometric.js"].map(load),
+);
 
 const MISSING = ["unknown", "unavailable", ""];
 const READ_ONLY = /^(sensor|binary_sensor)\./;
@@ -159,7 +164,7 @@ class BmsPidSwitchCard extends HTMLElement {
 
 // ---- isometric air handling unit -------------------------------------------------------------
 
-const AHU_CSS = `
+const CARD_CSS = `
 :host{display:block}
 ha-card{display:block;background:#0d151d;border:1px solid #1d2a37;border-radius:16px;overflow:hidden;color:#e8eef4;box-shadow:none;font:14px/1.4 Roboto,"Segoe UI",sans-serif;container-type:inline-size}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px}
@@ -182,11 +187,13 @@ svg{display:block;width:100%;height:auto;max-height:max(320px,min(72vh,calc(100v
 [data-entity]{cursor:pointer}[data-entity]:focus-visible{outline:2px solid #38bdf8}
 .air{stroke:#6bddff;stroke-width:4;stroke-linecap:round;stroke-dasharray:12 14;fill:none;opacity:0;transition:opacity .25s}
 .air.active{opacity:.85;animation:flow 1.1s linear infinite}
-.air[data-air=ra]{stroke:#a5c9ff}.air[data-air=main]{stroke:#80e5e9}.air[data-air=oa]{stroke:#78e5ff}
+.air[data-air=ra],.air[data-air=ea]{stroke:#a5c9ff}.air[data-air=main]{stroke:#80e5e9}.air[data-air=oa]{stroke:#78e5ff}
 @keyframes flow{to{stroke-dashoffset:-52}}
-#wheel{transform-box:fill-box;transform-origin:50% 50%}
-#wheel.active{animation:spin 1.1s linear infinite}
+.wheel{transform-box:fill-box;transform-origin:50% 50%}
+.wheel.active{animation:spin 1.1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.stream{fill:none;stroke:#e8f6fb;stroke-width:3;stroke-linecap:round;stroke-dasharray:10 16;opacity:0;transition:opacity .25s}
+.stream.active{opacity:.75;animation:flow 1.1s linear infinite}
 [data-coil]{transition:filter .4s}
 [data-coil=heat].active{filter:drop-shadow(0 0 8px #f08b4c)}
 [data-coil=cool].active{filter:drop-shadow(0 0 8px #5dc7ff)}
@@ -202,27 +209,46 @@ svg{display:block;width:100%;height:auto;max-height:max(320px,min(72vh,calc(100v
 .values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 svg{max-height:none}
 .head{padding:10px}}
-@media(prefers-reduced-motion:reduce){.air.active,#wheel.active{animation:none}[data-coil]{transition:none}}`;
+@media(prefers-reduced-motion:reduce){.air.active,.wheel.active,.stream.active{animation:none}[data-coil]{transition:none}}`;
 
 const SVG = "http://www.w3.org/2000/svg";
 
 /* Value boxes: key, label, box (x, y, width), accent colour, leader line, kind. A box exists only
  * when its point is mapped. "sub" is a second value in the same box. */
-const BOXES = [
+const SINGLE = [
   { key: "outdoor", label: "OUTSIDE AIR", x: 24, y: 378, w: 190, color: "#65c7e6", kind: "temp", leader: "M129 446V456L129 482" },
   { key: "post", label: "AFTER PREHEAT", x: 262, y: 378, w: 200, color: "#e4a063", kind: "temp", leader: "M433 446V480" },
   { key: "mixed", label: "MIXED AIR", x: 772, y: 397, w: 190, color: "#83d5c6", kind: "temp", leader: "M772 431H631V452" },
   { key: "ra", label: "RETURN DAMPER", x: 772, y: 322, w: 210, color: "#a5c9ff", kind: "percent", leader: "M772 350H738" },
   { key: "supply", label: "SUPPLY AIR", x: 1522, y: 378, w: 300, color: "#8dd9e9", kind: "temp", sub: "sp", subLabel: "SP", leader: "M1522 412H1502V458" },
   { key: "ret", label: "RETURN AIR", x: 1264, y: 32, w: 190, color: "#a5c9ff", kind: "temp", leader: "M1454 66H1490V104" },
-  { key: "oa", label: "OUTDOOR DAMPER", x: 40, y: 808, w: 250, color: "#65c7e6", kind: "percent" },
+  { key: "oa", label: "OUTDOOR DAMPER", x: 40, y: 808, w: 250, color: "#65c7e6", kind: "percent", sub: "minOa", subLabel: "MIN" },
   { key: "heat", label: "HEATING VALVE", x: 306, y: 808, w: 250, color: "#e4a063", kind: "percent" },
   { key: "filter", label: "FILTER DP", x: 572, y: 808, w: 240, color: "#708c9a", kind: "number" },
   { key: "cool", label: "COOLING VALVE", x: 828, y: 808, w: 250, color: "#76b9e6", kind: "percent" },
   { key: "fan", label: "SUPPLY FAN", x: 1094, y: 808, w: 380, color: "#b3cbd5", kind: "fan" },
   { key: "static", label: "DUCT STATIC", x: 1490, y: 808, w: 340, color: "#708c9a", kind: "number", sub: "staticSp", subLabel: "SP" },
 ];
-const HEAT_IN_MAIN_CASING = "translate(395 -84) scale(1 1.149)";
+const RETURN_BOXES = [
+  { key: "ea", label: "EXHAUST DAMPER", x: 40, y: 36, w: 240, color: "#a5c9ff", kind: "percent", leader: "M210 104V128" },
+  { key: "rf", label: "RETURN FAN", x: 880, y: 32, w: 330, color: "#b3cbd5", kind: "fan", proof: "rfProof", command: "rfCommand" },
+];
+SINGLE.push(...RETURN_BOXES);
+const keep = (keys) => SINGLE.filter((b) => keys.includes(b.key));
+const DUAL = [
+  ...keep(["outdoor", "mixed", "ra", "ret", "ea", "rf"]),
+  { key: "post", label: "AFTER PREHEAT", x: 1016, y: 386, w: 200, color: "#e4a063", kind: "temp", leader: "M1052 454V466" },
+  { key: "hotTemp", label: "HOT DECK", x: 1560, y: 372, w: 190, color: "#e4a063", kind: "temp", leader: "M1750 406H1802V458" },
+  { key: "oa", label: "OUTDOOR DAMPER", x: 40, y: 808, w: 230, color: "#65c7e6", kind: "percent", sub: "minOa", subLabel: "MIN" },
+  { key: "pre", label: "PREHEAT VALVE", x: 284, y: 808, w: 220, color: "#e4a063", kind: "percent" },
+  { key: "filter", label: "FILTER DP", x: 518, y: 808, w: 210, color: "#708c9a", kind: "number" },
+  { key: "fan", label: "SUPPLY FAN", x: 742, y: 808, w: 330, color: "#b3cbd5", kind: "fan" },
+  { key: "heat", label: "HOT DECK VALVE", x: 1086, y: 808, w: 250, color: "#e4a063", kind: "percent" },
+  { key: "cool", label: "COLD DECK VALVE", x: 1350, y: 808, w: 260, color: "#76b9e6", kind: "percent" },
+  { key: "supply", label: "SUPPLY AIR", x: 1624, y: 808, w: 336, color: "#8dd9e9", kind: "temp", sub: "sp", subLabel: "SP", leader: "M1802 808V724" },
+];
+const boxesOf = (config) => (config.layout === "dual_deck" ? DUAL : SINGLE);
+const HEAT_IN_MAIN_CASING = PREHEAT_AFTER_FILTER;
 
 function svgEl(tag, attrs = {}, text) {
   const el = document.createElementNS(SVG, tag);
@@ -255,7 +281,7 @@ export function louver(kind, x, y, half, depth, pct) {
   const theta = (Math.PI * 0.5 * pct) / 100;
   const cs = Math.cos(theta);
   const sn = Math.sin(theta);
-  const [ux, uy, vx, vy] = kind === "oa" ? [sn, cs, cs, -sn] : [cs, sn, -sn, cs];
+  const [ux, uy, vx, vy] = kind !== "ra" ? [sn, cs, cs, -sn] : [cs, sn, -sn, cs];
   const h = half;
   const t = Math.min(2.7, h * 0.23);
   const profile = [
@@ -271,7 +297,7 @@ export function louver(kind, x, y, half, depth, pct) {
       const j = (i + 1) % profile.length;
       const v = [near[i], near[j], far[j], far[i]];
       const area = signedArea(v);
-      return { points: join(v), visible: kind === "oa" ? area > 0.005 : area < -0.005 };
+      return { points: join(v), visible: kind !== "ra" ? area > 0.005 : area < -0.005 };
     }),
     nose: join(near),
     ridge: "M" + near[2].join(" ") + "L" + far[2].join(" "),
@@ -279,14 +305,15 @@ export function louver(kind, x, y, half, depth, pct) {
   };
 }
 
-/** Everything the drawing shows, computed from Home Assistant states (no DOM). */
-export function ahuModel(config, states) {
+/** Reads a card's mapped entities: a value that is missing or not plausible is null. */
+function reader(config, states) {
   const ents = config.entities || {};
   const raw = (id) => {
     const v = id && states[id] ? states[id].state : undefined;
     return typeof v === "string" && !MISSING.includes(v) ? v : null;
   };
-  const flag = (id) => ({ on: true, off: false })[raw(id)] ?? null;
+  // Controllers also report a proof as a number.
+  const flag = (id) => ({ on: true, off: false, 1: true, 0: false, "1.0": true, "0.0": false })[raw(id)] ?? null;
   const unit = (id) => states[id]?.attributes?.unit_of_measurement || "";
   const offline = flag(ents.offline) === true;
   const num = (id) => {
@@ -320,15 +347,15 @@ export function ahuModel(config, states) {
   };
   const show = (v, u, d = 1) => (v === null ? "—" : v.toFixed(d) + (u ? " " + u : ""));
 
-  const proof = offline ? null : flag(ents.proof);
-  const command = offline ? null : flag(ents.command);
-  const alarms = (config.alarms || []).map((a) => ({ label: a.label, on: flag(a.entity) }));
-  const active = offline ? [] : alarms.filter((a) => a.on === true).map((a) => a.label);
-  const out = { offline, proof, active, values: {}, percent: {}, missing: [] };
-
-  for (const box of BOXES) {
+  const alarms = (config.alarms || []).map((x) => ({ label: x.label, on: flag(x.entity) }));
+  const active = offline ? [] : alarms.filter((x) => x.on === true).map((x) => x.label);
+  const setpoint = (box) => {
+    const id = ents[box.sub];
+    return box.subLabel + " " + (box.kind === "temp" ? show(temp(id), unit(id)) : show(num(id), unit(id), box.kind === "percent" ? 0 : 2));
+  };
+  /** One value box: text, note and whether the note needs attention. */
+  const value = (box, out) => {
     const id = ents[box.key];
-    if (box.kind === "fan" || !id) continue;
     let text;
     if (box.kind === "temp") text = show(temp(id), unit(id));
     else if (box.kind === "percent") {
@@ -337,59 +364,124 @@ export function ahuModel(config, states) {
     } else text = show(num(id), unit(id), 2);
     if (text === "—") out.missing.push(box.label.toLowerCase());
     const mode = modeOf(box.key);
-    const value = { text, note: "", warn: false };
-    if (mode) {
-      value.note = mode.value === null ? "MODE ?" : mode.value.toUpperCase();
-      value.warn = mode.value !== "auto";
-    } else if (box.sub && ents[box.sub]) {
-      const sp = ents[box.sub];
-      value.note =
-        box.subLabel + " " + (box.kind === "temp" ? show(temp(sp), unit(sp)) : show(num(sp), unit(sp), 2));
+    if (mode) return { text, note: mode.value === null ? "MODE ?" : mode.value.toUpperCase(), warn: mode.value !== "auto" };
+    return { text, note: box.sub && ents[box.sub] ? setpoint(box) : "", warn: false };
+  };
+  /** A fan or pump: running only with its proof, never from the command alone. */
+  const machine = (key, proof, command, details) => {
+    const mode = modeOf(key);
+    if (mode && mode.value !== "auto") details.unshift(mode.value === null ? "MODE ?" : mode.value.toUpperCase());
+    const [text, look] =
+      proof === true ? ["RUNNING", "run"]
+      : proof === null ? ["NO PROOF DATA", "wait"]
+      : command === true ? ["NOT PROVEN", "wait"]
+      : ["STOPPED", ""];
+    return { text, look, note: details.join(" · "), warn: Boolean(mode) && mode.value !== "auto" };
+  };
+  /** One status for the machine: its own status entity when it has one, never a second opinion. */
+  const status = (fallback) => {
+    const own = offline ? null : raw(ents.status);
+    const level = states[ents.status]?.attributes?.level;
+    if (offline) return ["CONTROLLER OFFLINE", "bad"];
+    if (own) {
+      const known = { ok: "ok", warn: "warn", bad: "bad" }[level];
+      return [own, active.length ? "bad" : known || (level === undefined && fallback.look === "run" ? "ok" : "")];
     }
-    out.values[box.key] = value;
-  }
+    if (active.length) return ["ALARM", "bad"];
+    return [fallback.text, { run: "ok", wait: "warn" }[fallback.look] || ""];
+  };
+  const manual = () =>
+    Object.keys(config.modes || {}).filter((k) => {
+      const v = modeOf(k)?.value;
+      return v !== null && v !== undefined && v !== "auto";
+    });
+  return { ents, raw, flag, unit, offline, num, temp, percent, show, active, value, machine, status, manual };
+}
 
-  const mode = modeOf("fan");
-  const forced = mode && mode.value !== null && mode.value !== "auto";
+/** Everything the drawing shows, computed from Home Assistant states (no DOM). */
+export function ahuModel(config, states) {
+  const { ents, flag, unit, offline, num, show, active, value, machine, status, manual } = reader(config, states);
+  const live = (id) => (offline ? null : flag(id));
+  const proof = live(ents.proof);
+  const command = live(ents.command);
+  const out = { offline, proof, active, values: {}, percent: {}, missing: [] };
+  for (const box of boxesOf(config)) if (box.kind !== "fan" && ents[box.key]) out.values[box.key] = value(box, out);
+
   const details = [];
-  if (forced) details.push(mode.value.toUpperCase());
-  if (mode && mode.value === null) details.push("MODE ?");
   if (ents.amps) details.push(show(num(ents.amps), "A"));
   if (ents.speed) details.push(show(num(ents.speed), unit(ents.speed)));
-  const fan =
-    proof === true ? ["RUNNING", "run"]
-    : proof === null ? ["NO PROOF DATA", "wait"]
-    : command === true ? ["NOT PROVEN", "wait"]
-    : ["STOPPED", ""];
-  out.values.fan = { text: fan[0], look: fan[1], note: details.join(" · "), warn: Boolean(mode) && mode.value !== "auto" };
+  out.values.fan = machine("fan", proof, command, details);
   if (proof === null && ents.proof) out.missing.push("fan proof");
+  out.returnProof = live(ents.rfProof);
+  if (ents.rfProof || ents.rfCommand) out.values.rf = machine("rf", out.returnProof, live(ents.rfCommand), []);
+  if (out.returnProof === null && ents.rfProof) out.missing.push("return fan proof");
 
-  // One status for the machine: its own status entity when it has one, never a second opinion.
-  const status = offline ? null : raw(ents.status);
-  const level = states[ents.status]?.attributes?.level;
-  if (offline) out.status = ["CONTROLLER OFFLINE", "bad"];
-  else if (status) {
-    const known = { ok: "ok", warn: "warn", bad: "bad" }[level];
-    out.status = [status, active.length ? "bad" : known || (level === undefined && proof ? "ok" : "")];
-  } else if (active.length) out.status = ["ALARM", "bad"];
-  else out.status = [fan[0], { run: "ok", wait: "warn" }[fan[1]] || ""];
-
+  out.status = status(out.values.fan);
   out.override = !offline && flag(ents.override) === true;
-  out.manual = Object.keys(config.modes || {}).filter((k) => {
-    const v = modeOf(k)?.value;
-    return v !== null && v !== undefined && v !== "auto";
-  });
+  out.manual = manual();
   out.economizer = !offline && flag(ents.economizer) === true && command !== false && proof !== false;
+  const moving = proof === true;
+  // Without a damper the branch is always open.
+  const open = (key) => (ents[key] ? (out.percent[key] ?? 0) > 2 : true);
   out.flow = {
-    main: proof === true,
-    oa: proof === true && (out.percent.oa ?? 0) > 2,
-    ra: proof === true && (out.percent.ra ?? 0) > 2,
+    main: moving,
+    oa: moving && open("oa"),
+    ra: moving && open("ra"),
+    ea: (moving || out.returnProof === true) && Boolean(ents.ea) && open("ea"),
   };
   if (offline) out.missing = [];
   return out;
 }
 
-class BmsAhuIsometricCard extends HTMLElement {
+/** The same for a heat exchanger: water moves with a pump proof, the primary with an open valve. */
+export function hxModel(config, states) {
+  const { ents, raw, flag, offline, num, temp, unit, show, active, value, machine, status, manual } = reader(config, states);
+  const live = (id) => (offline ? null : flag(id));
+  const out = { offline, active, values: {}, percent: {}, missing: [], pumps: {} };
+  for (const box of hxBoxes(config)) if (box.kind !== "pump" && ents[box.key]) out.values[box.key] = value(box, out);
+  if (ents.valveFb && out.values.valve) {
+    value({ key: "valveFb", label: "valve position", kind: "percent" }, out);
+    const position = "FB " + show(out.percent.valveFb, "%", 0);
+    out.values.valve.note = [out.values.valve.note, position].filter(Boolean).join(" · ");
+  }
+  // The lead pump is named only when the value says which one it is.
+  const lead = String((offline ? null : raw(ents.lead)) ?? "").trim().toLowerCase();
+  // A bare 1 may also be the second pump of a 0/1 value, unless the entity starts at 1.
+  const fromOne = Number(states[ents.lead]?.attributes?.min) >= 1;
+  const leads = {
+    a: /^(pump\s*|p-?)?a$|^(pump\s*|p-?)1$/.test(lead) || (fromOne && Number(lead) === 1),
+    b: /^(pump\s*|p-?)?b$|^(pump\s*|p-?)?2(\.0)?$/.test(lead),
+  };
+  for (const key of ["a", "b"]) {
+    if (!ents[key + "Proof"] && !ents[key + "Command"]) continue;
+    const proof = live(ents[key + "Proof"]);
+    const details = [];
+    if (leads[key]) details.push("LEAD");
+    if (ents[key + "Amps"]) details.push(show(num(ents[key + "Amps"]), "A"));
+    out.pumps[key] = proof === true;
+    out.values[key] = machine(key, proof, live(ents[key + "Command"]), details);
+    if (proof === null && ents[key + "Proof"]) out.missing.push("pump " + key + " proof");
+  }
+  const states_ = Object.keys(out.pumps).map((k) => out.values[k]);
+  const best = states_.find((v) => v.look === "run") || states_.find((v) => v.look === "wait") || states_[0] || { text: "NO PUMP DATA", look: "" };
+  out.status = status(best);
+  out.override = !offline && flag(ents.override) === true;
+  out.manual = manual();
+  const opening = (key) => (out.percent[key] ?? 0) > 1;
+  const water = Object.values(out.pumps).some(Boolean);
+  const valve = opening("valve") || opening("valveFb");
+  out.flow = { water, a: out.pumps.a === true, b: out.pumps.b === true };
+  out.flow.v1 = ents.valve1 ? opening("valve1") : valve;
+  out.flow.v2 = opening("valve2");
+  out.flow.primary = out.flow.v1 || out.flow.v2;
+  const [s, t] = [temp(ents.supply), temp(ents.ret)];
+  out.delta = s !== null && t !== null ? "ΔT " + show(s - t, unit(ents.supply)) : "";
+  if (offline) out.missing = [];
+  return out;
+}
+
+/** Frame shared by the isometric cards: title, status, value boxes, narrow layout. */
+class IsometricCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -397,7 +489,7 @@ class BmsAhuIsometricCard extends HTMLElement {
 
   setConfig(config) {
     if (!config || typeof config.entities !== "object" || !config.entities)
-      throw new Error("bms-ahu-isometric-card needs entities");
+      throw new Error("isometric card needs entities");
     this._config = config;
     this._drawn = {};
     this._build();
@@ -421,7 +513,7 @@ class BmsAhuIsometricCard extends HTMLElement {
     const c = this._config;
     const root = this.shadowRoot;
     root.replaceChildren();
-    const style = htmlEl("style", "", AHU_CSS);
+    const style = htmlEl("style", "", CARD_CSS);
     const card = document.createElement("ha-card");
     this._card = card;
     const head = htmlEl("div", "head");
@@ -430,28 +522,19 @@ class BmsAhuIsometricCard extends HTMLElement {
     this._chips.style.display = "contents";
     head.append(htmlEl("span", "name", c.title || ""), this._chips, this._status);
 
-    const svg = svgEl("svg", { viewBox: "0 24 1872 864", role: "img", "aria-label": (c.title || "Air handling unit") + ", isometric schematic, not to scale" });
-    svg.innerHTML = ART; // constant artwork, no configuration or state in it
+    const svg = svgEl("svg", { viewBox: this._viewBox(), role: "img", "aria-label": (c.title || this._what) + ", isometric schematic, not to scale" });
     this._svg = svg;
-    for (const g of svg.querySelectorAll("[data-louver]")) g.innerHTML = LOUVER;
-    this._shape(svg);
+    this._draw(svg);
 
     const labels = svgEl("g", { class: "labels" });
     const values = htmlEl("div", "values");
     this._nodes = {};
-    for (const box of BOXES) {
-      const entity = c.entities[box.key === "fan" ? "proof" : box.key];
+    for (const box of this._boxes()) {
+      const entity = c.entities[box.proof || (box.key === "fan" ? "proof" : box.key)] || c.entities[box.command];
       if (!entity) continue;
       this._nodes[box.key] = [this._callout(labels, box, entity), this._cell(values, box.label, entity)];
     }
-    if (c.entities.economizer) {
-      this._econ = svgEl("g");
-      this._econ.append(
-        svgEl("rect", { x: 1052, y: 334, width: 250, height: 38, rx: 19, class: "badge" }),
-        svgEl("text", { x: 1177, y: 359, "text-anchor": "middle", class: "badgetext" }, "ECONOMIZER ACTIVE")
-      );
-      labels.append(this._econ);
-    }
+    this._more(labels);
     svg.append(labels);
 
     // Mapped points with no place on this drawing are listed, never dropped.
@@ -459,26 +542,8 @@ class BmsAhuIsometricCard extends HTMLElement {
     this._extra = (c.extra || []).map((e) => [e.entity, this._cell(extra, e.label, e.entity)]);
     extra.hidden = !this._extra.length;
 
-    card.append(head, svg, values, extra, htmlEl("div", "foot", "Schematic, not to scale. Damper blades follow the mapped signal, which may be a command."));
+    card.append(head, svg, values, extra, htmlEl("div", "foot", this._foot));
     root.append(style, card);
-  }
-
-  /** Keep only the parts this unit has, and put the heating coil where the unit has it. */
-  _shape(svg) {
-    const c = this._config;
-    const part = (sel) => svg.querySelector(sel);
-    const heat = part("[data-coil=heat]");
-    const cool = part("[data-coil=cool]");
-    if (c.heating === "main") {
-      heat.setAttribute("transform", HEAT_IN_MAIN_CASING);
-      cool.before(heat);
-    } else if (c.heating !== "preheat") heat.remove();
-    if (!c.cooling) {
-      cool.remove();
-      part("[data-part=pan]").remove();
-    }
-    for (const key of ["outdoor", "post", "mixed", "supply", "ret"])
-      if (!c.entities[key]) part("[data-part=sensor-" + key + "]").remove();
   }
 
   _callout(parent, box, entity) {
@@ -537,7 +602,7 @@ class BmsAhuIsometricCard extends HTMLElement {
 
   _update() {
     const states = this._hass.states;
-    const m = ahuModel(this._config, states);
+    const m = this._model(this._config, states);
     for (const [key, nodes] of Object.entries(this._nodes))
       for (const node of nodes) this._write(node, m.values[key]);
     for (const [entity, node] of this._extra) {
@@ -549,21 +614,15 @@ class BmsAhuIsometricCard extends HTMLElement {
     this._status.textContent = m.status[0];
     this._status.className = "pill " + m.status[1];
     this._writeChips(m);
-    if (this._econ) this._econ.toggleAttribute("hidden", !m.economizer);
     this._card.classList.toggle("offline", m.offline);
 
-    const svg = this._svg;
-    for (const key of ["oa", "ra"]) this._damper(key, m.percent[key] ?? null);
-    for (const key of ["heat", "cool"])
-      svg.querySelector("[data-coil=" + key + "]")?.classList.toggle("active", (m.percent[key] ?? 0) > 1);
-    svg.querySelector("#wheel").classList.toggle("active", m.proof === true);
-    for (const path of svg.querySelectorAll("[data-air]"))
-      path.classList.toggle("active", m.flow[path.dataset.air]);
+    this._animate(m);
   }
 
   /** Only what needs attention: each active alarm by name, outputs not in Auto, missing data. */
   _writeChips(m) {
-    const names = { oa: "outdoor damper", ra: "return damper", heat: "heating valve", cool: "cooling valve", fan: "supply fan" };
+    const names = Object.fromEntries(this._boxes().map((b) => [b.key, b.label.toLowerCase()]));
+    names.valve ??= "control valve"; // two valves with one common mode
     const chips = m.active.map((label) => [label, "bad"]);
     if (m.manual.length) chips.push(["Not in Auto: " + m.manual.map((k) => names[k] || k).join(", "), "warn"]);
     if (m.override) chips.push(["Override active", "warn"]);
@@ -573,12 +632,121 @@ class BmsAhuIsometricCard extends HTMLElement {
     this._drawn.chips = key;
     this._chips.replaceChildren(...chips.map(([text, cls]) => htmlEl("span", "chip " + cls, text)));
   }
+}
+
+class BmsAhuIsometricCard extends IsometricCard {
+  _what = "Air handling unit";
+  _foot = "Schematic, not to scale. Damper blades follow the mapped signal, which may be a command.";
+  _model = ahuModel;
+
+  get _dual() {
+    return this._config.layout === "dual_deck";
+  }
+
+  _viewBox() {
+    return this._dual ? "0 24 1984 864" : "0 24 1872 864";
+  }
+
+  _boxes() {
+    return boxesOf(this._config);
+  }
+
+  _draw(svg) {
+    svg.innerHTML = ART; // constant artwork, no configuration or state in it
+    this._shape(svg);
+    for (const g of svg.querySelectorAll("[data-louver]")) g.innerHTML = LOUVER;
+  }
+
+  /** The economizer badge, when the machine reports it. */
+  _more(labels) {
+    const c = this._config;
+    if (c.entities.economizer) {
+      this._econ = svgEl("g");
+      this._econ.append(
+        svgEl("rect", { x: 1052, y: 334, width: 250, height: 38, rx: 19, class: "badge" }),
+        svgEl("text", { x: 1177, y: 359, "text-anchor": "middle", class: "badgetext" }, "ECONOMIZER ACTIVE")
+      );
+      labels.append(this._econ);
+    }
+  }
+
+  /** Draw the unit this machine is: only its own coils, dampers and fans, where it has them. */
+  _shape(svg) {
+    const c = this._config;
+    const e = c.entities;
+    const part = (sel) => svg.querySelector(sel);
+    const add = (before, markup) => {
+      const g = svgEl("g");
+      g.innerHTML = markup;
+      before.before(g);
+      return g;
+    };
+    part("#wheel").setAttribute("class", "wheel");
+    const heat = part("[data-coil=heat]");
+    const cool = part("[data-coil=cool]");
+    const casing = part("[data-part=discharge]").parentNode;
+    const fan = part("#wheel").parentNode;
+    if (e.rfProof || e.rfCommand) {
+      const copy = fan.cloneNode(true);
+      copy.dataset.part = "return-fan";
+      copy.setAttribute("transform", RETURN_FAN);
+      for (const n of copy.querySelectorAll("[id]")) n.removeAttribute("id");
+      casing.before(copy);
+    }
+    if (e.ea) add(casing.parentNode.firstElementChild, EXHAUST);
+    if (this._dual) {
+      // Mixed air, filter, preheat coil, fan, then the hot and the cold deck.
+      const [first, ...rest] = svg.querySelectorAll("[data-part=discharge]");
+      add(first, DECKS);
+      for (const g of [first, ...rest]) g.remove();
+      part("path.air[data-air=main][d^='M476']")?.setAttribute("d", "M476 502H520M598 502H691M774 502H865");
+      if (e.pre || e.post) {
+        heat.dataset.coil = "pre";
+        heat.setAttribute("transform", PREHEAT_AFTER_FILTER);
+        cool.before(heat);
+      } else heat.remove();
+      cool.remove();
+      part("[data-part=pan]").remove();
+      const supply = part("[data-part=sensor-supply]");
+      if (e.hotTemp) {
+        supply.dataset.part = "sensor-hot";
+        supply.setAttribute("transform", "translate(1386 -4) scale(.76923 1) translate(-1155.4 0)");
+      } else supply.remove();
+      if (e.post) part("[data-part=sensor-post]").setAttribute("transform", "translate(809 -18) scale(.76923 1) translate(-333.4 0)");
+      else part("[data-part=sensor-post]").remove();
+    } else {
+      if (c.heating === "main") {
+        heat.setAttribute("transform", HEAT_IN_MAIN_CASING);
+        cool.before(heat);
+      } else if (c.heating !== "preheat") heat.remove();
+      if (!c.cooling) {
+        cool.remove();
+        part("[data-part=pan]").remove();
+      }
+      for (const key of ["post", "supply"]) if (!e[key]) part("[data-part=sensor-" + key + "]").remove();
+    }
+    for (const key of ["outdoor", "mixed", "ret"]) if (!e[key]) part("[data-part=sensor-" + key + "]").remove();
+    for (const key of ["oa", "ra"]) if (!e[key]) part("#" + key + "-damper-real").remove();
+  }
+
+  _animate(m) {
+    if (this._econ) this._econ.toggleAttribute("hidden", !m.economizer);
+    const svg = this._svg;
+    for (const key of ["oa", "ra", "ea"]) this._damper(key, m.percent[key] ?? null);
+    for (const key of ["heat", "cool", "pre"])
+      svg.querySelector("[data-coil=" + key + "]")?.classList.toggle("active", (m.percent[key] ?? 0) > 1);
+    svg.querySelector("#wheel").classList.toggle("active", m.proof === true);
+    svg.querySelector("[data-part=return-fan] .wheel")?.classList.toggle("active", m.returnProof === true);
+    for (const path of svg.querySelectorAll("[data-air]"))
+      path.classList.toggle("active", m.flow[path.dataset.air]);
+  }
 
   _damper(key, value) {
     if (this._drawn[key] === value) return;
     this._drawn[key] = value;
     const pct = value ?? 0;
     const unit = this._svg.querySelector("#" + key + "-damper-real");
+    if (!unit) return; // this machine has no such damper
     unit.style.opacity = value === null ? ".42" : "1"; // position unknown
     for (const g of unit.querySelectorAll("[data-louver]")) {
       const d = g.dataset;
@@ -597,8 +765,8 @@ class BmsAhuIsometricCard extends HTMLElement {
     for (const arm of unit.querySelectorAll("[data-crank]")) {
       const cx = +arm.dataset.cx;
       const cy = +arm.dataset.cy;
-      const x = (cx + (key === "oa" ? 14 * Math.cos(angle) : 12 * Math.sin(angle))).toFixed(2);
-      const y = (cy + (key === "oa" ? 14 * Math.sin(angle) : 13 * Math.cos(angle))).toFixed(2);
+      const x = (cx + (key !== "ra" ? 14 * Math.cos(angle) : 12 * Math.sin(angle))).toFixed(2);
+      const y = (cy + (key !== "ra" ? 14 * Math.sin(angle) : 13 * Math.cos(angle))).toFixed(2);
       arm.setAttribute("d", `M${cx} ${cy}L${x} ${y}`);
       const pin = unit.querySelector(`[data-pin][data-index='${arm.dataset.index}']`);
       pin?.setAttribute("cx", x);
@@ -612,5 +780,35 @@ class BmsAhuIsometricCard extends HTMLElement {
   }
 }
 
+class BmsHxIsometricCard extends IsometricCard {
+  _what = "Heat exchanger";
+  _foot = "Schematic, not to scale. Water moves with a pump proof; the primary side with an open valve.";
+  _model = hxModel;
+
+  _viewBox() {
+    return "0 0 1872 830";
+  }
+
+  _boxes() {
+    return hxBoxes(this._config);
+  }
+
+  _draw(svg) {
+    svg.innerHTML = hxArt(this._config);
+  }
+
+  _more(labels) {
+    this._delta = svgEl("text", { x: 1163, y: 596, "text-anchor": "middle", class: "note" });
+    labels.append(this._delta);
+  }
+
+  _animate(m) {
+    this._delta.textContent = m.delta;
+    for (const el of this._svg.querySelectorAll("[data-flow]")) el.classList.toggle("active", Boolean(m.flow[el.dataset.flow]));
+    for (const el of this._svg.querySelectorAll("[data-pump]")) el.classList.toggle("active", m.pumps[el.dataset.pump] === true);
+  }
+}
+
 if (!customElements.get("bms-pid-switch-card")) customElements.define("bms-pid-switch-card", BmsPidSwitchCard);
 if (!customElements.get("bms-ahu-isometric-card")) customElements.define("bms-ahu-isometric-card", BmsAhuIsometricCard);
+if (!customElements.get("bms-hx-isometric-card")) customElements.define("bms-hx-isometric-card", BmsHxIsometricCard);

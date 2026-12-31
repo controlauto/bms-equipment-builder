@@ -4,7 +4,7 @@ import json
 
 from screens import desktop_tiles
 
-from custom_components.bms_equipment_builder import extras, views
+from custom_components.bms_equipment_builder import extras, isometric, views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 
 T = {t["id"]: t for t in load_catalog()["templates"]}
@@ -201,7 +201,7 @@ def test_one_page_per_machine_in_operator_order():
     ]
     types = [c["type"] for c in view["cards"][0]["cards"]]
     assert types[0] == "markdown"  # header with the live alarm pill and mode chips
-    assert types.index("picture-elements") < types.index("entity-filter")
+    assert types.index(isometric.SWITCH) < types.index("entity-filter")
 
 
 def tiles_of(view):

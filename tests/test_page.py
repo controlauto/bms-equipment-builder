@@ -5,7 +5,7 @@ import json
 import re
 from types import SimpleNamespace
 
-from custom_components.bms_equipment_builder import dashboard_style, extras, page, views
+from custom_components.bms_equipment_builder import dashboard_style, extras, isometric, page, views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 
 T = {t["id"]: t for t in load_catalog()["templates"]}
@@ -172,7 +172,8 @@ def test_enhanced_page_matches_the_operator_layout():
     v = view("enhanced", grafana="grafana_app")
     assert v["background"] == page.BG
     top = v["cards"][0]["cards"]
-    assert top[0]["type"] == "horizontal-stack" and top[2]["type"] == "picture-elements"
+    assert top[0]["type"] == "horizontal-stack" and top[2]["type"] == isometric.SWITCH
+    assert [c["type"] for c in top[2]["cards"]] == ["picture-elements", isometric.HX]
     headers = [c["name"] for c in top if c.get("type") == "custom:button-card" and "label" in c]
     assert headers == [
         "Operator controls",
@@ -287,7 +288,7 @@ def test_enhanced_page_reuses_the_machines_own_floorplan_card():
     enhanced = views.machine_view(
         RECORD, TEMPLATE, drawing, source, sections=s, info=INFO, style="enhanced"
     )
-    assert enhanced["cards"][0]["cards"][2] == floorplan  # its own styling kept
+    assert enhanced["cards"][0]["cards"][2]["cards"][0] == floorplan  # its own styling kept
     native = views.machine_view(
         RECORD, TEMPLATE, drawing, source, sections=s, info=INFO, style="native"
     )
