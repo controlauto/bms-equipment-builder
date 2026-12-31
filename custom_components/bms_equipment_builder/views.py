@@ -1,9 +1,9 @@
 """Monitoring dashboards: per-equipment P&ID views and multi-equipment system views.
 
-Generated views are read-only. They use native cards only (picture-elements, history-graph,
-entities with plain rows, markdown) and never carry service calls, toggles, setpoint writes or
-JavaScript. Taps open the more-info dialog only for sensors and binary sensors; everything else
-has no tap action.
+Generated views are read-only. They use native cards (picture-elements, history-graph, entities
+with plain rows, markdown) plus the integration's own drawing cards (see ``isometric``), and never
+carry service calls, toggles, setpoint writes or JavaScript. Taps open the more-info dialog only
+for sensors and binary sensors; everything else has no tap action.
 
 An existing drawing of the same equipment is reused only from a local file of this Home
 Assistant (``/local/...``). A live value is placed on that drawing only where an existing view
@@ -20,7 +20,7 @@ import copy
 import re
 import xml.etree.ElementTree as ET
 
-from . import art, pid
+from . import art, isometric, pid
 
 READ_DOMAINS = ("sensor.", "binary_sensor.")
 LABEL_STYLE = {
@@ -1035,6 +1035,7 @@ def machine_view(
     style="native",
     system=None,
     overrides=None,
+    pid_views="both",
 ):
     """The whole machine on one page, in the order operators read it: drawing, active alarms,
     operator controls, process & pumps, 24 h trends, engineering adjustments, alarms and
@@ -1051,6 +1052,7 @@ def machine_view(
         "image": drawing["image"],
         "elements": overlay(drawing, bindings),
     }
+    iso = isometric.card(record, template, bindings, model, sections, info, overrides)
     extra = []
     if source:
         extra.append(
@@ -1070,7 +1072,7 @@ def machine_view(
         cards = page.enhanced_cards(
             model,
             record,
-            drawing_card,
+            isometric.with_isometric(page.framed(drawing_card), iso, record, pid_views),
             grafana_panel,
             locked,
             configuration_cards(record, template),
@@ -1089,6 +1091,7 @@ def machine_view(
         extra.append(grafana_link(record, grafana_panel))
     if record.get("dashboard_url", "").startswith("/") and not source:
         extra.append(f"[Open the existing view]({record['dashboard_url']})")
+    drawing_card = isometric.with_isometric(drawing_card, iso, record, pid_views)
     cards = page.native_cards(model, drawing_card, extra, filled_grid, responsive_grid)
     cards += [
         _title("Configuration", "mdi:clipboard-list-outline"),
@@ -1101,6 +1104,14 @@ def machine_view(
         "icon": "mdi:pipe",
         "cards": [{"type": "vertical-stack", "cards": cards}],
     }
+
+
+def isometric_of(view):
+    """The isometric card a generated page holds, for the panel's preview (None without one)."""
+    for card in _walk_cards(view["cards"]):
+        if card.get("type") == isometric.AHU:
+            return card
+    return None
 
 
 def equipment_view(record, template, drawing, source=None, path=None, sections=None):

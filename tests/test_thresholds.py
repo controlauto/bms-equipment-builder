@@ -140,6 +140,7 @@ def test_history_window_and_counts_follow_options():
 async def test_options_flow_updates_thresholds(hass):
     hass.config.components.update({"frontend", "panel_custom", "websocket_api", "http"})
     hass.http = MagicMock(async_register_static_paths=AsyncMock())
+    hass.data["frontend_extra_module_url"] = set()
     entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, title="BMS Equipment Builder")
     entry.add_to_hass(hass)
     with (
@@ -159,6 +160,7 @@ async def test_options_flow_updates_thresholds(hass):
             "grafana_panel",
             "original_view_link",
             "dashboard_style",
+            "pid_views",
         }
         values = {key: default for key, (default, *_rest) in OPTIONS.items()}
         values["stale_minutes"] = 15

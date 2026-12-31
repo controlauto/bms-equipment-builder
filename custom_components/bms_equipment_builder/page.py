@@ -1391,17 +1391,23 @@ def _mode_label(locked, writable):
     return "Changes are written at once · limits, trips and safeties stay read only"
 
 
+def framed(drawing_card):
+    """The drawing with the frame of the enhanced page, unless it brings its own style."""
+    return {
+        **drawing_card,
+        "card_mod": drawing_card.get("card_mod")
+        or _mod(
+            f"ha-card {{ background: #0d151d; border: 1px solid {BORDER}; border-radius: 16px;"
+            " overflow: hidden; box-shadow: none; padding: 0; }"
+        ),
+    }
+
+
 def enhanced_cards(model, record, drawing_card, grafana_panel, locked, config_cards, system=None):
     m = model
     wr = m["writable"]
     cards = [nav_row(record, grafana_panel, system), banner(m)]
-    drawing = dict(drawing_card)
-    drawing.setdefault("card_mod", None)
-    drawing["card_mod"] = drawing["card_mod"] or _mod(
-        f"ha-card {{ background: #0d151d; border: 1px solid {BORDER}; border-radius: 16px;"
-        " overflow: hidden; box-shadow: none; padding: 0; }"
-    )
-    cards.append(drawing)
+    cards.append(drawing_card)
     if m["controls"]:
         cards.append(section_header("Operator controls", _mode_label(locked, wr)))
         built, spans = [], []

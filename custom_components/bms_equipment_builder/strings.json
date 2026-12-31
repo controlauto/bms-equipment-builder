@@ -30,7 +30,8 @@
           "locked_equipment": "Equipment locked (IDs, comma separated)",
           "grafana_panel": "Grafana app panel (for example a0d7b954_grafana)",
           "dashboard_style": "Dashboard style (auto uses button-card and card-mod when installed)",
-          "original_view_link": "Link generated pages to the existing view"
+          "original_view_link": "Link generated pages to the existing view",
+          "pid_views": "Machine drawing (both adds a P&ID / Isometric selector)"
         },
         "data_description": {
           "stale_minutes": "An analog point with no new sample for this long is reported as stale.",
@@ -43,7 +44,8 @@
           "oscillation_swing_pct": "Smallest swing between turning points that counts as a reversal.",
           "hx_capacity_band_f": "Supply this far below setpoint with the valve fully open is reported as not reaching setpoint.",
           "hx_overheat_band_f": "Supply this far above setpoint with the valve open is reported as overheating.",
-          "original_view_link": "Show an 'Original view' button (and link) to the hand-made view of the equipment. Turn off when the generated page replaces it; the drawing is still reused."
+          "original_view_link": "Show an 'Original view' button (and link) to the hand-made view of the equipment. Turn off when the generated page replaces it; the drawing is still reused.",
+          "pid_views": "The isometric drawing exists for air handling units; other equipment always shows its P&ID. Each browser remembers the drawing it chose; add ?pid=isometric or ?pid=pid to the address to fix one on a wall display."
         }
       }
     }
@@ -78,6 +80,15 @@
     "binary_sensor": {
       "problem": {
         "name": "Problem"
+      }
+    }
+  },
+  "selector": {
+    "pid_views": {
+      "options": {
+        "both": "P&ID and isometric",
+        "pid": "P&ID only",
+        "isometric": "Isometric only"
       }
     }
   }

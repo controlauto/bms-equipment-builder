@@ -8,6 +8,7 @@ from homeassistant.helpers import selector
 import voluptuous as vol
 
 from .insights import OPTIONS
+from .isometric import VIEWS
 
 UNITS = {
     "stale_minutes": "min",
@@ -70,6 +71,16 @@ def thresholds_schema(current):
             )
         )
     )
+    drawing = current.get("pid_views", "both")
+    fields[vol.Required("pid_views", default=drawing if drawing in VIEWS else "both")] = (
+        selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(VIEWS),
+                mode=selector.SelectSelectorMode.DROPDOWN,
+                translation_key="pid_views",
+            )
+        )
+    )
     return vol.Schema(fields)
 
 
@@ -86,6 +97,8 @@ class ThresholdsOptionsFlow(config_entries.OptionsFlow):
             data["original_view_link"] = bool(user_input.get("original_view_link", True))
             style = user_input.get("dashboard_style", "auto")
             data["dashboard_style"] = style if style in STYLES else "auto"
+            drawing = user_input.get("pid_views", "both")
+            data["pid_views"] = drawing if drawing in VIEWS else "both"
             return self.async_create_entry(data=data)
         return self.async_show_form(
             step_id="init", data_schema=thresholds_schema(dict(self.config_entry.options))

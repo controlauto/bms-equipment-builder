@@ -11,7 +11,7 @@ Open-source equipment engineering and operational intelligence for Home Assistan
 | Engineering capability | What you can do |
 | --- | --- |
 | Equipment modeling | Start with 26 templates and map existing Home Assistant entities |
-| Visualization | Generate animated P&ID views and multi-equipment dashboards |
+| Visualization | Generate animated P&ID views, isometric air handler drawings and multi-equipment dashboards |
 | Diagnostics | Review live and historical fault findings, point health and safety coverage |
 | Commissioning | Capture live evidence, verify units and document equipment |
 | Documentation | Export point schedules, sequences of operation and engineering reports |
@@ -24,7 +24,7 @@ Use **BMS Equipment Builder** for equipment modeling, visualization and diagnost
 
 **Get started:** see [Installation](#installation) and [Quick start](#quick-start). Available as a HACS custom repository.
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.21.0.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.22.0.
 
 > **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers. The only exception is opt-in: with *Operable controls in generated dashboards* on, generated pages place Home Assistant controls and BAS Wire Sheet output overrides, and the write is always made and checked by Home Assistant or BAS Wire Sheet, never by the Builder.
 
@@ -49,11 +49,25 @@ Requires Home Assistant 2026.12 or later. BAS Wire Sheet is optional and only ne
 
 ## Quick start
 
-1. **New equipment** → choose a template → enter ID and name. If a controller names its entities differently from the equipment (for example the equipment is `RTU-7` and its controller entities say `CV7`), put that name in *Controller reference*.
-2. **Map points**: use *Suggest*, review each candidate and its reasons, then save. *Smart suggestions* in the header scans the whole inventory.
-3. **Review & Export**: *Mark N matching units as verified* checks units against the live entities; *Validate mapping* lists review items and live diagnostics.
-4. Watch the equipment list: badges show offline/stale points, findings and safety coverage. *Diagnostics* opens the details and *Report* downloads a printable HTML report.
-5. During commissioning, *Capture live evidence* on a checklist row records a timestamped snapshot of the bound points as evidence; set the result and save.
+![Panel: the equipment tree and what is left to do](docs/images/panel-overview.png)
+
+1. Press **+ New**, choose the type of equipment and give it a name.
+2. In **Points**, press *Connect sure matches*, then choose a row and pick where the rest of the values come from. Mark points the equipment does not have. If a controller names its entities differently from the equipment (the equipment is `RTU-7` and its entities say `CV7`), put that name in **Details → Controller reference** first.
+3. Confirm that each value and its unit are correct, and press **Save**.
+4. In **Dashboard & files**, press *See and create dashboard*.
+5. During commissioning, *Use live values* in **Checks** records a timestamped snapshot of the connected points as evidence; set the result and save.
+
+The first page of each equipment lists what is left to do; *Continue* takes you to the next step. The dot next to each name in the tree is its worst status: problem, warning, points missing or ready.
+
+![Points: live values, state and entity picker](docs/images/panel-points.png)
+
+| Key | Action |
+| --- | --- |
+| `/` | Find equipment, a point or an entity |
+| `Ctrl+S` | Save |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `↑` `↓` | Move in a list |
+| `Esc` | Close |
 
 ## In Home Assistant
 
@@ -95,11 +109,25 @@ actions:
 
 Editable fields carry their group's colour; monitored values stay neutral. Nothing is editable unless the option *Operable controls in generated dashboards* is on and the machine is not listed as locked; limits, trips, alarm thresholds, interlocks and safeties are always read only.
 
-The option *Dashboard style* chooses how the page is drawn. **native** uses core Home Assistant cards only. **enhanced** draws the same page with [button-card](https://github.com/custom-cards/button-card) and [card-mod](https://github.com/thomasloven/lovelace-card-mod) (pill navigation, banner with KPI tiles, +/- boxes, accent-coloured groups, a Grafana button that opens the machine's dashboard through ingress). **auto** (default) picks enhanced when both cards are installed.
+The option *Dashboard style* chooses how the page is drawn. **native** uses core Home Assistant cards and the integration's own drawing cards. **enhanced** draws the same page with [button-card](https://github.com/custom-cards/button-card) and [card-mod](https://github.com/thomasloven/lovelace-card-mod) (pill navigation, banner with KPI tiles, +/- boxes, accent-coloured groups, a Grafana button that opens the machine's dashboard through ingress). **auto** (default) picks enhanced when both cards are installed.
 
 If another dashboard already shows the equipment with a local drawing (`/local/...` floorplan card), the Builder reuses that drawing. A value is placed only where that view binds an element to exactly the point's entity. Elements shared by several entities are shown for review in the preview, and you decide whether to place them. The dashboard links back to the original view.
 
 Select two or more equipment in **Equipment Manager → System view** to build one dashboard with an overview and a tab per equipment. You choose the order, and you confirm each connection port to port (for example *HX secondary supply → AHU heating coil supply*). Nothing is ever inferred from names or from being selected together. Without confirmed connections, the equipment is shown grouped.
+
+### Isometric drawing of air handling units
+
+![Isometric drawing of an air handling unit](docs/images/isometric-ahu.png)
+
+Pages of air handling units hold two drawings, the P&ID and an isometric cutaway, with a selector on top. Both come from the same mapped points; the rest of the page does not change. Other equipment shows its P&ID.
+
+- Each browser remembers the drawing it chose for each machine. Add `?pid=isometric` or `?pid=pid` to the address to fix one, for example on a wall display.
+- The option *Machine drawing* offers both (default), the P&ID only or the isometric only.
+- Air and the fan wheel move only with the run proof on. A missing value is a dash, an output that is not in Auto is amber, and each active alarm is named. The drawing never writes anything.
+- The heating coil is drawn after the mixing box. Map *Air temperature after preheat coil* and both drawings place it in the outdoor air stream.
+- A mapped point with no place on the drawing is listed under it.
+
+The drawing cards are part of the integration and load with it, so there is no dashboard resource to add. Dashboards created with an earlier version keep their P&ID until you create them again.
 
 ### Output overrides on the P&ID (BAS Wire Sheet 0.13.0+)
 

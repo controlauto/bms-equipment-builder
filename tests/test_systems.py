@@ -173,6 +173,7 @@ async def setup(hass, hass_storage, items):
     }
     hass.config.components.update({"frontend", "panel_custom", "websocket_api", "http"})
     hass.http = MagicMock(async_register_static_paths=AsyncMock())
+    hass.data["frontend_extra_module_url"] = set()
     entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, title="BMS Equipment Builder")
     entry.add_to_hass(hass)
     with (
