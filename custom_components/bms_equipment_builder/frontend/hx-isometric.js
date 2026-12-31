@@ -3,11 +3,18 @@
  * every live look (streams, impellers, values) is applied by pid-cards.js. */
 
 const MEDIUM = {
-  steam: { pipe: "#a9743f", in: "STEAM SUPPLY", out: "CONDENSATE RETURN", back: "#6f828d", valve: "STEAM VALVE" },
-  water: { pipe: "#b0593f", in: "PRIMARY HOT WATER SUPPLY", out: "PRIMARY WATER RETURN", back: "#8a5a4c", valve: "PRIMARY VALVE" },
+  steam: { pipe: "#b9803f", in: "STEAM SUPPLY", out: "CONDENSATE RETURN", back: "#8196a3", valve: "STEAM VALVE" },
+  water: { pipe: "#cf7030", in: "PRIMARY HOT WATER SUPPLY", out: "PRIMARY WATER RETURN", back: "#8a5a4c", valve: "PRIMARY VALVE" },
   primary: { pipe: "#a9743f", in: "PRIMARY SUPPLY", out: "PRIMARY RETURN", back: "#7d6a58", valve: "CONTROL VALVE" },
 };
 const PUMP_X = { a: 200, b: 600 };
+
+/** Water: blue from the building, red to the building. Amber is left to steam. */
+export const WATER = { cool: "#3b8ed0", warm: "#dc4a3a" };
+
+/** Colour of a pipe with nothing moving in it. */
+export const IDLE = "#34495a";
+export const pipeColors = (config) => ({ supply: medium(config).pipe, back: medium(config).back });
 
 const medium = (config) => MEDIUM[config.medium] || MEDIUM.primary;
 const pumpsOf = (config) => ["a", "b"].filter((k) => config.entities[k + "Proof"] || config.entities[k + "Command"]);
@@ -17,7 +24,7 @@ const twoValves = (config) => Boolean(config.entities.valve1 && config.entities.
 export function hxBoxes(config) {
   const m = medium(config);
   const pump = (key, name) => ({
-    key, label: "PUMP " + name, x: PUMP_X[key] - 40, y: 744, w: 296, color: "#b3cbd5", kind: "pump",
+    key, label: "PUMP " + name, x: PUMP_X[key] - 40, y: 750, w: 296, color: "#b3cbd5", kind: "pump",
     proof: key + "Proof", command: key + "Command",
   });
   const valves = twoValves(config)
@@ -33,7 +40,7 @@ export function hxBoxes(config) {
     { key: "supply", label: "SUPPLY WATER", x: 1560, y: 268, w: 290, color: "#e08a6a", kind: "temp", sub: "sp", subLabel: "SP", leader: "M1700 336V372" },
     { key: "dp", label: "WATER DP", x: 1640, y: 470, w: 210, color: "#708c9a", kind: "number", leader: "M1680 470V416" },
     ...pumpsOf(config).map((k) => pump(k, k.toUpperCase())),
-    { key: "outdoor", label: "OUTSIDE AIR", x: 1640, y: 558, w: 210, color: "#65c7e6", kind: "temp" },
+    { key: "outdoor", label: "OUTSIDE AIR", x: 886, y: 750, w: 210, color: "#65c7e6", kind: "temp" },
   ];
 }
 
@@ -47,6 +54,7 @@ const DEFS = `<defs>
 <linearGradient id="guard" x2="0" y2="1"><stop stop-color="#f0b35e"/><stop offset=".5" stop-color="#d1812f"/><stop offset="1" stop-color="#8b4f1d"/></linearGradient>
 <radialGradient id="volute" cx=".38" cy=".3"><stop stop-color="#dbe6e9"/><stop offset=".45" stop-color="#8fa7b2"/><stop offset="1" stop-color="#3a5464"/></radialGradient>
 <radialGradient id="eye"><stop stop-color="#0d1e28"/><stop offset="1" stop-color="#2c4757"/></radialGradient>
+<linearGradient id="tubes" gradientUnits="userSpaceOnUse" x1="1020" y1="0" x2="1338" y2="0"><stop class="in" stop-color="#5d7486"/><stop class="out" offset="1" stop-color="#5d7486"/></linearGradient>
 <filter id="drop" x="-20%" y="-20%" width="150%" height="150%"><feDropShadow dx="2" dy="10" stdDeviation="8" flood-color="#000c14" flood-opacity=".65"/></filter>
 </defs>`;
 
@@ -54,13 +62,17 @@ const text = (x, y, t, anchor = "start") => `<text x="${x}" y="${y}" class="note
 
 /** What moves inside a pipe while it flows. Drawn after all the equipment, so no other pipe, valve
  * or flange interrupts it, and once per stretch, so two pumps never draw over each other. */
-const stream = (d, flow) => `<path class="stream" data-flow="${flow}" d="${d}"/>`;
+const stream = (d, flow, side) => `<path class="stream ${side}" data-flow="${flow}" d="${d}"/>`;
 
-/** Pipe with a lit upper side. */
-function pipe(d, color, w = 24) {
-  const line = (stroke, width, extra = "") => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" ${extra}/>`;
+/** Pipes that join: stretches of [path, flow that moves it, whose colour it takes]. Outlines go
+ * first and lights last, so tees and corners are one piece and each stretch has its own colour. */
+function pipes(stretches, w = 24) {
+  const line = (d, stroke, width, extra = "") =>
+    `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
   return (
-    line("#0c1a23", w + 5) + line(color, w) + line("#fff", w * 0.3, `opacity=".28" transform="translate(-${w * 0.17} -${w * 0.2})"`)
+    stretches.map(([d]) => line(d, "#0c1a23", w + 5)).join("") +
+    stretches.map(([d, flow, side]) => line(d, IDLE, w, `class="pipe" data-pipe="${flow}" data-side="${side}"`)).join("") +
+    stretches.map(([d]) => line(d, "#fff", w * 0.26, `opacity=".22" transform="translate(-${(w * 0.17).toFixed(1)} -${(w * 0.2).toFixed(1)})"`)).join("")
   );
 }
 
@@ -109,10 +121,11 @@ function exchanger(steam) {
   for (const x of [985, 1378]) s += `<path d="M${x} ${y - r}a27 ${r} 0 0 1 0 ${2 * r}" fill="none" stroke="#e6eef0" stroke-width="2" opacity=".5"/>`;
   // window on the tubes
   s += `<rect x="1016" y="330" width="326" height="138" rx="12" fill="${steam ? "#3a2c1f" : "#2c2623"}" stroke="#d2b173" stroke-width="5"/>`;
+  s += `<rect data-shell="" x="1019" y="333" width="320" height="132" rx="9" fill="${steam ? "#e09a4a" : "#d0573a"}" opacity="0"/>`;
   for (let i = 0; i < 8; i++) {
     const ty = 345 + i * 15.6;
-    s += `<path d="M1020 ${ty}H1338" stroke="#0f2029" stroke-width="10"/><path d="M1020 ${ty}H1338" stroke="#7396a6" stroke-width="7"/><path d="M1020 ${ty - 1.8}H1338" stroke="#c3dbe3" stroke-width="1.6"/>` +
-      `<path class="stream" data-flow="water" d="M1024 ${ty}H1336" style="stroke-width:2"/>`;
+    s += `<path d="M1020 ${ty}H1338" stroke="#0f2029" stroke-width="10"/><path d="M1020 ${ty}H1338.01" stroke="${IDLE}" class="tube" stroke-width="7"/><path d="M1020 ${ty - 1.8}H1338" stroke="#fff" opacity=".4" stroke-width="1.6"/>` +
+      `<path class="stream water thin" data-flow="water" d="M1024 ${ty}H1336"/>`;
   }
   for (const [x, up] of [[1076, 1], [1146, 0], [1216, 1], [1286, 0]]) s += `<rect x="${x}" y="${up ? 333 : 358}" width="6" height="107" fill="#94aab4" stroke="#2c4350"/>`;
   s += cylinder(1412, 1428, y, r + 16, "flange", "#7d95a0", 0.26) + cylinder(1434, 1450, y, r + 16, "flange", "#8fa5ae", 0.26) + boltRing(1450, y, (r + 7) * 0.26, r + 7, 14);
@@ -122,13 +135,14 @@ function exchanger(steam) {
 }
 
 /** Globe valve with a diaphragm actuator, in a vertical pipe at x. */
-function controlValve(x, y, side) {
+function controlValve(x, y, side, flow) {
   const a = side * 44;
   return (
     `<g>${flangeH(x, y - 34)}${flangeH(x, y + 34)}` +
     `<path d="M${x - 24} ${y - 29}H${x + 24}L${x + 7} ${y}L${x + 24} ${y + 29}H${x - 24}L${x - 7} ${y}Z" fill="url(#flange)" stroke="#2f4653" stroke-width="2"/>` +
+    `<path data-valve="${flow}" d="M${x - 24} ${y - 29}H${x + 24}L${x + 7} ${y}L${x + 24} ${y + 29}H${x - 24}L${x - 7} ${y}Z" fill="#e39a45" opacity="0"/>` +
     `<path d="M${x} ${y}h${a}" stroke="#d6e1e4" stroke-width="7"/><path d="M${x + side * 14} ${y - 13}h${side * 18}v26h${-side * 18}z" fill="#6f8896" stroke="#2f4653"/>` +
-    `<path d="M${x + a} ${y - 34}a${side * 26} 34 0 0 ${side > 0 ? 1 : 0} 0 68z" fill="url(#guard)" stroke="#6b3f18" stroke-width="2"/>` +
+    `<path d="M${x + a} ${y - 34}a${side * 26} 34 0 0 ${side > 0 ? 1 : 0} 0 68z" fill="url(#motor)" stroke="#2f4653" stroke-width="2"/>` +
     `<rect x="${x + a - 4}" y="${y - 37}" width="8" height="74" rx="2" fill="#d9e3e6" stroke="#3a5260"/></g>`
   );
 }
@@ -147,6 +161,7 @@ function pumpUnit(key) {
   s += cylinder(x + 232, x + 246, y, 40, "motor", "#2c4757", 0.28);
   for (const q of [0.35, 0.7]) s += `<ellipse cx="${x + 246}" cy="${y}" rx="${40 * 0.28 * q}" ry="${40 * q}" fill="none" stroke="#8fa7b2" stroke-width="1.6"/>`;
   s += block(x + 146, y - 66, 42, 20, 14, 9);
+  s += `<circle data-light="${key}" cx="${x + 167}" cy="${y - 56}" r="5.5" fill="#51697a" stroke="#0f2430" stroke-width="1.4"/>`;
   s += `<rect x="${x + 144}" y="${y - 12}" width="42" height="20" rx="2" fill="#d6e1e4" stroke="#48616f"/><path d="M${x + 150} ${y - 6}h30M${x + 150} ${y + 1}h22" stroke="#7d95a0" stroke-width="2"/>`;
   // coupling guard and bearing bracket
   s += cylinder(x + 44, x + 104, y, 17, "shell", "#7d95a0") + cylinder(x + 62, x + 94, y, 25, "guard", "#b06c28");
@@ -167,45 +182,47 @@ export function hxArt(config) {
   const steam = config.medium === "steam";
   const pumps = pumpsOf(config);
   const two = twoValves(config);
-  const [returnColor, supplyColor] = ["#4f7f97", "#a8604a"];
   let s = DEFS + '<g filter="url(#drop)">';
   // the primary return goes through the floor: this part is under the slab
-  const [bx, floor, out] = [964, 642, 732];
-  s += pipe(`M${bx} 660V${out}H1852`, m.back, 18);
+  const [bx, floor, out] = [964, 638, 732];
+  s += pipes([[`M${bx} 670V${out}H1842`, "primary", "back"]], 18);
   // floor slab
   s += `<path d="M40 690H1740L1852 610H152Z" fill="#132b39" stroke="#3b5868" stroke-width="1.4"/><path d="M40 690H1740v14H40zM1740 690l112 -80v14l-112 80z" fill="#0f2430" stroke="#3b5868" stroke-width="1.2"/>`;
   for (let i = 1; i < 9; i++) s += `<path d="M${40 + i * 189} 690l112 -80" stroke="#28485a" stroke-width="1"/>`;
+  s += `<ellipse cx="${bx}" cy="642" rx="22" ry="9.5" fill="#8fa5ae" stroke="#2f4653" stroke-width="1.6"/><ellipse cx="${bx}" cy="642" rx="14" ry="6" fill="#0b1c26"/>`;
+  s += pipes([[`M${bx} 490V${floor}`, "primary", "back"]], 18);
 
-  // primary side
+  // primary supply: the header, and one branch per valve
   const taps = two ? [[1060, "v1", -1], [1350, "v2", 1]] : [[1350, "v1", 1]];
-  s += pipe(`M1852 60H${taps[0][0]}V292`, m.pipe) + (two ? pipe("M1350 60V292", m.pipe) : "");
-  s += `<ellipse cx="${bx}" cy="${floor}" rx="21" ry="9" fill="#8fa5ae" stroke="#2f4653" stroke-width="1.6"/><ellipse cx="${bx}" cy="${floor}" rx="13" ry="5" fill="#0b1c26"/>` + pipe(`M${bx} 500V${floor}`, m.back, 18);
-  const under = `M${bx} 706V${out}H`; // the trap is not crossed
-  const streams = [stream(`M${bx} 500V${floor}`, "primary"), stream(under + (steam ? `1206M1276 ${out}H1852` : "1852"), "primary")];
-  if (two) streams.push(stream("M1852 60H1350", "primary"), stream("M1350 60V292", "v2"), stream("M1350 60H1060V292", "v1"));
-  else streams.push(stream("M1852 60H1350V292", "v1"));
+  const branches = two
+    ? [["M1842 60H1350", "primary", "supply"], ["M1350 60V292", "v2", "supply"], ["M1350 60H1060V292", "v1", "supply"]]
+    : [["M1842 60H1350V292", "v1", "supply"]];
+  s += pipes(branches);
+  const streams = branches.map(([d, flow]) => stream(d, flow, "steam"));
+  streams.push(stream(`M${bx} 500V${floor}`, "primary", "back"));
+  streams.push(stream(`M${bx} 706V${out}H${steam ? `1206M1276 ${out}H` : ""}1842`, "primary", "back")); // not over the trap
 
   // water side: common header, one branch per pump, common header, tubes, building
   const drop = (k) => PUMP_X[k] - 62;
-  const supply = "M1548 400H1852";
+  const supply = "M1548 400H1840";
   if (pumps.length) {
     const [first, last] = [pumps[0], pumps[pumps.length - 1]];
     const tee = drop(first) - 54;
     const join = PUMP_X[last];
-    const suction = (k) => `M${tee} 210${k === first ? "" : `H${drop(k) - 54}V282M${drop(k) - 54} 318`}V560H${drop(k)}`; // behind the header
+    const run = (k, gap = "") => `M${tee} 210${k === first ? "" : `H${drop(k) - 54}${gap}`}V560H${drop(k)}`;
     const discharge = (k) => `M${PUMP_X[k]} 484V300${k === last ? "" : `H${join}`}`;
-    const [inlet, header] = [`M20 210H${tee}`, `M${join} 300H740V400H806`];
-    // whole runs first, so corners and tees are joined
-    for (const k of pumps) s += pipe(`M20 210H${drop(k) - 54}V560H${drop(k)}`, returnColor);
-    for (const k of [...pumps].reverse()) s += pipe(`M${PUMP_X[k]} 484V300H740V400H806`, returnColor);
-    for (const k of pumps) streams.push(stream(suction(k), k), stream(discharge(k), k));
+    const [inlet, header] = [`M32 210H${tee}`, `M${join} 300H740V400H806`];
+    s += pipes([...pumps.map((k) => [run(k), k, "ret"]), [inlet, "water", "ret"]]);
+    s += pipes([...pumps.map((k) => [discharge(k), k, "ret"]), [header, "water", "ret"]]);
+    // the second pump's suction passes behind the discharge header
+    for (const k of pumps) streams.push(stream(run(k, `V282M${drop(k) - 54} 318`), k, "water"), stream(discharge(k), k, "water"));
     // over the heads: the water that enters and leaves the tubes
-    for (const d of [inlet, header, "M806 400H1010", "M1348 400H1548", supply]) streams.push(stream(d, "water"));
-  } else s += pipe("M20 210H740V400H806", returnColor);
-  s += pipe(supply, supplyColor);
+    for (const d of [inlet, header, "M806 400H1010", "M1348 400H1548", supply]) streams.push(stream(d, "water", "water"));
+  } else s += pipes([["M32 210H740V400H806", "water", "ret"]]);
+  s += pipes([[supply, "water", "supply-water"]]);
 
   s += exchanger(steam);
-  for (const [x, , side] of taps) s += flangeH(x, 290, 56, 12) + controlValve(x, 162, side);
+  for (const [x, flow, side] of taps) s += flangeH(x, 290, 56, 12) + controlValve(x, 162, side, flow);
   s += flangeV(22, 210, 40, 10) + flangeV(1848, 400, 40, 10);
   s += flangeH(bx, 508, 44, 11) + flangeV(810, 400, 50, 12) + flangeV(1546, 400, 50, 12);
   if (steam) s += block(1210, out - 16, 46, 32, 14, 9) + `<text x="1233" y="${out + 7}" class="note" text-anchor="middle">T</text>`;

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 globalThis.HTMLElement = class {};
 globalThis.customElements = { get: () => undefined, define() {} };
-const { ahuModel, hxModel, louver } = await import(
+const { ahuModel, airColor, hxModel, louver, waterColors } = await import(
   "../../custom_components/bms_equipment_builder/frontend/pid-cards.js"
 );
 
@@ -140,9 +140,9 @@ test("heat exchanger: the water path is complete for any set of pumps", async ()
   for (const pumps of [["a"], ["b"], ["a", "b"]]) {
     const entities = Object.fromEntries(pumps.map((k) => [k + "Proof", "b." + k]));
     const art = hxArt({ medium: "steam", entities });
-    const all = [...art.matchAll(/<path class="stream" data-flow="(\w+)" d="([^"]+)"/g)].map((m) => [m[1], m[2], m.index]);
+    const all = [...art.matchAll(/<path class="stream[^"]*" data-flow="(\w+)" d="([^"]+)"/g)].map((m) => [m[1], m[2], m.index]);
     const water = all.filter(([flow]) => flow === "water").map(([, d]) => d);
-    for (const start of ["M20 210", "M806 400", "M1348 400", "M1548 400"])
+    for (const start of ["M32 210", "M806 400", "M1348 400", "M1548 400"])
       assert.ok(water.some((d) => d.startsWith(start)), pumps + " " + start);
     assert.ok(water.some((d) => d.endsWith("H740V400H806")), "header to the exchanger");
     for (const k of pumps) assert.equal(all.filter(([flow]) => flow === k).length, 2, "suction and discharge of " + k);
@@ -151,4 +151,19 @@ test("heat exchanger: the water path is complete for any set of pumps", async ()
     const last = art.lastIndexOf('stroke-linejoin="round"');
     assert.ok(pipes.every(([, , at]) => at > last));
   }
+});
+
+test("water is blue from the building, red to it, and red only when it was heated", () => {
+  const { ret, supply } = waterColors({ ret: 140, supply: 160 });
+  assert.notEqual(ret, supply);
+  assert.equal(waterColors({ ret: 160, supply: 159 }).supply, ret, "not heated");
+  const none = waterColors({ ret: null, supply: null });
+  assert.ok(![ret, supply].includes(none.ret) && none.ret === none.supply, "no temperature, no colour");
+});
+
+test("air colour follows the temperature, and an unknown one is neutral", () => {
+  assert.notEqual(airColor(30), airColor(90));
+  assert.equal(airColor(-60), airColor(20), "below the scale");
+  assert.equal(airColor(null), airColor(undefined));
+  assert.match(airColor(61.3), /^#[0-9a-f]{6}$/);
 });

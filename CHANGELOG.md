@@ -6,7 +6,15 @@
   fan, instead of a small copy inside the duct.
 - **Heat exchanger flow.** The water is animated along the whole circuit: header, the branch of
   each running pump, exchanger heads, tubes and supply. With two pumps, parts of it were hidden.
-- **Condensate return.** The pipe goes through the floor instead of being drawn over it.
+- **Water colours.** Return water is blue and supply water is red, with the change seen along the
+  tubes. Supply is red only when it is warmer than the return. A pipe with a stopped pump or a
+  shut valve is grey, and so is water with no temperature.
+- **Steam and condensate.** Steam is amber with quick dashes, condensate moves slowly, and an open
+  valve and the shell light up. The condensate pipe goes through the floor, not over it.
+- **Air colours.** Each stretch of air takes the colour of its own temperature, from blue to
+  orange. Where no sensor tells, it is white.
+- **Coils** stay dim until their valve opens. **Pumps** have a run light.
+- Long values get smaller letters instead of leaving their box.
 
 ## 1.23.0
 

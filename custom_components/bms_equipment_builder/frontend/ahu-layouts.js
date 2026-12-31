@@ -108,8 +108,8 @@ export const DECKS =
   duct(1195, 1452, 389, 492, [1452]) +
   coil("heat", 1290, 398, 484, 505) +
   rib(1195, 389, 620) +
-  '<path class="air" data-air="main" d="M1110 502Q1182 502 1200 418H1268M1378 418H1490" marker-end="url(#arrow)"/>' +
-  '<path class="air" data-air="main" d="M1110 502Q1182 502 1200 548H1268M1378 548H1490" marker-end="url(#arrow)"/></g>';
+  '<path class="air" data-air="main" data-stream="after" d="M1110 502Q1182 502 1200 418H1268"/><path class="air" data-air="main" data-stream="hot" d="M1378 418H1490" marker-end="url(#arrow)"/>' +
+  '<path class="air" data-air="main" data-stream="after" d="M1110 502Q1182 502 1200 548H1268"/><path class="air" data-air="main" data-stream="cold" d="M1378 548H1490" marker-end="url(#arrow)"/></g>';
 
 /** Fan section of the return duct: deeper than the duct, so its fan has a real size, and carried
  * by posts on the unit below. The fan itself is the supply fan's artwork, facing the other way. */
