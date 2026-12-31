@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.23.0
+
+- **The isometric drawing follows each machine.** Coils, dampers, return fan, exhaust damper and
+  sensors are drawn only when their point is mapped. Before, every unit got the same drawing with
+  the parts of its template.
+- **Dual deck units.** A unit with a hot deck and a cold deck valve gets its own drawing: mixing,
+  filter, preheat coil, supply fan, then the hot deck above the cold deck.
+- **Spill / exhaust air.** The return duct runs straight to the discharge, with its damper, linkage
+  and actuator, and the return air drops to the mixing box through a tee.
+- **Heat exchangers have an isometric drawing** with the pumps and valves they have: one or two
+  pumps, one or two valves, steam with condensate trap or a water primary.
+- Run proofs that the controller reports as 0 and 1 are understood by the drawing.
+- **Isometric drawing.** The air handling unit is longer and better proportioned, and the whole
+  drawing fits on the screen. Values are larger and easier to read. On narrow cards they move
+  below the drawing sooner.
+
 ## 1.22.0
 
 - **New workbench.** The panel is now one page with a permanent equipment tree, like BAS Wire

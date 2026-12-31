@@ -722,7 +722,7 @@ export async function mountDrawing(el) {
   g.kind = kind;
   let node;
   if (config) { try { node = (await window.loadCardHelpers()).createCardElement(config); } catch { node = null; } }
-  else if (customElements.get("bms-ahu-isometric-card")) { node = document.createElement("bms-ahu-isometric-card"); node.setConfig(g.data.isometric); }
+  else if (customElements.get(g.data.isometric.type.slice(7))) { node = document.createElement(g.data.isometric.type.slice(7)); node.setConfig(g.data.isometric); }
   if (!node) return;
   node.hass = el._hass; g.node = node;
   el.shadowRoot.querySelector("[data-drawing]")?.replaceChildren(node);

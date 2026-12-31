@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 globalThis.HTMLElement = class {};
 globalThis.customElements = { get: () => undefined, define() {} };
-const { ahuModel, louver } = await import(
+const { ahuModel, hxModel, louver } = await import(
   "../../custom_components/bms_equipment_builder/frontend/pid-cards.js"
 );
 
@@ -28,7 +28,7 @@ test("running unit", () => {
   assert.deepEqual(m.status, ["RUNNING", "ok"]);
   assert.equal(m.values.supply.text, "55.2 °F");
   assert.equal(m.values.supply.note, "SP 55.0 °F");
-  assert.deepEqual(m.flow, { main: true, oa: true, ra: true });
+  assert.deepEqual(m.flow, { main: true, oa: true, ra: true, ea: false });
   assert.equal(m.economizer, true);
   assert.deepEqual([m.active, m.manual, m.missing], [[], [], []]);
 });
@@ -37,7 +37,7 @@ test("a command alone never shows the fan running or air moving", () => {
   for (const proof of ["off", "unavailable"]) {
     const m = model({ "b.proof": st(proof) });
     assert.notEqual(m.values.fan.text, "RUNNING");
-    assert.deepEqual(m.flow, { main: false, oa: false, ra: false });
+    assert.deepEqual(m.flow, { main: false, oa: false, ra: false, ea: false });
   }
 });
 
@@ -92,4 +92,45 @@ test("damper blades turn with the position", () => {
   assert.equal(closed.faces.length, 8);
   assert.notEqual(closed.nose, open.nose);
   assert.ok(!JSON.stringify(open).includes("NaN"));
+});
+
+const HX = {
+  entities: { supply: "h.s", ret: "h.r", valve: "h.v", aProof: "h.a", bProof: "h.b", aCommand: "h.ac", lead: "h.lead" },
+};
+const HX_STATES = {
+  "h.s": st(140, F), "h.r": st(130, F), "h.v": st(40), "h.a": st("0"), "h.b": st("1"), "h.ac": st("on"), "h.lead": st("2"),
+};
+const hx = (over = {}, config = HX) => hxModel(config, { ...HX_STATES, ...over });
+
+test("heat exchanger: only the proven pump moves water", () => {
+  const m = hx();
+  assert.deepEqual(m.pumps, { a: false, b: true });
+  assert.equal(m.values.a.text, "NOT PROVEN");
+  assert.equal(m.values.b.text, "RUNNING");
+  assert.deepEqual([m.flow.water, m.flow.a, m.flow.b, m.flow.primary], [true, false, true, true]);
+  assert.equal(m.delta, "ΔT 10.0 °F");
+  const off = hx({ "h.b": st("unavailable"), "h.v": st("unknown") });
+  assert.deepEqual([off.flow.water, off.flow.primary], [false, false]);
+  assert.deepEqual(off.missing, ["control valve", "pump b proof"]);
+});
+
+test("heat exchanger: the lead pump is named only when the value is clear", () => {
+  assert.equal(hx().values.b.note, "LEAD");
+  const one = hx({ "h.lead": st("1") });
+  assert.deepEqual([one.values.a.note, one.values.b.note], ["", ""]);
+  assert.equal(hx({ "h.lead": st("1.0", { min: 1 }) }).values.a.note, "LEAD");
+});
+
+test("heat exchanger: with two valves each branch follows its own", () => {
+  const config = { entities: { ...HX.entities, valve1: "h.v1", valve2: "h.v2" } };
+  const m = hx({ "h.v1": st(30), "h.v2": st(0) }, config);
+  assert.deepEqual([m.flow.v1, m.flow.v2, m.flow.primary], [true, false, true]);
+  assert.equal(m.values.valve2.text, "0 %");
+});
+
+test("exhaust air needs its damper and a proven fan", () => {
+  const config = { ...CONFIG, entities: { ...CONFIG.entities, ea: "s.ea", rfProof: "b.rf" } };
+  assert.equal(model({ "s.ea": st(35), "b.rf": st("on") }, config).flow.ea, true);
+  assert.equal(model({ "s.ea": st(0), "b.rf": st("on") }, config).flow.ea, false);
+  assert.equal(model({ "s.ea": st(35), "b.rf": st("off"), "b.proof": st("off") }, config).flow.ea, false);
 });

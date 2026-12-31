@@ -11,7 +11,7 @@ Open-source equipment engineering and operational intelligence for Home Assistan
 | Engineering capability | What you can do |
 | --- | --- |
 | Equipment modeling | Start with 26 templates and map existing Home Assistant entities |
-| Visualization | Generate animated P&ID views, isometric air handler drawings and multi-equipment dashboards |
+| Visualization | Generate animated P&ID views, isometric drawings of air handlers and heat exchangers and multi-equipment dashboards |
 | Diagnostics | Review live and historical fault findings, point health and safety coverage |
 | Commissioning | Capture live evidence, verify units and document equipment |
 | Documentation | Export point schedules, sequences of operation and engineering reports |
@@ -24,7 +24,7 @@ Use **BMS Equipment Builder** for equipment modeling, visualization and diagnost
 
 **Get started:** see [Installation](#installation) and [Quick start](#quick-start). Available as a HACS custom repository.
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.22.0.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.23.0.
 
 > **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers. The only exception is opt-in: with *Operable controls in generated dashboards* on, generated pages place Home Assistant controls and BAS Wire Sheet output overrides, and the write is always made and checked by Home Assistant or BAS Wire Sheet, never by the Builder.
 
@@ -115,12 +115,19 @@ If another dashboard already shows the equipment with a local drawing (`/local/.
 
 Select two or more equipment in **Equipment Manager → System view** to build one dashboard with an overview and a tab per equipment. You choose the order, and you confirm each connection port to port (for example *HX secondary supply → AHU heating coil supply*). Nothing is ever inferred from names or from being selected together. Without confirmed connections, the equipment is shown grouped.
 
-### Isometric drawing of air handling units
+### Isometric drawing of air handling units and heat exchangers
 
 ![Isometric drawing of an air handling unit](docs/images/isometric-ahu.png)
 
-Pages of air handling units hold two drawings, the P&ID and an isometric cutaway, with a selector on top. Both come from the same mapped points; the rest of the page does not change. Other equipment shows its P&ID.
+![Isometric drawing of a dual deck unit](docs/images/isometric-dual-deck.png)
 
+![Isometric drawing of a heat exchanger](docs/images/isometric-hx.png)
+
+Pages of air handling units and heat exchangers hold two drawings, the P&ID and an isometric cutaway, with a selector on top. Both come from the same mapped points; the rest of the page does not change. Other equipment shows its P&ID.
+
+- The drawing follows the machine: a coil, a damper, a return fan, an exhaust damper or a pump is drawn only when its point is mapped.
+- A unit whose valves are named *hot deck* and *cold deck* gets the dual deck drawing. Its preheat valve, hot deck temperature and minimum outdoor air damper are added when entities with the same name pattern exist.
+- A heat exchanger shows one or two pumps, one or two valves, and steam with its condensate trap or a water primary. Water moves only with a pump proof, and the primary side only with an open valve.
 - Each browser remembers the drawing it chose for each machine. Add `?pid=isometric` or `?pid=pid` to the address to fix one, for example on a wall display.
 - The option *Machine drawing* offers both (default), the P&ID only or the isometric only.
 - Air and the fan wheel move only with the run proof on. A missing value is a dash, an output that is not in Auto is amber, and each active alarm is named. The drawing never writes anything.

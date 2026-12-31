@@ -54,8 +54,8 @@ export function pidPreview(el, d, h) {
 /** Put the live isometric card in the preview (the page is rendered as HTML text). */
 export function mountIsometric(root, d, hass) {
   const slot = root.querySelector("[data-isometric]");
-  if (!slot || !d?.isometric || !customElements.get("bms-ahu-isometric-card")) return;
-  const card = document.createElement("bms-ahu-isometric-card");
+  if (!slot || !d?.isometric || !customElements.get(d.isometric.type.slice(7))) return;
+  const card = document.createElement(d.isometric.type.slice(7));
   card.setConfig(d.isometric);
   card.hass = hass;
   slot.replaceChildren(card);

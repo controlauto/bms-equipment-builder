@@ -919,7 +919,7 @@ def equipment_sections(hass, record, template):
     The equipment's own buttons (for example an alarm reset) are added when their entity ID
     shares the prefix most of its entities share; nothing else is discovered.
     """
-    from . import extras
+    from . import extras, isometric
 
     bound = {b["entity_id"] for b in record.get("bindings", {}).values() if b.get("entity_id")}
     monitor = list(record.get("monitor_entities") or [])
@@ -932,7 +932,11 @@ def equipment_sections(hass, record, template):
                     {"entity_id": state.entity_id, "label": state.name, "category": "action"}
                 )
     info = {}
-    for eid in bound | {m.get("entity_id") for m in monitor if m.get("entity_id")}:
+    named = isometric.siblings(
+        {t: b["entity_id"] for t, b in record.get("bindings", {}).items() if b.get("entity_id")}
+    )
+    drawn = {e for options in named.values() for e in options}
+    for eid in bound | drawn | {m.get("entity_id") for m in monitor if m.get("entity_id")}:
         state = hass.states.get(eid)
         if state is not None:
             info[eid] = {

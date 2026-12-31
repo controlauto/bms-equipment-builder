@@ -1109,7 +1109,7 @@ def machine_view(
 def isometric_of(view):
     """The isometric card a generated page holds, for the panel's preview (None without one)."""
     for card in _walk_cards(view["cards"]):
-        if card.get("type") == isometric.AHU:
+        if card.get("type") in isometric.CARDS:
             return card
     return None
 
