@@ -10,7 +10,7 @@
  */
 // The parts carry this file's ?v=: a browser never mixes the drawings of two versions.
 const load = (name) => import(new URL(name + new URL(import.meta.url).search, import.meta.url).href);
-const [{ ART, LOUVER }, { DECKS, PREHEAT_AFTER_FILTER, RETURN_FAN, RETURN_TEE, SPILL_ACTUATOR }, { hxArt, hxBoxes }] = await Promise.all(
+const [{ ART, LOUVER }, { DECKS, PREHEAT_AFTER_FILTER, RETURN_FAN, RETURN_FAN_FRAME, RETURN_FAN_SECTION, RETURN_TEE, SPILL_ACTUATOR }, { hxArt, hxBoxes, IDLE, pipeColors, WATER }] = await Promise.all(
   ["./ahu-isometric-art.js", "./ahu-layouts.js", "./hx-isometric.js"].map(load),
 );
 
@@ -187,14 +187,15 @@ svg{display:block;width:100%;height:auto;max-height:max(320px,min(72vh,calc(100v
 [data-entity]{cursor:pointer}[data-entity]:focus-visible{outline:2px solid #38bdf8}
 .air{stroke:#6bddff;stroke-width:4;stroke-linecap:round;stroke-dasharray:12 14;fill:none;opacity:0;transition:opacity .25s}
 .air.active{opacity:.85;animation:flow 1.1s linear infinite}
-.air[data-air=ra],.air[data-air=ea]{stroke:#a5c9ff}.air[data-air=main]{stroke:#80e5e9}.air[data-air=oa]{stroke:#78e5ff}
 @keyframes flow{to{stroke-dashoffset:-52}}
 .wheel{transform-box:fill-box;transform-origin:50% 50%}
 .wheel.active{animation:spin 1.1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.stream{fill:none;stroke:#e8f6fb;stroke-width:3;stroke-linecap:round;stroke-dasharray:10 16;opacity:0;transition:opacity .25s}
-.stream.active{opacity:.75;animation:flow 1.1s linear infinite}
-[data-coil]{transition:filter .4s}
+.pipe,.tube{transition:stroke 1.2s}
+.stream{fill:none;stroke:#f2fafd;stroke-width:3;stroke-linecap:round;stroke-dasharray:10 16;opacity:0;transition:opacity .25s}
+.stream.thin{stroke-width:2}.stream.steam{stroke:#ffedc9;stroke-dasharray:14 12}.stream.back{stroke-dasharray:3 23}
+.stream.active{opacity:.8;animation:flow 1.1s linear infinite}.stream.steam.active{animation-duration:.7s}.stream.back.active{animation-duration:2.4s}
+[data-coil]{transition:filter .4s;filter:saturate(.35) brightness(.82)}
 [data-coil=heat].active{filter:drop-shadow(0 0 8px #f08b4c)}
 [data-coil=cool].active{filter:drop-shadow(0 0 8px #5dc7ff)}
 .values{display:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:10px}
@@ -345,6 +346,11 @@ function reader(config, states) {
     }
     return v !== null && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
   };
+  /** The temperature in °F, whatever its unit, to choose a colour. */
+  const degF = (id) => {
+    const v = temp(id);
+    return v !== null && unit(id).includes("C") ? v * 1.8 + 32 : v;
+  };
   const show = (v, u, d = 1) => (v === null ? "—" : v.toFixed(d) + (u ? " " + u : ""));
 
   const alarms = (config.alarms || []).map((x) => ({ label: x.label, on: flag(x.entity) }));
@@ -395,12 +401,31 @@ function reader(config, states) {
       const v = modeOf(k)?.value;
       return v !== null && v !== undefined && v !== "auto";
     });
-  return { ents, raw, flag, unit, offline, num, temp, percent, show, active, value, machine, status, manual };
+  return { ents, raw, flag, unit, offline, num, temp, degF, percent, show, active, value, machine, status, manual };
 }
+
+const mix = (stops, v) => {
+  const i = stops.findIndex(([at]) => v <= at);
+  if (i === 0) return stops[0][1];
+  if (i < 0) return stops[stops.length - 1][1];
+  const [[a, from], [b, to]] = [stops[i - 1], stops[i]];
+  const part = (c, k) => parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16);
+  const f = (v - a) / (b - a);
+  return "#" + [0, 1, 2].map((k) => Math.round(part(from, k) + (part(to, k) - part(from, k)) * f).toString(16).padStart(2, "0")).join("");
+};
+export const AIR_SCALE = [[20, "#6f9dff"], [40, "#69c0ff"], [55, "#7fdcf0"], [65, "#a9e4d4"], [73, "#efe0a6"], [83, "#ffc27a"], [95, "#ff9a5c"], [115, "#ff6d4a"]];
+const NO_AIR_TEMPERATURE = "#d3e0e6";
+const NO_TEMPERATURE = "#7f97a6"; // it moves, but its temperature is not known
+/** The water that leaves is red only when it is warmer than the water that arrives. */
+export const waterColors = ({ ret, supply }) => ({
+  ret: ret === null ? NO_TEMPERATURE : WATER.cool,
+  supply: supply === null ? NO_TEMPERATURE : ret !== null && supply <= ret + 0.5 ? WATER.cool : WATER.warm,
+});
+export const airColor = (f) => (f === null || f === undefined ? NO_AIR_TEMPERATURE : mix(AIR_SCALE, f));
 
 /** Everything the drawing shows, computed from Home Assistant states (no DOM). */
 export function ahuModel(config, states) {
-  const { ents, flag, unit, offline, num, show, active, value, machine, status, manual } = reader(config, states);
+  const { ents, flag, unit, offline, num, degF, show, active, value, machine, status, manual } = reader(config, states);
   const live = (id) => (offline ? null : flag(id));
   const proof = live(ents.proof);
   const command = live(ents.command);
@@ -429,13 +454,21 @@ export function ahuModel(config, states) {
     ra: moving && open("ra"),
     ea: (moving || out.returnProof === true) && Boolean(ents.ea) && open("ea"),
   };
+  // Each stream takes the colour of its nearest known temperature, never one from another stream.
+  const at = Object.fromEntries(["outdoor", "post", "mixed", "ret", "supply", "hotTemp"].map((k) => [k, degF(ents[k])]));
+  out.air = {
+    oa: at.outdoor, ra: at.ret, ea: at.ret, mix: at.mixed, supply: at.supply, hot: at.hotTemp, cold: null, // no cold deck sensor
+    after: config.layout !== "dual_deck" ? at.supply : at.post ?? ((out.percent.pre ?? 0) > 1 ? null : at.mixed),
+    oa2: config.heating === "preheat" && config.layout !== "dual_deck" ? at.post : at.outdoor,
+  };
+  out.temps = Object.fromEntries(Object.entries(at).map(([k, f]) => [k, f === null ? null : airColor(f)]));
   if (offline) out.missing = [];
   return out;
 }
 
 /** The same for a heat exchanger: water moves with a pump proof, the primary with an open valve. */
 export function hxModel(config, states) {
-  const { ents, raw, flag, offline, num, temp, unit, show, active, value, machine, status, manual } = reader(config, states);
+  const { ents, raw, flag, offline, num, temp, degF, unit, show, active, value, machine, status, manual } = reader(config, states);
   const live = (id) => (offline ? null : flag(id));
   const out = { offline, active, values: {}, percent: {}, missing: [], pumps: {} };
   for (const box of hxBoxes(config)) if (box.kind !== "pump" && ents[box.key]) out.values[box.key] = value(box, out);
@@ -475,6 +508,26 @@ export function hxModel(config, states) {
   out.flow.v2 = opening("valve2");
   out.flow.primary = out.flow.v1 || out.flow.v2;
   const [s, t] = [temp(ents.supply), temp(ents.ret)];
+  /** true: it moves; false: it does not, or its signal has no data; null: no signal is mapped. */
+  const proofs = Object.keys(out.pumps);
+  const pump = (k) => (ents[k + "Proof"] ? live(ents[k + "Proof"]) === true : null);
+  const opened = (...keys) => {
+    const mapped = keys.filter((k) => ents[k]);
+    return mapped.length ? mapped.some((k) => (out.percent[k] ?? 0) > 1) : null;
+  };
+  const single = opened("valve", "valveFb");
+  out.moves = {
+    water: proofs.length ? proofs.some((k) => pump(k) === true) : null,
+    a: pump("a"),
+    b: pump("b"),
+    v1: ents.valve1 ? opened("valve1") : single,
+    v2: ents.valve2 ? opened("valve2") : false,
+  };
+  out.moves.primary = out.moves.v1 || out.moves.v2 || (out.moves.v1 === null ? null : false);
+  out.opening = Math.max(out.percent.valve1 ?? out.percent.valve ?? out.percent.valveFb ?? 0, out.percent.valve2 ?? 0);
+  out.water = { ret: degF(ents.ret), supply: degF(ents.supply) };
+  out.temps = waterColors(out.water);
+  if (ents.outdoor) out.temps.outdoor = degF(ents.outdoor) === null ? null : airColor(degF(ents.outdoor));
   out.delta = s !== null && t !== null ? "ΔT " + show(s - t, unit(ents.supply)) : "";
   if (offline) out.missing = [];
   return out;
@@ -549,18 +602,19 @@ class IsometricCard extends HTMLElement {
   _callout(parent, box, entity) {
     const g = svgEl("g");
     if (box.leader) g.append(svgEl("path", { d: box.leader, class: "leader" }));
+    const accent = svgEl("rect", { x: box.x + 1, y: box.y + 9, width: 4, height: 50, rx: 2, fill: box.color });
     const text = svgEl("text", { x: box.x + 12, y: box.y + 54, class: "reading" }, "—");
     const note = svgEl("text", { x: box.x + box.w - 10, y: box.y + 53, class: "minor", "text-anchor": "end" });
     g.append(
       svgEl("rect", { x: box.x, y: box.y, width: box.w, height: 68, rx: 9, class: "callout" }),
-      svgEl("rect", { x: box.x + 1, y: box.y + 9, width: 3, height: 50, rx: 1.5, fill: box.color }),
+      accent,
       svgEl("text", { x: box.x + 12, y: box.y + 23, class: "note" }, box.label),
       text,
       note
     );
     this._moreInfo(g, entity, box.label);
     parent.append(g);
-    return { text, note, base: "reading", noteBase: "minor" };
+    return { text, note, accent, room: box.w - 26, base: "reading", noteBase: "minor" };
   }
 
   _cell(parent, label, entity) {
@@ -596,6 +650,11 @@ class IsometricCard extends HTMLElement {
     };
     put(node.text, "textContent", value.text);
     put(node.note, "textContent", value.note || "");
+    if (node.room) {
+      // a long value gets smaller letters, it never leaves its box
+      const need = String(value.text).length * 17.4 + String(value.note || "").length * 9.4;
+      node.text.style.fontSize = need > node.room ? Math.max(17, Math.floor((31 * node.room) / need)) + "px" : "";
+    }
     node.text.setAttribute("class", node.base + (value.look ? " " + value.look : ""));
     node.note.setAttribute("class", node.noteBase + (value.warn ? " warn" : ""));
   }
@@ -604,7 +663,10 @@ class IsometricCard extends HTMLElement {
     const states = this._hass.states;
     const m = this._model(this._config, states);
     for (const [key, nodes] of Object.entries(this._nodes))
-      for (const node of nodes) this._write(node, m.values[key]);
+      for (const node of nodes) {
+        this._write(node, m.values[key]);
+        if (node.accent && m.temps && key in m.temps) node.accent.style.fill = m.temps[key] || NO_TEMPERATURE;
+      }
     for (const [entity, node] of this._extra) {
       const s = states[entity];
       const ok = s && !MISSING.includes(s.state) && !m.offline;
@@ -654,6 +716,14 @@ class BmsAhuIsometricCard extends IsometricCard {
   _draw(svg) {
     svg.innerHTML = ART; // constant artwork, no configuration or state in it
     this._shape(svg);
+    // each stream has its own arrow head, so the head takes the colour of its stream
+    const arrow = svg.querySelector("#arrow");
+    svg.querySelectorAll(".air[marker-end]").forEach((path, i) => {
+      const head = arrow.cloneNode(true);
+      head.id = path.dataset.marker = "arrow-" + i;
+      arrow.after(head);
+      path.setAttribute("marker-end", "url(#arrow-" + i + ")");
+    });
     for (const g of svg.querySelectorAll("[data-louver]")) g.innerHTML = LOUVER;
   }
 
@@ -691,7 +761,9 @@ class BmsAhuIsometricCard extends IsometricCard {
       copy.dataset.part = "return-fan";
       copy.setAttribute("transform", RETURN_FAN);
       for (const n of copy.querySelectorAll("[id]")) n.removeAttribute("id");
+      add(casing, RETURN_FAN_SECTION);
       casing.before(copy);
+      add(casing, RETURN_FAN_FRAME);
     }
     if (e.ea) {
       const elbow = [...svg.querySelectorAll("[data-part=elbow]")];
@@ -707,7 +779,7 @@ class BmsAhuIsometricCard extends IsometricCard {
       const [first, ...rest] = svg.querySelectorAll("[data-part=discharge]");
       add(first, DECKS);
       for (const g of [first, ...rest]) g.remove();
-      part("path.air[data-air=main][d^='M476']")?.setAttribute("d", "M476 502H520M598 502H691M774 502H865");
+      part("[data-stream=supply]").remove();
       if (e.pre || e.post) {
         heat.dataset.coil = "pre";
         heat.setAttribute("transform", PREHEAT_AFTER_FILTER);
@@ -745,8 +817,13 @@ class BmsAhuIsometricCard extends IsometricCard {
       svg.querySelector("[data-coil=" + key + "]")?.classList.toggle("active", (m.percent[key] ?? 0) > 1);
     svg.querySelector("#wheel").classList.toggle("active", m.proof === true);
     svg.querySelector("[data-part=return-fan] .wheel")?.classList.toggle("active", m.returnProof === true);
-    for (const path of svg.querySelectorAll("[data-air]"))
-      path.classList.toggle("active", m.flow[path.dataset.air]);
+    for (const path of svg.querySelectorAll("[data-air]")) {
+      path.classList.toggle("active", Boolean(m.flow[path.dataset.air]));
+      const color = airColor(m.air[path.dataset.stream || path.dataset.air]);
+      path.style.stroke = color;
+      const marker = path.dataset.marker && svg.querySelector("#" + path.dataset.marker + " path");
+      if (marker) marker.style.cssText = `fill:none;stroke:${color}`;
+    }
   }
 
   _damper(key, value) {
@@ -806,12 +883,26 @@ class BmsHxIsometricCard extends IsometricCard {
   }
 
   _more(labels) {
-    this._delta = svgEl("text", { x: 1163, y: 596, "text-anchor": "middle", class: "note" });
+    this._delta = svgEl("text", { x: 1188, y: 596, "text-anchor": "middle", class: "note" });
     labels.append(this._delta);
   }
 
   _animate(m) {
     this._delta.textContent = m.delta;
+    const primary = pipeColors(this._config);
+    const color = { ret: m.temps.ret, "supply-water": m.temps.supply, supply: primary.supply, back: primary.back };
+    for (const el of this._svg.querySelectorAll("[data-pipe]")) {
+      const moves = m.offline ? null : m.moves[el.dataset.pipe];
+      el.style.stroke = m.offline || moves === false ? IDLE : color[el.dataset.side];
+    }
+    const wet = !m.offline && m.moves.water !== false;
+    this._svg.querySelector("#tubes .in").style.stopColor = color.ret;
+    this._svg.querySelector("#tubes .out").style.stopColor = color["supply-water"];
+    for (const el of this._svg.querySelectorAll(".tube")) el.style.stroke = wet ? "url(#tubes)" : IDLE;
+    this._svg.querySelector("[data-shell]").style.opacity = m.flow.primary ? (0.1 + 0.3 * (m.opening / 100)).toFixed(2) : 0;
+    for (const el of this._svg.querySelectorAll("[data-valve]")) el.style.opacity = m.flow[el.dataset.valve] ? 0.8 : 0;
+    for (const el of this._svg.querySelectorAll("[data-light]"))
+      el.style.fill = { run: "#34d399", wait: "#fbbf24" }[m.values[el.dataset.light]?.look] || "#51697a";
     for (const el of this._svg.querySelectorAll("[data-flow]")) el.classList.toggle("active", Boolean(m.flow[el.dataset.flow]));
     for (const el of this._svg.querySelectorAll("[data-pump]")) el.classList.toggle("active", m.pumps[el.dataset.pump] === true);
   }

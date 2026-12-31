@@ -108,10 +108,31 @@ export const DECKS =
   duct(1195, 1452, 389, 492, [1452]) +
   coil("heat", 1290, 398, 484, 505) +
   rib(1195, 389, 620) +
-  '<path class="air" data-air="main" d="M1110 502Q1182 502 1200 418H1268M1378 418H1490" marker-end="url(#arrow)"/>' +
-  '<path class="air" data-air="main" d="M1110 502Q1182 502 1200 548H1268M1378 548H1490" marker-end="url(#arrow)"/></g>';
+  '<path class="air" data-air="main" data-stream="after" d="M1110 502Q1182 502 1200 418H1268"/><path class="air" data-air="main" data-stream="hot" d="M1378 418H1490" marker-end="url(#arrow)"/>' +
+  '<path class="air" data-air="main" data-stream="after" d="M1110 502Q1182 502 1200 548H1268"/><path class="air" data-air="main" data-stream="cold" d="M1378 548H1490" marker-end="url(#arrow)"/></g>';
 
-/** Return fan inside the return duct: the supply fan's artwork, smaller and facing the other way. */
-export const RETURN_FAN = `translate(900 176) ${ROUND} scale(-.46 .46)`;
+/** Fan section of the return duct: deeper than the duct, so its fan has a real size, and carried
+ * by posts on the unit below. The fan itself is the supply fan's artwork, facing the other way. */
+const [RF0, RF1, RFB] = [860, 1115, 334]; // on two joints of the duct; bottom of the front face
+const post = (x) =>
+  rail(x - 5, RFB - 20, 10, 128).replace("url(#bright)", "url(#ahuSupportSteel)") +
+  poly([[x - 17, 441], [x + 17, 441], [x + 17, 447], [x - 17, 447]], "url(#metal3)", "#8ba1ac", 1);
+
+export const RETURN_FAN_SECTION =
+  '<g data-part="return-fan-section">' +
+  post(RF0 + 45) + post(RF1 + 15) +
+  poly([[RF0 + 4, 126], [RF1 - 4, 126], [RF1 - 4, RFB + DY], [RF0 + 4, RFB + DY]], "url(#returnWall)", "none", 0) +
+  poly([[RF0 + 4, 126], [RF1 - 4, 126], [RF1 - 4, RFB + DY], [RF0 + 4, RFB + DY]], "url(#micro)", "none", 0) +
+  // step down from the duct, floor and outer end
+  poly([[RF0, BOTTOM], [RF0 + DX, BOTTOM + DY], [RF0 + DX, RFB + DY], [RF0, RFB]], "url(#side3)", "#a0b5be") +
+  poly([[RF0, RFB], [RF1, RFB], [RF1 + DX, RFB + DY], [RF0 + DX, RFB + DY]], "url(#floor3)", "#b8c6cc") +
+  poly([[RF1, BOTTOM + 5], [RF1 + DX, BOTTOM + 5 + DY], [RF1 + DX, RFB + DY], [RF1, RFB]], "url(#side3)", "#a0b5be") +
+  "</g>";
+
+export const RETURN_FAN = `translate(1002 224) ${ROUND} scale(-.72 .72)`;
+
+/** Front frame of the fan section, over the fan. */
+export const RETURN_FAN_FRAME =
+  rail(RF0, RFB - 4, RF1 - RF0, 12) + rib(RF0, 108, RFB + 8) + rib(RF1, 108, RFB + 8);
 
 export const PREHEAT_AFTER_FILTER = "translate(395 -84) scale(1 1.149)";
