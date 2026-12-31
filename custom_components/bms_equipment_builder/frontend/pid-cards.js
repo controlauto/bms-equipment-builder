@@ -169,15 +169,15 @@ ha-card{display:block;background:#0d151d;border:1px solid #1d2a37;border-radius:
 .pill.warn,.chip.warn{color:#fbbf24;border-color:#8c663e}
 .pill.bad,.chip.bad{color:#fecaca;border-color:#b94a4a;background:#4a1d20}
 [hidden]{display:none!important}
-svg{display:block;width:100%;height:auto;max-height:max(320px,calc(100vh - 215px));background:linear-gradient(#0d2737,#071821)}
+svg{display:block;width:100%;height:auto;max-height:max(320px,min(72vh,calc(100vh - 250px)));background:linear-gradient(#0d2737,#071821)}
 .offline svg{opacity:.55}
-.note{font-size:14px;font-weight:600;fill:#abc0cc;letter-spacing:.04em}
-.reading{font-size:27px;font-weight:750;fill:#f2f8fb;font-variant-numeric:tabular-nums}
-.minor{font-size:14px;fill:#9db1bc}
+.note{font-size:17px;font-weight:600;fill:#abc0cc;letter-spacing:.04em}
+.reading{font-size:31px;font-weight:750;fill:#f2f8fb;font-variant-numeric:tabular-nums}
+.minor{font-size:18px;fill:#9db1bc}
 .minor.warn{fill:#fbbf24;font-weight:700}
 .reading.run{fill:#34d399}.reading.fault{fill:#f87171}.reading.wait{fill:#fbbf24}
 .callout{fill:#102b3a;stroke:#456475;stroke-width:1.2}
-.badge{fill:#123b35;stroke:#34d399;stroke-width:1.5}.badgetext{font-size:15px;font-weight:700;fill:#6ee7b7}
+.badge{fill:#123b35;stroke:#34d399;stroke-width:1.5}.badgetext{font-size:18px;font-weight:700;fill:#6ee7b7}
 .leader{fill:none;stroke:#83acbe;stroke-width:1.2;stroke-dasharray:3 4}
 [data-entity]{cursor:pointer}[data-entity]:focus-visible{outline:2px solid #38bdf8}
 .air{stroke:#6bddff;stroke-width:4;stroke-linecap:round;stroke-dasharray:12 14;fill:none;opacity:0;transition:opacity .25s}
@@ -197,7 +197,7 @@ svg{display:block;width:100%;height:auto;max-height:max(320px,calc(100vh - 215px
 .cell .v{font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}
 .cell .s{color:#8ea0b1;font-size:12px}.cell .s.warn{color:#fbbf24;font-weight:700}
 .foot{padding:0 16px 10px;color:#7d8fa1;font-size:11px}
-@container (max-width:719px){
+@container (max-width:959px){
 .labels{display:none}
 .values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 svg{max-height:none}
@@ -209,18 +209,18 @@ const SVG = "http://www.w3.org/2000/svg";
 /* Value boxes: key, label, box (x, y, width), accent colour, leader line, kind. A box exists only
  * when its point is mapped. "sub" is a second value in the same box. */
 const BOXES = [
-  { key: "outdoor", label: "OUTSIDE AIR", x: 24, y: 387, w: 157, color: "#65c7e6", kind: "temp", leader: "M102.5 448V456L99.5 482" },
-  { key: "post", label: "AFTER PREHEAT", x: 195, y: 387, w: 165, color: "#e4a063", kind: "temp", leader: "M274.5 448V456L333.4 480" },
-  { key: "mixed", label: "MIXED AIR", x: 605, y: 392, w: 168, color: "#83d5c6", kind: "temp", leader: "M605 453V452L485.6 454" },
-  { key: "ra", label: "RETURN DAMPER", x: 601, y: 325, w: 215, color: "#a5c9ff", kind: "percent", leader: "M601 355H579" },
-  { key: "supply", label: "SUPPLY AIR", x: 1090, y: 392, w: 250, color: "#8dd9e9", kind: "temp", sub: "sp", subLabel: "SP", leader: "M1212.5 453V459L1155.4 461" },
-  { key: "ret", label: "RETURN AIR", x: 1030, y: 12, w: 171, color: "#a5c9ff", kind: "temp", leader: "M1115.5 73V81L1146.6 104" },
-  { key: "oa", label: "OUTDOOR DAMPER", x: 44, y: 815, w: 215, color: "#65c7e6", kind: "percent" },
-  { key: "heat", label: "HEATING VALVE", x: 271, y: 815, w: 200, color: "#e4a063", kind: "percent" },
-  { key: "filter", label: "FILTER DP", x: 483, y: 815, w: 163, color: "#708c9a", kind: "number" },
-  { key: "cool", label: "COOLING VALVE", x: 658, y: 815, w: 200, color: "#76b9e6", kind: "percent" },
-  { key: "fan", label: "SUPPLY FAN", x: 870, y: 815, w: 320, color: "#b3cbd5", kind: "fan" },
-  { key: "static", label: "DUCT STATIC", x: 1202, y: 815, w: 210, color: "#708c9a", kind: "number", sub: "staticSp", subLabel: "SP" },
+  { key: "outdoor", label: "OUTSIDE AIR", x: 24, y: 378, w: 190, color: "#65c7e6", kind: "temp", leader: "M129 446V456L129 482" },
+  { key: "post", label: "AFTER PREHEAT", x: 262, y: 378, w: 200, color: "#e4a063", kind: "temp", leader: "M433 446V480" },
+  { key: "mixed", label: "MIXED AIR", x: 772, y: 397, w: 190, color: "#83d5c6", kind: "temp", leader: "M772 431H631V452" },
+  { key: "ra", label: "RETURN DAMPER", x: 772, y: 322, w: 210, color: "#a5c9ff", kind: "percent", leader: "M772 350H738" },
+  { key: "supply", label: "SUPPLY AIR", x: 1522, y: 378, w: 300, color: "#8dd9e9", kind: "temp", sub: "sp", subLabel: "SP", leader: "M1522 412H1502V458" },
+  { key: "ret", label: "RETURN AIR", x: 1264, y: 32, w: 190, color: "#a5c9ff", kind: "temp", leader: "M1454 66H1490V104" },
+  { key: "oa", label: "OUTDOOR DAMPER", x: 40, y: 808, w: 250, color: "#65c7e6", kind: "percent" },
+  { key: "heat", label: "HEATING VALVE", x: 306, y: 808, w: 250, color: "#e4a063", kind: "percent" },
+  { key: "filter", label: "FILTER DP", x: 572, y: 808, w: 240, color: "#708c9a", kind: "number" },
+  { key: "cool", label: "COOLING VALVE", x: 828, y: 808, w: 250, color: "#76b9e6", kind: "percent" },
+  { key: "fan", label: "SUPPLY FAN", x: 1094, y: 808, w: 380, color: "#b3cbd5", kind: "fan" },
+  { key: "static", label: "DUCT STATIC", x: 1490, y: 808, w: 340, color: "#708c9a", kind: "number", sub: "staticSp", subLabel: "SP" },
 ];
 const HEAT_IN_MAIN_CASING = "translate(395 -84) scale(1 1.149)";
 
@@ -430,7 +430,7 @@ class BmsAhuIsometricCard extends HTMLElement {
     this._chips.style.display = "contents";
     head.append(htmlEl("span", "name", c.title || ""), this._chips, this._status);
 
-    const svg = svgEl("svg", { viewBox: "0 0 1440 895", role: "img", "aria-label": (c.title || "Air handling unit") + ", isometric schematic, not to scale" });
+    const svg = svgEl("svg", { viewBox: "0 24 1872 864", role: "img", "aria-label": (c.title || "Air handling unit") + ", isometric schematic, not to scale" });
     svg.innerHTML = ART; // constant artwork, no configuration or state in it
     this._svg = svg;
     for (const g of svg.querySelectorAll("[data-louver]")) g.innerHTML = LOUVER;
@@ -447,8 +447,8 @@ class BmsAhuIsometricCard extends HTMLElement {
     if (c.entities.economizer) {
       this._econ = svgEl("g");
       this._econ.append(
-        svgEl("rect", { x: 828, y: 340, width: 210, height: 34, rx: 17, class: "badge" }),
-        svgEl("text", { x: 933, y: 362, "text-anchor": "middle", class: "badgetext" }, "ECONOMIZER ACTIVE")
+        svgEl("rect", { x: 1052, y: 334, width: 250, height: 38, rx: 19, class: "badge" }),
+        svgEl("text", { x: 1177, y: 359, "text-anchor": "middle", class: "badgetext" }, "ECONOMIZER ACTIVE")
       );
       labels.append(this._econ);
     }
@@ -484,12 +484,12 @@ class BmsAhuIsometricCard extends HTMLElement {
   _callout(parent, box, entity) {
     const g = svgEl("g");
     if (box.leader) g.append(svgEl("path", { d: box.leader, class: "leader" }));
-    const text = svgEl("text", { x: box.x + 12, y: box.y + 47, class: "reading" }, "—");
-    const note = svgEl("text", { x: box.x + box.w - 10, y: box.y + 45, class: "minor", "text-anchor": "end" });
+    const text = svgEl("text", { x: box.x + 12, y: box.y + 54, class: "reading" }, "—");
+    const note = svgEl("text", { x: box.x + box.w - 10, y: box.y + 53, class: "minor", "text-anchor": "end" });
     g.append(
-      svgEl("rect", { x: box.x, y: box.y, width: box.w, height: 61, rx: 9, class: "callout" }),
-      svgEl("rect", { x: box.x + 1, y: box.y + 8, width: 3, height: 45, rx: 1.5, fill: box.color }),
-      svgEl("text", { x: box.x + 12, y: box.y + 21, class: "note" }, box.label),
+      svgEl("rect", { x: box.x, y: box.y, width: box.w, height: 68, rx: 9, class: "callout" }),
+      svgEl("rect", { x: box.x + 1, y: box.y + 9, width: 3, height: 50, rx: 1.5, fill: box.color }),
+      svgEl("text", { x: box.x + 12, y: box.y + 23, class: "note" }, box.label),
       text,
       note
     );

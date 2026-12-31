@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.1
+
+- **Isometric drawing.** The air handling unit is longer and better proportioned, and the whole
+  drawing fits on the screen. Values are larger and easier to read. On narrow cards they move
+  below the drawing sooner.
+
 ## 1.22.0
 
 - **New workbench.** The panel is now one page with a permanent equipment tree, like BAS Wire
