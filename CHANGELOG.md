@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.23.1
+
+- **Return fan.** It has its own fan section in the return duct, close to the size of the supply
+  fan, instead of a small copy inside the duct.
+- **Heat exchanger flow.** The water is animated along the whole circuit: header, the branch of
+  each running pump, exchanger heads, tubes and supply. With two pumps, parts of it were hidden.
+- **Condensate return.** The pipe goes through the floor instead of being drawn over it.
+
 ## 1.23.0
 
 - **The isometric drawing follows each machine.** Coils, dampers, return fan, exhaust damper and

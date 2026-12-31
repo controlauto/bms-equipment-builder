@@ -52,12 +52,15 @@ const DEFS = `<defs>
 
 const text = (x, y, t, anchor = "start") => `<text x="${x}" y="${y}" class="note" text-anchor="${anchor}">${t}</text>`;
 
-/** Pipe with a lit upper side, and the stream shown while it flows. */
-function pipe(d, color, flow, w = 24) {
+/** What moves inside a pipe while it flows. Drawn after all the equipment, so no other pipe, valve
+ * or flange interrupts it, and once per stretch, so two pumps never draw over each other. */
+const stream = (d, flow) => `<path class="stream" data-flow="${flow}" d="${d}"/>`;
+
+/** Pipe with a lit upper side. */
+function pipe(d, color, w = 24) {
   const line = (stroke, width, extra = "") => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" ${extra}/>`;
   return (
-    line("#0c1a23", w + 5) + line(color, w) + line("#fff", w * 0.3, `opacity=".28" transform="translate(-${w * 0.17} -${w * 0.2})"`) +
-    (flow ? `<path class="stream" data-flow="${flow}" d="${d}"/>` : "")
+    line("#0c1a23", w + 5) + line(color, w) + line("#fff", w * 0.3, `opacity=".28" transform="translate(-${w * 0.17} -${w * 0.2})"`)
   );
 }
 
@@ -94,7 +97,7 @@ function boltRing(x, y, rx, ry, n) {
 function exchanger(steam) {
   const [y, r] = [400, 104];
   let s = `<ellipse cx="1190" cy="668" rx="350" ry="14" fill="#04121b" opacity=".5"/>`;
-  for (const x of [1010, 1290]) {
+  for (const x of [1030, 1320]) {
     s += block(x - 46, 634, 92, 16, 44, 28);
     s += `<path d="M${x - 34} 470H${x + 34}L${x + 26} 634H${x - 26}Z" fill="url(#front)" stroke="#7f98a4" stroke-width="1.4"/>` +
       `<path d="M${x + 34} 470l26 -16v150l-34 30z" fill="#22384a" stroke="#6b8593" stroke-width="1.2"/>`;
@@ -166,42 +169,52 @@ export function hxArt(config) {
   const two = twoValves(config);
   const [returnColor, supplyColor] = ["#4f7f97", "#a8604a"];
   let s = DEFS + '<g filter="url(#drop)">';
+  // the primary return goes through the floor: this part is under the slab
+  const [bx, floor, out] = [964, 642, 732];
+  s += pipe(`M${bx} 660V${out}H1852`, m.back, 18);
   // floor slab
   s += `<path d="M40 690H1740L1852 610H152Z" fill="#132b39" stroke="#3b5868" stroke-width="1.4"/><path d="M40 690H1740v14H40zM1740 690l112 -80v14l-112 80z" fill="#0f2430" stroke="#3b5868" stroke-width="1.2"/>`;
   for (let i = 1; i < 9; i++) s += `<path d="M${40 + i * 189} 690l112 -80" stroke="#28485a" stroke-width="1"/>`;
 
   // primary side
   const taps = two ? [[1060, "v1", -1], [1350, "v2", 1]] : [[1350, "v1", 1]];
-  s += pipe(`M1852 60H${taps[0][0]}V292`, m.pipe, taps[0][1]);
-  if (two) s += pipe("M1350 60V292", m.pipe, "v2");
-  const [bx, out] = [980, 726];
-  s += pipe(`M${bx} 500V${out}H1852`, m.back, "primary", 18);
+  s += pipe(`M1852 60H${taps[0][0]}V292`, m.pipe) + (two ? pipe("M1350 60V292", m.pipe) : "");
+  s += `<ellipse cx="${bx}" cy="${floor}" rx="21" ry="9" fill="#8fa5ae" stroke="#2f4653" stroke-width="1.6"/><ellipse cx="${bx}" cy="${floor}" rx="13" ry="5" fill="#0b1c26"/>` + pipe(`M${bx} 500V${floor}`, m.back, 18);
+  const under = `M${bx} 706V${out}H`; // the trap is not crossed
+  const streams = [stream(`M${bx} 500V${floor}`, "primary"), stream(under + (steam ? `1206M1276 ${out}H1852` : "1852"), "primary")];
+  if (two) streams.push(stream("M1852 60H1350", "primary"), stream("M1350 60V292", "v2"), stream("M1350 60H1060V292", "v1"));
+  else streams.push(stream("M1852 60H1350V292", "v1"));
 
-  // water side
+  // water side: common header, one branch per pump, common header, tubes, building
   const drop = (k) => PUMP_X[k] - 62;
+  const supply = "M1548 400H1852";
   if (pumps.length) {
-    pumps.forEach((k, i) => {
-      const from = i ? `M${drop(pumps[0]) - 54} 210` : "M20 210";
-      s += pipe(`${from}H${drop(k) - 54}V560H${drop(k)}`, returnColor, pumps.length > 1 ? k : "water");
-    });
-    s += `<path class="stream" data-flow="water" d="M20 210H${drop(pumps[0]) - 54}"/>`;
-    [...pumps].reverse().forEach((k) => {
-      s += pipe(`M${PUMP_X[k]} 484V300H740V400H806`, returnColor, k);
-    });
-  } else s += pipe("M20 210H740V400H806", returnColor, null);
-  s += pipe("M1548 400H1852", supplyColor, pumps.length ? "water" : null);
+    const [first, last] = [pumps[0], pumps[pumps.length - 1]];
+    const tee = drop(first) - 54;
+    const join = PUMP_X[last];
+    const suction = (k) => `M${tee} 210${k === first ? "" : `H${drop(k) - 54}V282M${drop(k) - 54} 318`}V560H${drop(k)}`; // behind the header
+    const discharge = (k) => `M${PUMP_X[k]} 484V300${k === last ? "" : `H${join}`}`;
+    const [inlet, header] = [`M20 210H${tee}`, `M${join} 300H740V400H806`];
+    // whole runs first, so corners and tees are joined
+    for (const k of pumps) s += pipe(`M20 210H${drop(k) - 54}V560H${drop(k)}`, returnColor);
+    for (const k of [...pumps].reverse()) s += pipe(`M${PUMP_X[k]} 484V300H740V400H806`, returnColor);
+    for (const k of pumps) streams.push(stream(suction(k), k), stream(discharge(k), k));
+    // over the heads: the water that enters and leaves the tubes
+    for (const d of [inlet, header, "M806 400H1010", "M1348 400H1548", supply]) streams.push(stream(d, "water"));
+  } else s += pipe("M20 210H740V400H806", returnColor);
+  s += pipe(supply, supplyColor);
 
   s += exchanger(steam);
   for (const [x, , side] of taps) s += flangeH(x, 290, 56, 12) + controlValve(x, 162, side);
   s += flangeV(22, 210, 40, 10) + flangeV(1848, 400, 40, 10);
   s += flangeH(bx, 508, 44, 11) + flangeV(810, 400, 50, 12) + flangeV(1546, 400, 50, 12);
-  if (steam) s += block(1210, 710, 46, 32, 14, 9) + `<text x="1233" y="733" class="note" text-anchor="middle">T</text>`;
+  if (steam) s += block(1210, out - 16, 46, 32, 14, 9) + `<text x="1233" y="${out + 7}" class="note" text-anchor="middle">T</text>`;
   pumps.forEach((k) => {
     s += pumpUnit(k) + flangeH(PUMP_X[k], 410, 40, 8) + flangeH(PUMP_X[k], 366, 40, 8) +
       `<path d="M${PUMP_X[k] - 16} 406V370L${PUMP_X[k] + 16} 406V370Z" fill="url(#flange)" stroke="#2f4653" stroke-width="1.8"/>`;
   });
-  s += "</g>";
-  s += text(1846, 34, m.in, "end") + text(1846, 766, m.out, "end") + text(70, 184, "FROM BUILDING") + text(1846, 446, "TO BUILDING", "end");
-  s += text(1163, 566, "HEAT EXCHANGER", "middle");
+  s += streams.join("") + "</g>";
+  s += text(1846, 34, m.in, "end") + text(1846, 772, m.out, "end") + text(70, 184, "FROM BUILDING") + text(1846, 446, "TO BUILDING", "end");
+  s += text(1188, 566, "HEAT EXCHANGER", "middle");
   return s;
 }

@@ -10,7 +10,7 @@
  */
 // The parts carry this file's ?v=: a browser never mixes the drawings of two versions.
 const load = (name) => import(new URL(name + new URL(import.meta.url).search, import.meta.url).href);
-const [{ ART, LOUVER }, { DECKS, PREHEAT_AFTER_FILTER, RETURN_FAN, RETURN_TEE, SPILL_ACTUATOR }, { hxArt, hxBoxes }] = await Promise.all(
+const [{ ART, LOUVER }, { DECKS, PREHEAT_AFTER_FILTER, RETURN_FAN, RETURN_FAN_FRAME, RETURN_FAN_SECTION, RETURN_TEE, SPILL_ACTUATOR }, { hxArt, hxBoxes }] = await Promise.all(
   ["./ahu-isometric-art.js", "./ahu-layouts.js", "./hx-isometric.js"].map(load),
 );
 
@@ -691,7 +691,9 @@ class BmsAhuIsometricCard extends IsometricCard {
       copy.dataset.part = "return-fan";
       copy.setAttribute("transform", RETURN_FAN);
       for (const n of copy.querySelectorAll("[id]")) n.removeAttribute("id");
+      add(casing, RETURN_FAN_SECTION);
       casing.before(copy);
+      add(casing, RETURN_FAN_FRAME);
     }
     if (e.ea) {
       const elbow = [...svg.querySelectorAll("[data-part=elbow]")];
@@ -806,7 +808,7 @@ class BmsHxIsometricCard extends IsometricCard {
   }
 
   _more(labels) {
-    this._delta = svgEl("text", { x: 1163, y: 596, "text-anchor": "middle", class: "note" });
+    this._delta = svgEl("text", { x: 1188, y: 596, "text-anchor": "middle", class: "note" });
     labels.append(this._delta);
   }
 

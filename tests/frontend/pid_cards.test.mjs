@@ -134,3 +134,21 @@ test("exhaust air needs its damper and a proven fan", () => {
   assert.equal(model({ "s.ea": st(0), "b.rf": st("on") }, config).flow.ea, false);
   assert.equal(model({ "s.ea": st(35), "b.rf": st("off"), "b.proof": st("off") }, config).flow.ea, false);
 });
+
+test("heat exchanger: the water path is complete for any set of pumps", async () => {
+  const { hxArt } = await import("../../custom_components/bms_equipment_builder/frontend/hx-isometric.js");
+  for (const pumps of [["a"], ["b"], ["a", "b"]]) {
+    const entities = Object.fromEntries(pumps.map((k) => [k + "Proof", "b." + k]));
+    const art = hxArt({ medium: "steam", entities });
+    const all = [...art.matchAll(/<path class="stream" data-flow="(\w+)" d="([^"]+)"/g)].map((m) => [m[1], m[2], m.index]);
+    const water = all.filter(([flow]) => flow === "water").map(([, d]) => d);
+    for (const start of ["M20 210", "M806 400", "M1348 400", "M1548 400"])
+      assert.ok(water.some((d) => d.startsWith(start)), pumps + " " + start);
+    assert.ok(water.some((d) => d.endsWith("H740V400H806")), "header to the exchanger");
+    for (const k of pumps) assert.equal(all.filter(([flow]) => flow === k).length, 2, "suction and discharge of " + k);
+    // nothing is drawn over the pipes' streams
+    const pipes = all.filter(([, d]) => !d.startsWith("M1024"));
+    const last = art.lastIndexOf('stroke-linejoin="round"');
+    assert.ok(pipes.every(([, , at]) => at > last));
+  }
+});
