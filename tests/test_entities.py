@@ -38,6 +38,7 @@ async def setup(hass, hass_storage, items=None):
         }
     hass.config.components.update({"frontend", "panel_custom", "websocket_api", "http"})
     hass.http = MagicMock(async_register_static_paths=AsyncMock())
+    hass.data["frontend_extra_module_url"] = set()
     entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN, title="BMS Equipment Builder")
     entry.add_to_hass(hass)
     with (
@@ -46,6 +47,8 @@ async def setup(hass, hass_storage, items=None):
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+    # the drawing cards of generated dashboards load with the integration
+    assert any("/pid-cards.js?v=" in url for url in hass.data["frontend_extra_module_url"])
     return entry
 
 

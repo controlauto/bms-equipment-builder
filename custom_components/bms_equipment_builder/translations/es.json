@@ -30,7 +30,8 @@
           "locked_equipment": "Equipos bloqueados (IDs separados por coma)",
           "grafana_panel": "Panel de la app Grafana (por ejemplo a0d7b954_grafana)",
           "dashboard_style": "Estilo de los dashboards (auto usa button-card y card-mod si están instalados)",
-          "original_view_link": "Enlazar las páginas generadas con la vista existente"
+          "original_view_link": "Enlazar las páginas generadas con la vista existente",
+          "pid_views": "Dibujo del equipo (ambos añade un selector P&ID / Isometric)"
         },
         "data_description": {
           "stale_minutes": "Un punto analógico sin muestras nuevas durante este tiempo se reporta como desactualizado.",
@@ -43,7 +44,8 @@
           "oscillation_swing_pct": "Variación mínima entre puntos de giro que cuenta como inversión.",
           "hx_capacity_band_f": "Suministro esta cantidad bajo el setpoint con la válvula abierta al 100 % se reporta como sin alcanzar el setpoint.",
           "hx_overheat_band_f": "Suministro esta cantidad sobre el setpoint con la válvula abierta se reporta como sobrecalentamiento.",
-          "original_view_link": "Muestra un botón 'Original view' (y enlace) a la vista hecha a mano del equipo. Desactívalo cuando la página generada la reemplaza; el dibujo se sigue reutilizando."
+          "original_view_link": "Muestra un botón 'Original view' (y enlace) a la vista hecha a mano del equipo. Desactívalo cuando la página generada la reemplaza; el dibujo se sigue reutilizando.",
+          "pid_views": "El dibujo isométrico existe para las manejadoras de aire; los demás equipos muestran siempre su P&ID. Cada navegador recuerda el dibujo elegido; añade ?pid=isometric o ?pid=pid a la dirección para fijar uno en una pantalla de pared."
         }
       }
     }
@@ -78,6 +80,15 @@
     "binary_sensor": {
       "problem": {
         "name": "Problema"
+      }
+    }
+  },
+  "selector": {
+    "pid_views": {
+      "options": {
+        "both": "P&ID e isométrico",
+        "pid": "Solo P&ID",
+        "isometric": "Solo isométrico"
       }
     }
   }

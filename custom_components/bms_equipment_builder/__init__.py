@@ -1,4 +1,4 @@
-"""Admin-only equipment engineering panel for HA-BMS."""
+"""Admin-only equipment engineering panel for building automation systems."""
 
 from __future__ import annotations
 
@@ -44,6 +44,7 @@ from .wizard import monitoring_sheet, suggestions, template_sheet
 DOMAIN = "bms_equipment_builder"
 PANEL = "bms-equipment-builder"
 STATIC_URL = "/bms_equipment_builder_static"
+CARDS_URL = f"{STATIC_URL}/pid-cards.js?v={VERSION}"
 _LOGGER = logging.getLogger(__name__)
 MAX_EQUIPMENT = 500
 AUDIT_MAX = 200
@@ -440,6 +441,9 @@ async def async_setup_entry(hass, entry):
         module_url=f"{STATIC_URL}/builder.js?v={VERSION}",
         require_admin=True,
     )
+    # The drawing cards of generated dashboards; loaded by the frontend, no resource to add.
+    frontend.add_extra_js_url(hass, CARDS_URL)
+    data["cards"] = True
     data["active"] = True
     return True
 
@@ -454,6 +458,8 @@ async def async_unload_entry(hass, entry):
             data["coordinator"].async_shutdown_tracking()
     ir.async_delete_issue(hass, DOMAIN, ISSUE_QUARANTINE)
     frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
+    if data and data.pop("cards", False):
+        frontend.remove_extra_js_url(hass, CARDS_URL)
     return unloaded
 
 
@@ -982,6 +988,7 @@ def machine_page(hass, inv, record, template, drawing, source, style, system=Non
         grafana_panel=inv.options.get("grafana_panel") or None,
         style=style,
         system=system,
+        pid_views=inv.options.get("pid_views", "both"),
     )
 
 
@@ -1001,6 +1008,7 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         "config": config,
         "pid": _pid_summary(drawing, source, record, template),
         "overrides": override_summary(hass, inv, record, drawing),
+        "isometric": views.isometric_of(view),
     }
 
 

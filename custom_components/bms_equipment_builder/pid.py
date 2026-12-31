@@ -541,6 +541,8 @@ def _hx(s):
 def _ahu(s):
     heat = s.has("HTG_VALVE_CMD")
     cool = s.has("CLG_VALVE_CMD")
+    # A mapped temperature after the preheat coil says the coil sits in the outdoor air stream.
+    preheat = heat and "PREHEAT_TEMP" in s.bound
     s.add('<rect class="casingbox" x="250" y="210" width="760" height="200" rx="12"/>')
     s.pipe("M40 340 H1170", "air", (1150, 318, "r"), flow="supply_air")
     s.pipe("M1170 120 H330 V340", "air", (1150, 162, "l"), flow="return_air")
@@ -557,12 +559,30 @@ def _ahu(s):
     s.damper(330, 240, "", vertical=True, position=("RA_DAMPER",))
     if s.has("EA_DAMPER"):  # exhaust / spill air leaving the building
         s.damper(190, 120, "EA damper", position=("EA_DAMPER",))
-        s.box("EA_DAMPER", 212, 150, 96, "EA damper")
-    s.text(300, 244, "RA damper", "ctag", "end")
+        s.box("EA_DAMPER", *((350, 46) if preheat else (212, 150)), 96, "EA damper")
+    if not preheat:
+        s.text(300, 244, "RA damper", "ctag", "end")
     s.box("RA_DAMPER", 360, 216, 130, "RA damper")
-    s.inst(230, 450, "TT", "OAT", tag="OAT")
-    s.signal(230, 428, 230, 357, tag="OAT")
-    s.box("OAT", 200, 490, 140, "Outdoor air")
+    if preheat:
+        s.inst(60, 270, "TT", "OAT", tag="OAT")
+        s.signal(60, 292, 60, 323, tag="OAT")
+        s.box("OAT", 28, 194, 130, "Outdoor air")
+        s.pipe("M232 214 V308", "hot_water", flow="heat_water")
+        s.pipe("M248 366 H268 V432", "hot_water", flow="heat_water")
+        s.text(222, 226, "HWS", "lbl", "end")
+        s.text(276, 436, "HWR", "lbl")
+        s.coil(232, 340, "heat", "Preheat coil", position=("HTG_VALVE_CMD",))
+        s.valve(232, 252, vertical=True, name="", position=("HTG_VALVE_CMD",))
+        s.text(210, 257, "HV", "ctag", "end")
+        s.box("HTG_VALVE_CMD", 170, 158, 124, "Heating valve cmd")
+        s.flow_when("heat_water", opening=("HTG_VALVE_CMD",))
+        s.inst(340, 450, "TT", "PHT", tag="PREHEAT_TEMP")
+        s.signal(340, 428, 300, 357, tag="PREHEAT_TEMP")
+        s.box("PREHEAT_TEMP", 212, 490, 140, "After preheat")
+    else:
+        s.inst(230, 450, "TT", "OAT", tag="OAT")
+        s.signal(230, 428, 230, 357, tag="OAT")
+        s.box("OAT", 200, 490, 140, "Outdoor air")
     s.filter(440, 340)
     s.inst(440, 450, "PDT", "FLT", tag="FILTER_DP")
     s.box("FILTER_DP", 360, 490, 140, "Filter DP")
@@ -571,7 +591,16 @@ def _ahu(s):
     s.box("MAT", 504, 490, 140, "Mixed air")
     x = 580
     for present, kind, tag, name, short, medium, sup, ret in (
-        (heat, "heat", "HTG_VALVE_CMD", "Heating coil", "HV", "hot_water", "HWS", "HWR"),
+        (
+            heat and not preheat,
+            "heat",
+            "HTG_VALVE_CMD",
+            "Heating coil",
+            "HV",
+            "hot_water",
+            "HWS",
+            "HWR",
+        ),
         (cool, "cool", "CLG_VALVE_CMD", "Cooling coil", "CHV", "chilled_water", "CHWS", "CHWR"),
     ):
         if not present:

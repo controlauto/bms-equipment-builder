@@ -46,8 +46,19 @@ function reviewList(pidInfo, eid, accepted, h) {
 export function pidPreview(el, d, h) {
   if (!d?.pid) return "";
   return '<img class="pid-preview" alt="P&ID preview" src="' + h.esc(d.pid.preview) + '">' +
+    (d.isometric ? '<p class="sub"><strong>Isometric drawing</strong> · the page has a selector for both</p><div class="pid-preview" data-isometric></div>' : "") +
     '<p class="sub">Green: value placed on a verified symbol. Amber: the existing view links this symbol to several entities; tick it only if you confirm the association. Blue: generated drawing.</p>' +
     reviewList(d.pid, d.equipment_id, el.pidAccepted || [], h);
+}
+
+/** Put the live isometric card in the preview (the page is rendered as HTML text). */
+export function mountIsometric(root, d, hass) {
+  const slot = root.querySelector("[data-isometric]");
+  if (!slot || !d?.isometric || !customElements.get("bms-ahu-isometric-card")) return;
+  const card = document.createElement("bms-ahu-isometric-card");
+  card.setConfig(d.isometric);
+  card.hass = hass;
+  slot.replaceChildren(card);
 }
 
 export function systemModal(el, h) {

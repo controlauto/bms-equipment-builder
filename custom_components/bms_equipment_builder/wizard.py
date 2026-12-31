@@ -10,6 +10,12 @@ ALIASES = {
     "SAT": ("sat", "supply air temperature", "supply air temp", "discharge air temperature"),
     "RAT": ("rat", "return air temperature", "return air temp"),
     "MAT": ("mat", "mixed air temperature", "mixed air temp"),
+    "PREHEAT_TEMP": (
+        "preheat leaving air temperature",
+        "preheat temperature",
+        "post preheat temperature",
+        "after preheat temperature",
+    ),
     "OAT": (
         "oat",
         "outdoor air temperature",

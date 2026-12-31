@@ -397,6 +397,10 @@ def load_catalog():
         ] + _extras(family, key)
         if family == "air_handling_unit":
             points += [point("SAT_SP", "Supply air temperature target", "analog", "°F", "setpoint")]
+            if any(p["tag"] == "HTG_VALVE_CMD" for p in points):
+                points += [
+                    point("PREHEAT_TEMP", "Air temperature after preheat coil", "analog", "°F")
+                ]
             if any(p["tag"] == "OA_DAMPER" for p in points):
                 points += [
                     point("EA_DAMPER", "Exhaust / spill air damper feedback", "analog", "%"),

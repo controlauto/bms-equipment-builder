@@ -413,7 +413,10 @@ def _air_handler_rules(pts):
     fan_tag = "SF_PROOF" if pts.flag("SF_PROOF") is not None else "SF_CMD"
     if pts.flag(fan_tag) is not True or pts.steady(fan_tag) < 600:
         return []  # mixed air is only meaningful after 10 minutes of airflow
-    mat, oat, rat = pts.num("MAT"), pts.num("OAT"), pts.num("RAT")
+    mat, rat = pts.num("MAT"), pts.num("RAT")
+    # Downstream of a preheat coil the mixing box receives preheated outdoor air.
+    source = "PREHEAT_TEMP" if pts.num("PREHEAT_TEMP") is not None else "OAT"
+    oat, stream = pts.num(source), "OA" if source == "OAT" else "preheated OA"
     if None not in (mat, oat, rat):
         low, high = min(oat, rat) - 5, max(oat, rat) + 5
         if not low <= mat <= high:
@@ -422,9 +425,10 @@ def _air_handler_rules(pts):
                     "ahu_mixed_air_range",
                     "warning",
                     "Mixed air outside the outdoor/return range",
-                    f"MAT {mat:g} °F is outside {oat:g} °F (OA) … {rat:g} °F (RA) ±5 °F with the "
-                    "fan running. Check sensor location (stratification) and calibration.",
-                    ["MAT", "OAT", "RAT"],
+                    f"MAT {mat:g} °F is outside {oat:g} °F ({stream}) … {rat:g} °F (RA) "
+                    "±5 °F with the fan running. Check sensor location (stratification) and "
+                    "calibration.",
+                    ["MAT", source, "RAT"],
                 )
             )
     return found

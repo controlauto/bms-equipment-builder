@@ -23,7 +23,8 @@ jobs:
       - name: Install tools
         run: |
           python -m pip install --upgrade pip
-          pip install ruff pytest-homeassistant-custom-component
+          # Home Assistant of this test package needs habluetooth 7; newer majors break its fixtures.
+          pip install ruff pytest-homeassistant-custom-component "habluetooth<8"
       - name: Ruff
         run: |
           ruff check .
@@ -33,6 +34,9 @@ jobs:
           node --check custom_components/bms_equipment_builder/frontend/builder.js
           node --check custom_components/bms_equipment_builder/frontend/i18n.js
           node --check custom_components/bms_equipment_builder/frontend/systems.js
+          node --check custom_components/bms_equipment_builder/frontend/workbench.js
+          node --check custom_components/bms_equipment_builder/frontend/pid-cards.js
+          node --check custom_components/bms_equipment_builder/frontend/ahu-isometric-art.js
       - name: Panel tests
         run: node --test tests/frontend/*.test.mjs
       - name: JSON files

@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.22.0
+
+- **New workbench.** The panel is now one page with a permanent equipment tree, like BAS Wire
+  Sheet: grouped by family, with a filter, a status dot and the mapped points of each unit.
+  - Each equipment has sections: Overview, Points, Drawing, Live values, Checks, Dashboard &
+    files, Details. Overview says what is left to do and takes you to the next step.
+  - Points shows live value and state in one list, with filters. The entity picker searches by
+    name and shows each value before you choose it; sure matches connect together.
+  - *This equipment does not have it* takes a point out of the count from the panel.
+  - New equipment is a two-step guide that proposes the ID.
+  - Undo and redo, a Back button that returns to the previous place, quick find and shortcuts.
+  - Leaving an equipment with unsaved changes asks first, and they survive a visit to another
+    Home Assistant page in the same browser tab.
+  - Typing no longer loses focus or scroll position. Phones get a drawer and a point sheet.
+- **Two drawings for air handling units.** Generated pages offer the P&ID and a new isometric
+  cutaway behind a *P&ID / Isometric* selector. Only the drawing changes; the rest of the page
+  stays. Each browser remembers its choice per machine, and `?pid=isometric` or `?pid=pid` in
+  the address fixes one on a wall display. The option *Machine drawing* picks both, the P&ID
+  only or the isometric only. Existing dashboards change only when they are created again.
+- The isometric drawing fits a 1080p screen, lists its values under the drawing on phones, names
+  each active alarm, shows the machine's own status, marks in amber every output that is not in
+  Auto (the supply fan included), and shows when the economizer is active. Air and wheel move
+  only with the fan proof on. It is read only.
+- The drawing cards ship with the integration and load by themselves: no dashboard resource to
+  add and nothing downloaded from outside.
+- New point for units with heating: *Air temperature after preheat coil*. When it is mapped,
+  both drawings place the heating coil in the outdoor air stream, and the mixed air check
+  compares with the preheated air instead of the outdoor air. Mapping coverage of existing units
+  counts the new point; mark it n/a when the unit has no such sensor.
+- P&ID symbols with an output override now follow the output while it is not in Auto. The
+  drawing usually shows the program's command or loop output (fan enable, valve PID output),
+  which does not change when the output is forced in the controller, so a fan in Manual ON
+  never turned and a valve in Manual showed the Auto value. Generated rules now show the
+  output's real value (from its Auto/Manual sensor) while it is Manual / HAND / OFF; proof,
+  current, fault and alarm entities stay real feedback, so a pump or fan still turns only
+  with proof. A link may list its feedback entities (`feedback`) when names do not tell.
+
 ## 1.21.0
 
 - **Output overrides on the P&ID.** With BAS Wire Sheet 0.13.0 managing a controller's outputs,
