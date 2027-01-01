@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.1
+
+- **UPS temperature unit.** The UPS page shows the unit Home Assistant uses (°F on a US system).
+  Before, the page always wrote °C next to the value, which was wrong when Home Assistant converts
+  the reading to °F.
+
 ## 1.24.0
 
 - **New UPS from an ESP32 (SolaHD SDU500 over USB).** Add an ESP32-S3 to ESPHome by Wi-Fi or

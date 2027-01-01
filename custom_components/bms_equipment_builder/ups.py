@@ -378,7 +378,7 @@ def _has_control(card):
     return re.search(r"@@(?:number|select|button)\.", json.dumps(card)) is not None
 
 
-def page_view(record, objects, writable, page):
+def page_view(record, objects, writable, page, temp_unit="°F"):
     """The UPS page with this unit's entities, or None when the unit lacks some of them."""
     cards = json.loads(page)
     if not writable:
@@ -405,6 +405,7 @@ def page_view(record, objects, writable, page):
     text = text.replace("@MAP@", quoted(table))
     text = text.replace("@NAME@", quoted(name)).replace("@TITLE@", quoted(name))
     text = text.replace("@LOAD@", quoted(load))
+    text = text.replace("@TEMP_UNIT@", quoted(temp_unit))
     text = text.replace("@PLACE@", quoted(place + " · " if place else ""))
     text = TOKEN.sub(lambda m: objects[m.group(1)], text)
     return {
@@ -436,7 +437,8 @@ async def dashboard_view(hass, record, writable):
     if record["template_id"] != TEMPLATE_ID or not await page_ready(hass):
         return None
     page = await hass.async_add_executor_job(load_page)
-    return page_view(record, record_objects(hass, record), writable, page)
+    unit = hass.config.units.temperature_unit
+    return page_view(record, record_objects(hass, record), writable, page, unit)
 
 
 # ---- panel commands --------------------------------------------------------------------------
