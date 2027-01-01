@@ -1769,7 +1769,7 @@
        }
       }
      },
-     "extra_styles": "\n.upssvg { font-family: Roboto, \"Segoe UI\", sans-serif; }\n.upssvg text { font-variant-numeric: tabular-nums; }\n.bg { fill: #0d151d; }\n.title { fill: #e8eef4; font-size: 20px; font-weight: 700; }\n.sub { fill: #7d8fa1; font-size: 13px; }\n.cab { fill: url(#g_cab); stroke: #2c3e50; stroke-width: 2; stroke-dasharray: 10 6; }\n.cabt { fill: #8494a5; font-size: 13px; font-weight: 700; letter-spacing: .04em; }\n.ltag { fill: #e8eef4; font-size: 15px; font-weight: 700; }\n.lstat { fill: #7d8fa1; font-size: 13px; font-weight: 600; }\n.bt { fill: #e8eef4; font-size: 13px; font-weight: 700; text-anchor: middle; }\n.bs { fill: #7d8fa1; font-size: 11.5px; font-weight: 600; text-anchor: middle; }\n\n/* ---- power lines ---- */\n.pw .base { fill: none; stroke: #263646; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 1s; }\n.pw .flow { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 3 13; opacity: 0; }\n.pw.on .flow { opacity: 1; animation: upsflow 1.1s linear infinite; }\n.pw.ac.on .base { stroke: #0ea5e9; } .pw.ac .flow { stroke: #bae6fd; }\n.pw.dc.on .base { stroke: #ea580c; } .pw.dc .flow { stroke: #fed7aa; }\n.pw.dc.on .flow { animation-duration: .6s; filter: drop-shadow(0 0 4px #fb923c); }\n.pw.out.on .base { stroke: #10b981; } .pw.out .flow { stroke: #a7f3d0; }\n.pw.chg.on .base { stroke: #a78bfa; } .pw.chg .flow { stroke: #ede9fe; }\n.pw.chg.on.float .flow { animation-duration: 3.2s; opacity: .6; }\n.ld0 .pw.on .flow { animation-duration: 2.4s; } .ld1 .pw.on .flow { animation-duration: 1.4s; }\n.ld2 .pw.on .flow { animation-duration: .9s; }  .ld3 .pw.on .flow { animation-duration: .5s; }\n@keyframes upsflow { to { stroke-dashoffset: -16; } }\n\n/* ---- source, breakers, transformer, relay ---- */\n.src circle { fill: #0f1a24; stroke: #4b5d70; stroke-width: 2.5; }\n.src path { fill: none; stroke: #4b5d70; stroke-width: 2.5; stroke-linecap: round; }\n.src.on circle { stroke: #38bdf8; filter: drop-shadow(0 0 6px #38bdf855); } .src.on path { stroke: #7dd3fc; }\n.term { fill: #0d151d; stroke: #cbd5e1; stroke-width: 2; }\n.brk .blade, .relay .blade, .relay .pivline { stroke: #cbd5e1; stroke-width: 3.5; stroke-linecap: round; transition: transform .5s; }\n.brk .blade { transform-box: view-box; }\n.brk.open .blade { transform: rotate(-32deg); stroke: #f87171; }\n.brk .arc { fill: none; stroke: #7d8fa1; stroke-width: 1.5; }\n.xfmr circle { fill: none; stroke: #9fb0c0; stroke-width: 2.5; }\n.node { fill: #cbd5e1; }\n.relay .blade { transform-box: view-box; transform-origin: 620px 230px; }\n.relay.batt .blade { transform: none; stroke: #fb923c; }\n.relay.util .blade { stroke: #7dd3fc; }\n.blk rect { fill: #111c26; stroke: #3a4d60; stroke-width: 1.8; transition: stroke .6s; }\n.blk.act rect { stroke: #a78bfa; } .blk.act.dc rect { stroke: #fb923c; filter: drop-shadow(0 0 5px #fb923c66); }\n\n/* ---- battery ---- */\n.bshell { fill: #0b141b; stroke: #8aa2b3; stroke-width: 2.5; }\n.bterm { fill: #8aa2b3; }\n.bfill { fill: #10b981; transform-box: fill-box; transform-origin: left center; transition: transform 1.2s, fill .6s; opacity: .85; }\n.bfill.warn { fill: #f59e0b; } .bfill.crit { fill: #ef4444; animation: upsblink 1s steps(2) infinite; }\n.soc0 { transform: scaleX(0.02); } .soc1 { transform: scaleX(.1); } .soc2 { transform: scaleX(.2); } .soc3 { transform: scaleX(.3); }\n.soc4 { transform: scaleX(.4); } .soc5 { transform: scaleX(.5); } .soc6 { transform: scaleX(.6); } .soc7 { transform: scaleX(.7); }\n.soc8 { transform: scaleX(.8); } .soc9 { transform: scaleX(.9); } .soc10 { transform: scaleX(1); }\n.soc { fill: #f8fafc; font-size: 22px; font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #0b141b; stroke-width: 3px; }\n.batt.dis .bshell { stroke: #fb923c; animation: upspulse 1.6s ease-in-out infinite; }\n.batt.eol .bshell { stroke: #fbbf24; } .batt.bad .bshell { stroke: #f87171; animation: upsblink 1s steps(2) infinite; }\n\n/* ---- loads ---- */\n.rack { fill: #142230; stroke: #4b5d70; stroke-width: 2; }\n.load .u { fill: #0b141b; stroke: #2a3b4d; }\n.load .led { fill: #334155; }\n.load.on .rack { stroke: #10b981; }\n.load.on .led { fill: #34d399; animation: upsled 1.3s steps(2) infinite; }\n.load.on .led:nth-of-type(2n) { animation-delay: .4s; }\n@keyframes upsled { 50% { fill: #065f46; } }\n\n/* ---- values / status ---- */\n.vbox > rect:first-child { fill: #0b131b; stroke: #243445; }\n.vlbl { fill: #7d8fa1; font-size: 12px; }\n.vval { fill: #e8eef4; font-size: 19px; font-weight: 700; }\n.vsub { fill: #a5b4c3; font-size: 12px; font-weight: 600; }\n.status rect { fill: #0b131b; stroke: #243445; stroke-width: 1.5; }\n.stxt { fill: #e8eef4; font-size: 15px; font-weight: 700; letter-spacing: .03em; }\n.status .sled { fill: #64748b; }\n.status.ok .sled { fill: #34d399; animation: upspulse 2s ease-in-out infinite; } .status.ok rect { stroke: #34d39966; }\n.status.warn .sled { fill: #fb923c; animation: upsblink 1s steps(2) infinite; } .status.warn rect { stroke: #fb923c; }\n.status.bad .sled { fill: #f87171; animation: upsblink .8s steps(2) infinite; } .status.bad rect { stroke: #f87171; }\n.banner { display: none; }\n.banner.on { display: inline; animation: upsblink 1.2s steps(2) infinite; }\n.banner rect { fill: #7f1d1d; stroke: #f87171; stroke-width: 2; }\n.banner text { fill: #fee2e2; font-size: 17px; font-weight: 800; text-anchor: middle; letter-spacing: .05em; }\n@keyframes upsblink { 50% { opacity: .3; } }\n@keyframes upspulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }\n.legend text { fill: #8494a5; font-size: 12px; font-weight: 600; }\n.lg-ac { stroke: #0ea5e9; stroke-width: 6; stroke-linecap: round; } .lg-dc { stroke: #ea580c; stroke-width: 6; stroke-linecap: round; }\n.lg-out { stroke: #10b981; stroke-width: 6; stroke-linecap: round; } .lg-chg { stroke: #a78bfa; stroke-width: 6; stroke-linecap: round; }\n .upssvg {cursor:default;}\n#container > div > button-card { position:absolute !important; top:0; left:0; width:100% !important; height:100% !important; max-width:none !important; }\ndiv[style*=\"grid-area\"] > button-card { position:absolute !important; top:0; left:0; width:100% !important; height:100% !important; max-width:none !important; }\n.upssvg text { pointer-events:none; }\n\n.bs { text-anchor: middle; }\n",
+     "extra_styles": "\n.upssvg { font-family: Roboto, \"Segoe UI\", sans-serif; }\n.upssvg text { font-variant-numeric: tabular-nums; }\n.bg { fill: #0d151d; }\n.title { fill: #e8eef4; font-size: 20px; font-weight: 700; }\n.sub { fill: #7d8fa1; font-size: 13px; }\n.cab { fill: url(#g_cab); stroke: #2c3e50; stroke-width: 2; stroke-dasharray: 10 6; }\n.cabt { fill: #8494a5; font-size: 13px; font-weight: 700; letter-spacing: .04em; }\n.ltag { fill: #e8eef4; font-size: 15px; font-weight: 700; }\n.lstat { fill: #7d8fa1; font-size: 13px; font-weight: 600; }\n.bt { fill: #e8eef4; font-size: 13px; font-weight: 700; text-anchor: middle; }\n.bs { fill: #7d8fa1; font-size: 11.5px; font-weight: 600; text-anchor: middle; }\n\n/* ---- power lines ---- */\n.pw .base { fill: none; stroke: #263646; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 1s; }\n.pw .flow { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 3 13; opacity: 0; }\n.pw.on .flow { opacity: 1; animation: upsflow 1.1s steps(8) infinite; }\n.pw.ac.on .base { stroke: #0ea5e9; } .pw.ac .flow { stroke: #bae6fd; }\n.pw.dc.on .base { stroke: #ea580c; } .pw.dc .flow { stroke: #fed7aa; }\n.pw.dc.on .flow { animation-duration: .6s; filter: drop-shadow(0 0 4px #fb923c); }\n.pw.out.on .base { stroke: #10b981; } .pw.out .flow { stroke: #a7f3d0; }\n.pw.chg.on .base { stroke: #a78bfa; } .pw.chg .flow { stroke: #ede9fe; }\n.pw.chg.on.float .flow { animation-duration: 3.2s; opacity: .6; }\n.ld0 .pw.on .flow { animation-duration: 2.4s; } .ld1 .pw.on .flow { animation-duration: 1.4s; }\n.ld2 .pw.on .flow { animation-duration: .9s; }  .ld3 .pw.on .flow { animation-duration: .5s; }\n@keyframes upsflow { to { stroke-dashoffset: -16; } }\n\n/* ---- source, breakers, transformer, relay ---- */\n.src circle { fill: #0f1a24; stroke: #4b5d70; stroke-width: 2.5; }\n.src path { fill: none; stroke: #4b5d70; stroke-width: 2.5; stroke-linecap: round; }\n.src.on circle { stroke: #38bdf8; filter: drop-shadow(0 0 6px #38bdf855); } .src.on path { stroke: #7dd3fc; }\n.term { fill: #0d151d; stroke: #cbd5e1; stroke-width: 2; }\n.brk .blade, .relay .blade, .relay .pivline { stroke: #cbd5e1; stroke-width: 3.5; stroke-linecap: round; transition: transform .5s; }\n.brk .blade { transform-box: view-box; }\n.brk.open .blade { transform: rotate(-32deg); stroke: #f87171; }\n.brk .arc { fill: none; stroke: #7d8fa1; stroke-width: 1.5; }\n.xfmr circle { fill: none; stroke: #9fb0c0; stroke-width: 2.5; }\n.node { fill: #cbd5e1; }\n.relay .blade { transform-box: view-box; transform-origin: 620px 230px; }\n.relay.batt .blade { transform: none; stroke: #fb923c; }\n.relay.util .blade { stroke: #7dd3fc; }\n.blk rect { fill: #111c26; stroke: #3a4d60; stroke-width: 1.8; transition: stroke .6s; }\n.blk.act rect { stroke: #a78bfa; } .blk.act.dc rect { stroke: #fb923c; filter: drop-shadow(0 0 5px #fb923c66); }\n\n/* ---- battery ---- */\n.bshell { fill: #0b141b; stroke: #8aa2b3; stroke-width: 2.5; }\n.bterm { fill: #8aa2b3; }\n.bfill { fill: #10b981; transform-box: fill-box; transform-origin: left center; transition: transform 1.2s, fill .6s; opacity: .85; }\n.bfill.warn { fill: #f59e0b; } .bfill.crit { fill: #ef4444; animation: upsblink 1s steps(2) infinite; }\n.soc0 { transform: scaleX(0.02); } .soc1 { transform: scaleX(.1); } .soc2 { transform: scaleX(.2); } .soc3 { transform: scaleX(.3); }\n.soc4 { transform: scaleX(.4); } .soc5 { transform: scaleX(.5); } .soc6 { transform: scaleX(.6); } .soc7 { transform: scaleX(.7); }\n.soc8 { transform: scaleX(.8); } .soc9 { transform: scaleX(.9); } .soc10 { transform: scaleX(1); }\n.soc { fill: #f8fafc; font-size: 22px; font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #0b141b; stroke-width: 3px; }\n.batt.dis .bshell { stroke: #fb923c; animation: upspulse 1.6s steps(4) infinite; }\n.batt.eol .bshell { stroke: #fbbf24; } .batt.bad .bshell { stroke: #f87171; animation: upsblink 1s steps(2) infinite; }\n\n/* ---- loads ---- */\n.rack { fill: #142230; stroke: #4b5d70; stroke-width: 2; }\n.load .u { fill: #0b141b; stroke: #2a3b4d; }\n.load .led { fill: #334155; }\n.load.on .rack { stroke: #10b981; }\n.load.on .led { fill: #34d399; animation: upsled 1.3s steps(2) infinite; }\n.load.on .led:nth-of-type(2n) { animation-delay: .4s; }\n@keyframes upsled { 50% { fill: #065f46; } }\n\n/* ---- values / status ---- */\n.vbox > rect:first-child { fill: #0b131b; stroke: #243445; }\n.vlbl { fill: #7d8fa1; font-size: 12px; }\n.vval { fill: #e8eef4; font-size: 19px; font-weight: 700; }\n.vsub { fill: #a5b4c3; font-size: 12px; font-weight: 600; }\n.status rect { fill: #0b131b; stroke: #243445; stroke-width: 1.5; }\n.stxt { fill: #e8eef4; font-size: 15px; font-weight: 700; letter-spacing: .03em; }\n.status .sled { fill: #64748b; }\n.status.ok .sled { fill: #34d399; animation: upspulse 2s steps(4) infinite; } .status.ok rect { stroke: #34d39966; }\n.status.warn .sled { fill: #fb923c; animation: upsblink 1s steps(2) infinite; } .status.warn rect { stroke: #fb923c; }\n.status.bad .sled { fill: #f87171; animation: upsblink .8s steps(2) infinite; } .status.bad rect { stroke: #f87171; }\n.banner { display: none; }\n.banner.on { display: inline; animation: upsblink 1.2s steps(2) infinite; }\n.banner rect { fill: #7f1d1d; stroke: #f87171; stroke-width: 2; }\n.banner text { fill: #fee2e2; font-size: 17px; font-weight: 800; text-anchor: middle; letter-spacing: .05em; }\n@keyframes upsblink { 50% { opacity: .3; } }\n@keyframes upspulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }\n.legend text { fill: #8494a5; font-size: 12px; font-weight: 600; }\n.lg-ac { stroke: #0ea5e9; stroke-width: 6; stroke-linecap: round; } .lg-dc { stroke: #ea580c; stroke-width: 6; stroke-linecap: round; }\n.lg-out { stroke: #10b981; stroke-width: 6; stroke-linecap: round; } .lg-chg { stroke: #a78bfa; stroke-width: 6; stroke-linecap: round; }\n .upssvg {cursor:default;}\n#container > div > button-card { position:absolute !important; top:0; left:0; width:100% !important; height:100% !important; max-width:none !important; }\ndiv[style*=\"grid-area\"] > button-card { position:absolute !important; top:0; left:0; width:100% !important; height:100% !important; max-width:none !important; }\n.upssvg text { pointer-events:none; }\n\n.bs { text-anchor: middle; }\n",
      "update_timer": "15s"
     }
    ]
@@ -1797,7 +1797,7 @@
      "tap_action": {
       "action": "none"
      },
-     "triggers_update": "all",
+     "triggers_update": "own",
      "custom_fields": {
       "p": "[[[\n\n  const E=@MAP@; const S=e=>states[e]?.state; const A=e=>states[e]?.attributes||{};\n  const ent=k=>['sensor.','number.','select.'].map(d=>E[d+k]).find(e=>states[e]);\n  const n=k=>{const e=ent(k); const v=parseFloat(e?S(e):NaN); return Number.isNaN(v)?null:v;};\n  const txt=k=>{const e=ent(k); if(!e) return '—'; return e.startsWith('select.')?S(e):(A(e).bacnet_state_text||S(e));};\n  const B=k=>S(E['binary_sensor.'+k])==='on';\n  const f=(v,d=1)=>v===null?'—':v.toFixed(d);\n  const G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\n  const row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\n  const head=(t,i)=>`<div class=\"ph\"><span>${t}</span></div>`;\n  const cap=s=>String(s||'—').replace(/^./,c=>c.toUpperCase());\n\n  const K=k=>['on','off'].includes(S(E['binary_sensor.'+k]));\n  const onBat=B('onbattery'), alarm=B('alarm');\n  const st=txt('ups_state'), polls=n('consecutive_failed_polls');\n  const t=S(E['sensor.last_successful_poll']); const age=t?Math.round((Date.now()-new Date(t))/1000):null;\n  const bad=B('badbattery')||B('batterylifeexceeded')||B('selftestfailed')||B('batterydisconnected');\n  const eol=B('batterynearendoflife')||B('batterymeasurelifenearend')||B('weakbattery');\n  const flags=@FLAGS@.filter(e=>S(e)==='on'&&A(e).bacnet_object_type==='Binary Value'&&(A(e).bacnet_instance??0)>=70);\n  return `<div class=\"pn\">${head('Status','mdi:ups')}\n   ${row('UPS state', cap(st).replace(' green',' · green mode'), !K('alarm')?M:onBat?O:(alarm?R:G))}\n   ${row('Power source', !K('onbattery')?'—':onBat?'Battery':'Utility', !K('onbattery')?M:onBat?O:G)}\n   ${row('Last battery transfer', cap(txt('last_battery_transfer')))}\n   ${row('Battery health', !K('badbattery')?'—':bad?'Replace battery':(eol?'Near end of life':'Good'), !K('badbattery')?M:bad?R:(eol?Y:G))}\n   ${row('Active fault flags', !K('alarm')?'—':flags.length?flags.length+' active':'None', !K('alarm')?M:flags.length?R:G)}\n   ${row('BACnet', polls===0?('OK · '+(age===null?'—':age+' s ago')):'Poll failing ('+(polls??'—')+')', polls===0?G:R)}\n  </div>`;\n\n]]]"
      },
@@ -1847,7 +1847,8 @@
        ]
       }
      },
-     "extra_styles": ".pn{text-align:left;padding:16px 18px 14px;color:#e8eef4;font-variant-numeric:tabular-nums}.ph{display:block;justify-content:flex-start;align-items:center;gap:8px;text-align:left;width:100%;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8494a5;margin-bottom:10px}.ph ha-icon{--mdc-icon-size:18px;color:#38bdf8;flex:none;width:18px;height:18px;display:inline-flex}.r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid #1a2531;font-size:13px}.r:first-of-type{border-top:none}.r span{color:#8494a5}.r b{font-weight:700;text-align:right}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chip{border:1px solid;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}"
+     "extra_styles": ".pn{text-align:left;padding:16px 18px 14px;color:#e8eef4;font-variant-numeric:tabular-nums}.ph{display:block;justify-content:flex-start;align-items:center;gap:8px;text-align:left;width:100%;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8494a5;margin-bottom:10px}.ph ha-icon{--mdc-icon-size:18px;color:#38bdf8;flex:none;width:18px;height:18px;display:inline-flex}.r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid #1a2531;font-size:13px}.r:first-of-type{border-top:none}.r span{color:#8494a5}.r b{font-weight:700;text-align:right}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chip{border:1px solid;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}",
+     "update_timer": "10s"
     },
     {
      "type": "custom:button-card",
@@ -1857,7 +1858,7 @@
      "tap_action": {
       "action": "none"
      },
-     "triggers_update": "all",
+     "triggers_update": "own",
      "custom_fields": {
       "p": "[[[\n\n  const E=@MAP@; const S=e=>states[e]?.state; const A=e=>states[e]?.attributes||{};\n  const ent=k=>['sensor.','number.','select.'].map(d=>E[d+k]).find(e=>states[e]);\n  const n=k=>{const e=ent(k); const v=parseFloat(e?S(e):NaN); return Number.isNaN(v)?null:v;};\n  const txt=k=>{const e=ent(k); if(!e) return '—'; return e.startsWith('select.')?S(e):(A(e).bacnet_state_text||S(e));};\n  const B=k=>S(E['binary_sensor.'+k])==='on';\n  const f=(v,d=1)=>v===null?'—':v.toFixed(d);\n  const G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\n  const row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\n  const head=(t,i)=>`<div class=\"ph\"><span>${t}</span></div>`;\n  const cap=s=>String(s||'—').replace(/^./,c=>c.toUpperCase());\n\n  const rated=n('ups_real_power_rating'), va=n('output_va_phase_1'), w=n('output_watts_phase_1');\n  const lc=va===null?M:va>=90?R:va>=70?Y:G;\n  const inBad=B('maininputbad')||B('lowinputvoltage')||B('highinputvoltage');\n  return `<div class=\"pn\">${head('Power','mdi:sine-wave')}\n   ${row('Input', f(n('utility_voltage_1'))+' V · '+f(n('utility_input_frequency'))+' Hz', inBad?R:null)}\n   ${row('Output', f(n('output_voltage_1'))+' V · '+f(n('output_frequency'))+' Hz')}\n   ${row('Output current', f(n('output_load_current_1'),1)+' A')}\n   ${row('Load', f(va,1)+' % VA · '+f(w,1)+' % W', lc)}\n   ${row('Approx. power', w===null||rated===null?'—':Math.round(w*rated/100)+' W of '+rated+' W')}\n   ${row('Transfer window', f(n('output_lower_limit'),0)+'–'+f(n('output_upper_limit'),0)+' V · '+txt('sensitivity'))}\n   ${row('Energy delivered', n('output_energy_usage')===null?'—':Math.round(n('output_energy_usage')).toLocaleString('en-US')+' kWh')}\n  </div>`;\n\n]]]"
      },
@@ -1917,7 +1918,7 @@
      "tap_action": {
       "action": "none"
      },
-     "triggers_update": "all",
+     "triggers_update": "own",
      "custom_fields": {
       "p": "[[[\n\n  const E=@MAP@; const S=e=>states[e]?.state; const A=e=>states[e]?.attributes||{};\n  const ent=k=>['sensor.','number.','select.'].map(d=>E[d+k]).find(e=>states[e]);\n  const n=k=>{const e=ent(k); const v=parseFloat(e?S(e):NaN); return Number.isNaN(v)?null:v;};\n  const txt=k=>{const e=ent(k); if(!e) return '—'; return e.startsWith('select.')?S(e):(A(e).bacnet_state_text||S(e));};\n  const B=k=>S(E['binary_sensor.'+k])==='on';\n  const f=(v,d=1)=>v===null?'—':v.toFixed(d);\n  const G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\n  const row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\n  const head=(t,i)=>`<div class=\"ph\"><span>${t}</span></div>`;\n  const cap=s=>String(s||'—').replace(/^./,c=>c.toUpperCase());\n\n  const soc=n('battery_state_of_charge'), rt=n('runtime_remaining'), bt=n('battery_temperature');\n  const rtTxt=rt===null?'—':(Math.floor(rt/3600)+' h '+String(Math.floor((rt%3600)/60)).padStart(2,'0')+' min');\n  const on=k=>S(E['binary_sensor.'+k])==='on';\n  const K=k=>['on','off'].includes(S(E['binary_sensor.'+k]));\n  const sw=k=>!K(k)?['—',M]:on(k)?['ON',G]:['OFF',R];\n  return `<div class=\"pn\">${head('Battery & outlets','mdi:car-battery')}\n   ${row('State of charge', f(soc,0)+' %', soc===null?M:soc<25?R:soc<60?Y:G)}\n   ${row('Runtime remaining', rtTxt, rt!==null&&rt<600?R:null)}\n   ${row('Battery', f(n('positive_battery_voltage'),1)+' V · '+f(bt,1)+' @TEMP_UNIT@', bt!==null&&bt>=104?R:null)}\n   ${row('Main outlets', ...sw('outlet_group_main_state'))}\n   ${row('Switched group 1', ...sw('outlet_group_switched_1_state'))}\n   ${row('Self-test', cap(txt('self_test_schedule')).replace('every 14 since test','every 14 days'))}\n   ${row('Audible alarm', cap(txt('audible_alarm')))}\n  </div>`;\n\n]]]"
      },
@@ -1989,7 +1990,7 @@
      "tap_action": {
       "action": "none"
      },
-     "triggers_update": "all",
+     "triggers_update": "own",
      "custom_fields": {
       "p": "[[[\n\n  const E=@MAP@; const S=e=>states[e]?.state; const A=e=>states[e]?.attributes||{};\n  const ent=k=>['sensor.','number.','select.'].map(d=>E[d+k]).find(e=>states[e]);\n  const n=k=>{const e=ent(k); const v=parseFloat(e?S(e):NaN); return Number.isNaN(v)?null:v;};\n  const txt=k=>{const e=ent(k); if(!e) return '—'; return e.startsWith('select.')?S(e):(A(e).bacnet_state_text||S(e));};\n  const B=k=>S(E['binary_sensor.'+k])==='on';\n  const f=(v,d=1)=>v===null?'—':v.toFixed(d);\n  const G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\n  const row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\n  const head=(t,i)=>`<div class=\"ph\"><span>${t}</span></div>`;\n  const cap=s=>String(s||'—').replace(/^./,c=>c.toUpperCase());\n\n  const flags=@FLAGS@.filter(e=>A(e).bacnet_object_type==='Binary Value'&&(A(e).bacnet_instance??0)>=70&&['on','off'].includes(S(e)));\n  const N=A(E['binary_sensor.alarm']).friendly_name?.replace(/\\s*alarm$/i,'')||'';\n  const on=flags.filter(e=>S(e)==='on');\n  const chips=on.map(e=>`<span class=\"chip\" style=\"color:${R};border-color:${R}88;background:${R}14\">${(A(e).friendly_name||e).replace(N,'').trim()}</span>`).join('');\n  return `<div class=\"pn\">${head('Active alarms','mdi:alert-octagon')}\n   ${on.length?`<div class=\"chips\">${chips}</div>`:!flags.length?`<div class=\"chips\"><span class=\"chip\" style=\"color:${Y};border-color:${Y}88;background:${Y}14\">No live alarm data</span></div>`:`<div class=\"chips\"><span class=\"chip\" style=\"color:${G};border-color:${G}88;background:${G}14\">All clear — ${flags.length} UPS fault flags monitored</span></div>`}\n  </div>`;\n\n]]]"
      },
@@ -3261,315 +3262,373 @@
    ]
   },
   {
-   "type": "custom:layout-card",
-   "layout_type": "custom:grid-layout",
-   "layout": {
-    "grid-template-columns": "repeat(2, minmax(0, 1fr))",
-    "grid-gap": "0 2px",
-    "margin": "-4px 0 -8px",
-    "padding": "0",
-    "mediaquery": {
-     "(max-width: 800px)": {
-      "grid-template-columns": "minmax(0, 1fr)"
-     }
-    }
-   },
+   "type": "custom:bms-pid-switch-card",
+   "machine": "ups-charts",
+   "labels": [
+    "Hide charts",
+    "Show charts"
+   ],
    "cards": [
     {
-     "type": "custom:apexcharts-card",
-     "graph_span": "24h",
-     "header": {
-      "show": true,
-      "title": "Input / output voltage",
-      "show_states": true,
-      "colorize_states": true
+     "type": "custom:button-card",
+     "name": "Charts load only when you select Show charts",
+     "show_icon": false,
+     "show_state": false,
+     "tap_action": {
+      "action": "none"
      },
-     "apex_config": {
-      "chart": {
-       "height": 230,
-       "background": "transparent"
-      },
-      "legend": {
-       "show": false
-      },
-      "grid": {
-       "borderColor": "#1d2a37"
-      },
-      "tooltip": {
-       "theme": "dark",
-       "x": {
-        "format": "MM/dd HH:mm"
-       }
-      }
+     "hold_action": {
+      "action": "none"
      },
-     "yaxis": [
-      {
-       "decimals": 0,
-       "apex_config": {
-        "title": {
-         "text": "V"
-        },
-        "tickAmount": 4
-       }
-      }
-     ],
-     "series": [
-      {
-       "entity": "@@sensor.utility_voltage_1@@",
-       "name": "Input",
-       "color": "#38bdf8",
-       "stroke_width": 2,
-       "group_by": {
-        "func": "avg",
-        "duration": "5min"
-       }
-      },
-      {
-       "entity": "@@sensor.output_voltage_1@@",
-       "name": "Output",
-       "color": "#34d399",
-       "stroke_width": 2,
-       "group_by": {
-        "func": "avg",
-        "duration": "5min"
-       }
-      }
-     ],
-     "card_mod": {
-      "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
-     }
-    },
-    {
-     "type": "custom:apexcharts-card",
-     "graph_span": "24h",
-     "header": {
-      "show": true,
-      "title": "Load",
-      "show_states": true,
-      "colorize_states": true
-     },
-     "apex_config": {
-      "chart": {
-       "height": 230,
-       "background": "transparent"
-      },
-      "legend": {
-       "show": false
-      },
-      "grid": {
-       "borderColor": "#1d2a37"
-      },
-      "tooltip": {
-       "theme": "dark",
-       "x": {
-        "format": "MM/dd HH:mm"
-       }
-      }
-     },
-     "yaxis": [
-      {
-       "id": "pct",
-       "min": 0,
-       "decimals": 1,
-       "apex_config": {
-        "title": {
-         "text": "%"
-        },
-        "tickAmount": 4
-       }
-      },
-      {
-       "id": "amps",
-       "opposite": true,
-       "min": 0,
-       "decimals": 1,
-       "apex_config": {
-        "title": {
-         "text": "A"
-        },
-        "tickAmount": 4
-       }
-      }
-     ],
-     "series": [
-      {
-       "entity": "@@sensor.output_va_phase_1@@",
-       "name": "Load VA",
-       "yaxis_id": "pct",
-       "type": "area",
-       "opacity": 0.2,
-       "color": "#fbbf24",
-       "stroke_width": 2,
-       "group_by": {
-        "func": "avg",
-        "duration": "5min"
-       }
-      },
-      {
-       "entity": "@@sensor.output_watts_phase_1@@",
-       "name": "Load W",
-       "yaxis_id": "pct",
-       "color": "#fb923c",
-       "stroke_width": 2,
-       "group_by": {
-        "func": "avg",
-        "duration": "5min"
-       }
-      },
-      {
-       "entity": "@@sensor.output_load_current_1@@",
-       "name": "Current",
-       "yaxis_id": "amps",
-       "color": "#a78bfa",
-       "stroke_width": 1.5,
-       "group_by": {
-        "func": "avg",
-        "duration": "5min"
-       }
-      }
-     ],
-     "card_mod": {
-      "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
-     }
-    },
-    {
-     "type": "custom:apexcharts-card",
-     "graph_span": "24h",
-     "header": {
-      "show": true,
-      "title": "Battery",
-      "show_states": true,
-      "colorize_states": true
-     },
-     "apex_config": {
-      "chart": {
-       "height": 230,
-       "background": "transparent"
-      },
-      "legend": {
-       "show": false
-      },
-      "grid": {
-       "borderColor": "#1d2a37"
-      },
-      "tooltip": {
-       "theme": "dark",
-       "x": {
-        "format": "MM/dd HH:mm"
-       }
-      }
-     },
-     "yaxis": [
-      {
-       "id": "soc",
-       "min": 0,
-       "max": 100,
-       "decimals": 0,
-       "apex_config": {
-        "title": {
-         "text": "SOC %"
-        },
-        "tickAmount": 4
-       }
-      },
-      {
-       "id": "temp",
-       "opposite": true,
-       "decimals": 0,
-       "apex_config": {
-        "title": {
-         "text": "@TEMP_UNIT@"
-        },
-        "tickAmount": 4
-       }
-      }
-     ],
-     "series": [
-      {
-       "entity": "@@sensor.battery_state_of_charge@@",
-       "name": "State of charge",
-       "yaxis_id": "soc",
-       "color": "#34d399",
-       "stroke_width": 2.5,
-       "group_by": {
-        "func": "avg",
-        "duration": "5min"
-       }
-      },
-      {
-       "entity": "@@sensor.battery_temperature@@",
-       "name": "Battery temp",
-       "yaxis_id": "temp",
-       "color": "#fb923c",
-       "stroke_width": 2,
-       "group_by": {
-        "func": "avg",
-        "duration": "10min"
-       }
-      }
-     ],
-     "card_mod": {
-      "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
-     }
-    },
-    {
-     "type": "custom:apexcharts-card",
-     "graph_span": "24h",
-     "header": {
-      "show": true,
-      "title": "Runtime remaining (UPS reports up to 24 h)",
-      "show_states": true,
-      "colorize_states": true
-     },
-     "apex_config": {
-      "chart": {
-       "height": 230,
-       "background": "transparent"
-      },
-      "legend": {
-       "show": false
-      },
-      "grid": {
-       "borderColor": "#1d2a37"
-      },
-      "tooltip": {
-       "theme": "dark",
-       "x": {
-        "format": "MM/dd HH:mm"
-       }
-      }
-     },
-     "yaxis": [
-      {
-       "min": 0,
-       "decimals": 1,
-       "apex_config": {
-        "title": {
-         "text": "hours"
-        },
-        "tickAmount": 4
-       }
-      }
-     ],
-     "series": [
-      {
-       "entity": "@@sensor.runtime_remaining@@",
-       "name": "Runtime",
-       "unit": "h",
-       "float_precision": 1,
-       "color": "#38bdf8",
-       "stroke_width": 2,
-       "curve": "stepline",
-       "group_by": {
-        "func": "min",
-        "duration": "10min"
+     "styles": {
+      "card": [
+       {
+        "background": "#0d151d"
        },
-       "transform": "return x / 3600;"
-      }
-     ],
-     "card_mod": {
-      "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+       {
+        "border": "1px solid #1d2a37"
+       },
+       {
+        "border-radius": "14px"
+       },
+       {
+        "box-shadow": "none"
+       },
+       {
+        "padding": "12px 16px"
+       },
+       {
+        "margin": "0 2px"
+       },
+       {
+        "width": "auto"
+       }
+      ],
+      "name": [
+       {
+        "color": "#8494a5"
+       },
+       {
+        "font-size": "13px"
+       },
+       {
+        "justify-self": "start"
+       }
+      ]
      }
+    },
+    {
+     "type": "custom:layout-card",
+     "layout_type": "custom:grid-layout",
+     "layout": {
+      "grid-template-columns": "repeat(2, minmax(0, 1fr))",
+      "grid-gap": "0 2px",
+      "margin": "-4px 0 -8px",
+      "padding": "0",
+      "mediaquery": {
+       "(max-width: 800px)": {
+        "grid-template-columns": "minmax(0, 1fr)"
+       }
+      }
+     },
+     "cards": [
+      {
+       "type": "custom:apexcharts-card",
+       "graph_span": "24h",
+       "header": {
+        "show": true,
+        "title": "Input / output voltage",
+        "show_states": true,
+        "colorize_states": true
+       },
+       "apex_config": {
+        "chart": {
+         "height": 230,
+         "background": "transparent"
+        },
+        "legend": {
+         "show": false
+        },
+        "grid": {
+         "borderColor": "#1d2a37"
+        },
+        "tooltip": {
+         "theme": "dark",
+         "x": {
+          "format": "MM/dd HH:mm"
+         }
+        }
+       },
+       "yaxis": [
+        {
+         "decimals": 0,
+         "apex_config": {
+          "title": {
+           "text": "V"
+          },
+          "tickAmount": 4
+         }
+        }
+       ],
+       "series": [
+        {
+         "entity": "@@sensor.utility_voltage_1@@",
+         "name": "Input",
+         "color": "#38bdf8",
+         "stroke_width": 2,
+         "group_by": {
+          "func": "avg",
+          "duration": "5min"
+         }
+        },
+        {
+         "entity": "@@sensor.output_voltage_1@@",
+         "name": "Output",
+         "color": "#34d399",
+         "stroke_width": 2,
+         "group_by": {
+          "func": "avg",
+          "duration": "5min"
+         }
+        }
+       ],
+       "card_mod": {
+        "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+       }
+      },
+      {
+       "type": "custom:apexcharts-card",
+       "graph_span": "24h",
+       "header": {
+        "show": true,
+        "title": "Load",
+        "show_states": true,
+        "colorize_states": true
+       },
+       "apex_config": {
+        "chart": {
+         "height": 230,
+         "background": "transparent"
+        },
+        "legend": {
+         "show": false
+        },
+        "grid": {
+         "borderColor": "#1d2a37"
+        },
+        "tooltip": {
+         "theme": "dark",
+         "x": {
+          "format": "MM/dd HH:mm"
+         }
+        }
+       },
+       "yaxis": [
+        {
+         "id": "pct",
+         "min": 0,
+         "decimals": 1,
+         "apex_config": {
+          "title": {
+           "text": "%"
+          },
+          "tickAmount": 4
+         }
+        },
+        {
+         "id": "amps",
+         "opposite": true,
+         "min": 0,
+         "decimals": 1,
+         "apex_config": {
+          "title": {
+           "text": "A"
+          },
+          "tickAmount": 4
+         }
+        }
+       ],
+       "series": [
+        {
+         "entity": "@@sensor.output_va_phase_1@@",
+         "name": "Load VA",
+         "yaxis_id": "pct",
+         "type": "area",
+         "opacity": 0.2,
+         "color": "#fbbf24",
+         "stroke_width": 2,
+         "group_by": {
+          "func": "avg",
+          "duration": "5min"
+         }
+        },
+        {
+         "entity": "@@sensor.output_watts_phase_1@@",
+         "name": "Load W",
+         "yaxis_id": "pct",
+         "color": "#fb923c",
+         "stroke_width": 2,
+         "group_by": {
+          "func": "avg",
+          "duration": "5min"
+         }
+        },
+        {
+         "entity": "@@sensor.output_load_current_1@@",
+         "name": "Current",
+         "yaxis_id": "amps",
+         "color": "#a78bfa",
+         "stroke_width": 1.5,
+         "group_by": {
+          "func": "avg",
+          "duration": "5min"
+         }
+        }
+       ],
+       "card_mod": {
+        "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+       }
+      },
+      {
+       "type": "custom:apexcharts-card",
+       "graph_span": "24h",
+       "header": {
+        "show": true,
+        "title": "Battery",
+        "show_states": true,
+        "colorize_states": true
+       },
+       "apex_config": {
+        "chart": {
+         "height": 230,
+         "background": "transparent"
+        },
+        "legend": {
+         "show": false
+        },
+        "grid": {
+         "borderColor": "#1d2a37"
+        },
+        "tooltip": {
+         "theme": "dark",
+         "x": {
+          "format": "MM/dd HH:mm"
+         }
+        }
+       },
+       "yaxis": [
+        {
+         "id": "soc",
+         "min": 0,
+         "max": 100,
+         "decimals": 0,
+         "apex_config": {
+          "title": {
+           "text": "SOC %"
+          },
+          "tickAmount": 4
+         }
+        },
+        {
+         "id": "temp",
+         "opposite": true,
+         "decimals": 0,
+         "apex_config": {
+          "title": {
+           "text": "@TEMP_UNIT@"
+          },
+          "tickAmount": 4
+         }
+        }
+       ],
+       "series": [
+        {
+         "entity": "@@sensor.battery_state_of_charge@@",
+         "name": "State of charge",
+         "yaxis_id": "soc",
+         "color": "#34d399",
+         "stroke_width": 2.5,
+         "group_by": {
+          "func": "avg",
+          "duration": "5min"
+         }
+        },
+        {
+         "entity": "@@sensor.battery_temperature@@",
+         "name": "Battery temp",
+         "yaxis_id": "temp",
+         "color": "#fb923c",
+         "stroke_width": 2,
+         "group_by": {
+          "func": "avg",
+          "duration": "10min"
+         }
+        }
+       ],
+       "card_mod": {
+        "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+       }
+      },
+      {
+       "type": "custom:apexcharts-card",
+       "graph_span": "24h",
+       "header": {
+        "show": true,
+        "title": "Runtime remaining (UPS reports up to 24 h)",
+        "show_states": true,
+        "colorize_states": true
+       },
+       "apex_config": {
+        "chart": {
+         "height": 230,
+         "background": "transparent"
+        },
+        "legend": {
+         "show": false
+        },
+        "grid": {
+         "borderColor": "#1d2a37"
+        },
+        "tooltip": {
+         "theme": "dark",
+         "x": {
+          "format": "MM/dd HH:mm"
+         }
+        }
+       },
+       "yaxis": [
+        {
+         "min": 0,
+         "decimals": 1,
+         "apex_config": {
+          "title": {
+           "text": "hours"
+          },
+          "tickAmount": 4
+         }
+        }
+       ],
+       "series": [
+        {
+         "entity": "@@sensor.runtime_remaining@@",
+         "name": "Runtime",
+         "unit": "h",
+         "float_precision": 1,
+         "color": "#38bdf8",
+         "stroke_width": 2,
+         "curve": "stepline",
+         "group_by": {
+          "func": "min",
+          "duration": "10min"
+         },
+         "transform": "return x / 3600;"
+        }
+       ],
+       "card_mod": {
+        "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+       }
+      }
+     ]
     }
    ]
   },
@@ -3777,7 +3836,8 @@
        }
       ]
      },
-     "triggers_update": "all"
+     "triggers_update": "own",
+     "update_timer": "10s"
     },
     {
      "type": "custom:button-card",
