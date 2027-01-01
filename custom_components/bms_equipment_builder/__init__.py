@@ -920,7 +920,8 @@ def equipment_sections(hass, record, template):
     """Live info and dashboard sections of one equipment's curated monitor entities.
 
     The equipment's own buttons (for example an alarm reset) are added when their entity ID
-    shares the prefix most of its entities share; nothing else is discovered.
+    shares the prefix most of its entities share; nothing else is discovered. A button that
+    belongs to another device is left out: two units of the same model share a prefix.
     """
     from . import extras, isometric
 
@@ -929,8 +930,19 @@ def equipment_sections(hass, record, template):
     listed = {m.get("entity_id") for m in monitor}
     prefix = extras.entity_prefix(sorted(bound | {e for e in listed if e}))
     if prefix:
+        registry = er.async_get(hass)
+
+        def device(eid):
+            entry = registry.async_get(eid)
+            return entry.device_id if entry else None
+
+        own = {device(e) for e in bound | listed if e} | {None}
         for state in hass.states.async_all(("button", "input_button")):
-            if state.object_id.startswith(prefix) and state.entity_id not in listed:
+            if (
+                state.object_id.startswith(prefix)
+                and state.entity_id not in listed
+                and device(state.entity_id) in own
+            ):
                 monitor.append(
                     {"entity_id": state.entity_id, "label": state.name, "category": "action"}
                 )
@@ -1010,7 +1022,7 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
     writable = bool(inv.options.get("settings_views")) and record["id"] not in locked_equipment(
         inv.options
     )
-    unit = await ups.dashboard_view(hass, record, writable)
+    unit, ups_page = await ups.dashboard_view(hass, record, writable)
     view = unit or machine_page(hass, inv, record, template, drawing, source, style)
     config = {"views": [view]}  # one page per machine
     return {
@@ -1020,7 +1032,7 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         "pid": _pid_summary(drawing, source, record, template),
         "overrides": override_summary(hass, inv, record, drawing),
         "isometric": views.isometric_of(view),
-        "ups_page": None if unit is None else {"settings": writable},
+        "ups_page": ups_page,
     }
 
 

@@ -301,6 +301,16 @@ VARIANTS = [
         "for 30 seconds, apply, and verify the value read back.",
         (),
     ),
+    (
+        "ups_apc_smt",
+        "UPS · APC Smart-UPS (BACnet)",
+        "ups",
+        ["alarm", "range_check", "activity_monitor"],
+        "The UPS feeds the protected load from the utility and transfers to battery by itself. "
+        "Its network card publishes it over BACnet. Settings that Home Assistant can write go "
+        "directly to the UPS, one value at a time.",
+        (),
+    ),
 ]
 
 DIAGRAMS = {
@@ -358,6 +368,29 @@ def point(tag, label, data_type, unit, role="feedback"):
 
 
 def _extras(family, variant):
+    if variant == "ups_apc_smt":
+        return [
+            point("INPUT_V", "Input voltage", "analog", "V"),
+            point("INPUT_HZ", "Input frequency", "analog", "Hz"),
+            point("OUTPUT_V", "Output voltage", "analog", "V"),
+            point("OUTPUT_HZ", "Output frequency", "analog", "Hz"),
+            point("OUTPUT_A", "Output current", "analog", "A"),
+            point("LOAD_W_PCT", "Output load (W)", "analog", "%"),
+            point("LOAD_VA_PCT", "Output load (VA)", "analog", "%"),
+            point("BATT_CHARGE", "Battery charge", "analog", "%"),
+            point("BATT_V", "Battery voltage", "analog", "V"),
+            point("BATT_TEMP", "Battery temperature", "analog", "°F"),
+            point("RUNTIME_LEFT", "Runtime remaining", "analog", "s"),
+            point("COMM_LOSS", "UPS communication lost", "binary", None, "status"),
+            point("ON_BATTERY", "On battery", "binary", None, "status"),
+            point("LOW_BATTERY", "Low battery", "binary", None, "status"),
+            point("BATT_REPLACE", "Battery replacement required", "binary", None, "status"),
+            point("BATT_DISCONNECTED", "Battery disconnected", "binary", None, "status"),
+            point("CHARGER_FAULT", "Battery charger fault", "binary", None, "status"),
+            point("OVERLOAD", "Overload", "binary", None, "status"),
+            point("SELF_TEST_FAILED", "Self-test failed", "binary", None, "status"),
+            point("UPS_ALARM", "UPS alarm", "binary", None, "status"),
+        ]
     if family == "ups":
         return [
             point("INPUT_V", "Input voltage", "analog", "V"),
@@ -450,7 +483,7 @@ def load_catalog():
                 "Compare input and output voltage with a meter",
                 "Confirm which load is fed from this UPS",
                 "Prove the on battery and utility restored indications",
-                "Confirm USB communication recovers after the cable is reconnected",
+                "Confirm communication recovers after the cable is reconnected",
                 "Check the battery age and the replacement date",
             ]
         elif not tests:

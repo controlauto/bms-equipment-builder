@@ -7,6 +7,22 @@ import re
 from .model import SHARED_TAGS, clean_record, template_by_id
 
 ALIASES = {
+    # Names an APC network card gives its BACnet objects.
+    "INPUT_V": ("utility voltage 1",),
+    "INPUT_HZ": ("utility input frequency",),
+    "OUTPUT_V": ("output voltage 1",),
+    "OUTPUT_A": ("output load current 1",),
+    "LOAD_W_PCT": ("output watts phase 1",),
+    "LOAD_VA_PCT": ("output va phase 1",),
+    "BATT_CHARGE": ("battery state of charge",),
+    "BATT_V": ("positive battery voltage",),
+    "COMM_LOSS": ("lostupscomm",),
+    "ON_BATTERY": ("onbattery",),
+    "LOW_BATTERY": ("lowbattery",),
+    "BATT_REPLACE": ("badbattery",),
+    "BATT_DISCONNECTED": ("batterydisconnected",),
+    "CHARGER_FAULT": ("batterychargerinoperable",),
+    "SELF_TEST_FAILED": ("selftestfailed",),
     "SAT": ("sat", "supply air temperature", "supply air temp", "discharge air temperature"),
     "RAT": ("rat", "return air temperature", "return air temp"),
     "MAT": ("mat", "mixed air temperature", "mixed air temp"),

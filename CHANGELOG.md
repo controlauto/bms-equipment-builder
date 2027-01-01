@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.25.0
+
+- **New template: UPS · APC Smart-UPS (BACnet).** A UPS with an APC network card gets its own
+  operator page: live power diagram, measurements, battery and outlets, trends, settings and
+  events. Before, it had to use the general alarm template, whose page is made for pumps and fans.
+- **Settings follow what Home Assistant can write.** A UPS without writable entities shows the same
+  rows read-only. UPS on/off, outlet switching and battery test are not on the page.
+- **Missing data is shown as missing.** The page shows a dash, never "OFF" or "Good", when the UPS
+  has no data.
+- **Buttons of another unit are left out.** Two machines of the same model with similar entity
+  names no longer get each other's buttons on their pages.
+
 ## 1.24.2
 
 - Restoring archived equipment or re-creating deleted equipment from revision history
