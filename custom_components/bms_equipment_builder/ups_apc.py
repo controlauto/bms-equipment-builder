@@ -42,6 +42,7 @@ POINTS = {
 }
 CONTROL_DOMAINS = ("number", "select", "switch")
 VALUE_DOMAINS = ("sensor", "binary_sensor")
+ENTITY = re.compile(r"\b(?:sensor|binary_sensor|number|select|switch)\.[a-z0-9_]+")
 
 
 def objects_of(hass, record):
@@ -113,6 +114,19 @@ def _settings(cards, objects, writable, text_row):
     return out, controls
 
 
+def _refresh(node, ids):
+    """Cards marked "own" are drawn again only when an entity they show changes, not on every
+    change in Home Assistant."""
+    if isinstance(node, list):
+        return [_refresh(x, ids) for x in node]
+    if not isinstance(node, dict):
+        return node
+    node = {k: _refresh(v, ids) for k, v in node.items()}
+    if node.get("triggers_update") == "own":
+        node["triggers_update"] = sorted(ids & set(ENTITY.findall(json.dumps(node))))
+    return node
+
+
 def page_view(record, objects, writable, page, temp_unit="°F"):
     """(view, has controls) of the UPS, or None when it lacks objects the page needs."""
     from .ups import TOKEN, _plain
@@ -163,6 +177,8 @@ def page_view(record, objects, writable, page, temp_unit="°F"):
         "type": "panel",
         "icon": "mdi:power-plug-battery",
         "background": "#0a1017",
-        "cards": [{"type": "vertical-stack", "cards": json.loads(text)}],
+        "cards": [
+            {"type": "vertical-stack", "cards": _refresh(json.loads(text), set(objects.values()))}
+        ],
     }
     return view, controls

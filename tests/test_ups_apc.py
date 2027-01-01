@@ -103,6 +103,46 @@ def test_no_outlet_or_power_command_on_the_page():
     )
 
 
+def nodes(node):
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from nodes(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from nodes(value)
+
+
+def test_cards_follow_only_their_own_ups():
+    objects = unit(True)
+    view, _ = ups_apc.page_view(RECORD, objects, True, PAGE)
+    triggers = [n["triggers_update"] for n in nodes(view) if "triggers_update" in n]
+    assert triggers and all(isinstance(t, list) and t for t in triggers)
+    assert {e for t in triggers for e in t} <= set(objects.values())
+    assert any("binary_sensor.lab_ups_upstempcritical" in t for t in triggers)
+
+
+def test_data_age_keeps_counting_without_new_data():
+    """A card that shows an age has a timer: the age grows when the UPS stops answering."""
+    view, _ = ups_apc.page_view(RECORD, unit(True), True, PAGE)
+    aged = [
+        n
+        for n in nodes(view)
+        if n.get("type") == "custom:button-card"
+        and "Date.now" in json.dumps({k: v for k, v in n.items() if k != "cards"})
+    ]
+    assert aged and all(n.get("update_timer") for n in aged)
+
+
+def test_charts_are_loaded_on_request_and_start_hidden():
+    view, _ = ups_apc.page_view(RECORD, unit(True), True, PAGE)
+    (switch,) = [n for n in nodes(view) if n.get("type") == "custom:bms-pid-switch-card"]
+    first, charts = switch["cards"]
+    assert "apexcharts" not in json.dumps(first) and "keys" not in switch
+    total = json.dumps(view).count('"custom:apexcharts-card"')
+    assert total == json.dumps(charts).count('"custom:apexcharts-card"') == 4
+
+
 def test_no_page_when_an_object_is_missing():
     objects = {k: v for k, v in unit(True).items() if k != "sensor.utility_voltage_1"}
     assert ups_apc.page_view(RECORD, objects, True, PAGE) is None

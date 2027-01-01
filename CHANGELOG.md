@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.26.0
+
+- **Lighter APC Smart-UPS page.** The trend charts load only when **Show charts** is selected, so
+  the page opens sooner on tablets and phones.
+- The power flow animation moves in steps, and the status cards are drawn again only when their own
+  UPS changes instead of on every change in Home Assistant. The time since the last reading keeps
+  counting when the UPS stops answering.
+- Pages created before keep their cards until they are generated again.
+- **Isometric dual deck unit:** the hot and cold deck coils and their headers are drawn inside their
+  ducts. They were drawn over the duct roof, with pipes hanging below.
+
 ## 1.25.1
 
 - **Isometric air handler: the return fan is inside the return duct.** It was drawn in a deeper box
