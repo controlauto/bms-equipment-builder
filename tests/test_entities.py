@@ -105,15 +105,49 @@ async def test_new_and_archived_equipment_follow_inventory(hass, hass_storage):
     inventory = hass.data[DOMAIN]["inventory"]
     registry = dr.async_get(hass)
 
-    await inventory.save(HX, 0)
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
-    await hass.async_block_till_done()
-    assert registry.async_get_devices(identifiers={(DOMAIN, "hx_9")})
+    def assert_entities():
+        [device] = registry.async_get_devices(identifiers={(DOMAIN, "hx_9")})
+        entities = er.async_entries_for_device(er.async_get(hass), device.id)
+        assert {e.translation_key for e in entities} == {
+            "health",
+            "mapping_coverage",
+            "safety_coverage",
+            "findings",
+            "problem",
+        }
+        assert len(entities) == 5
+        assert all(hass.states.get(e.entity_id) is not None for e in entities)
+        return [e.entity_id for e in entities]
+
+    async def refresh(seconds):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+        await hass.async_block_till_done()
+
+    saved = await inventory.save(HX, 0)
+    inventory.remember(saved, "test")
+    await refresh(10)
+    entity_ids = assert_entities()
 
     await inventory.save({**HX, "archived": True}, 1)
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=20))
-    await hass.async_block_till_done()
+    await refresh(20)
     assert not registry.async_get_devices(identifiers={(DOMAIN, "hx_9")})
+    assert all(hass.states.get(eid) is None for eid in entity_ids)
+
+    await inventory.save(inventory.snapshot("hx_9", 1), 2)
+    await refresh(30)
+    assert_entities()
+
+    await inventory.save({**HX, "archived": True}, 3)
+    await refresh(40)
+    await inventory.delete("hx_9", 4)
+    await refresh(50)
+    assert not registry.async_get_devices(identifiers={(DOMAIN, "hx_9")})
+
+    # This is the same snapshot/save path used by the restore_revision websocket
+    # handler when a deleted record no longer exists (expected_revision=0).
+    await inventory.save(inventory.snapshot("hx_9", 1), 0)
+    await refresh(60)
+    assert_entities()
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 

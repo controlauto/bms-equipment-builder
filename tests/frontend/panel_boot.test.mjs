@@ -217,3 +217,46 @@ test("load states and failures are translated to Spanish", async () => {
     "Paso fallido: inventario de equipos. Store unavailable",
   );
 });
+
+
+test("equipment creation dialog discloses operable controls only when enabled", () => {
+  const el = new Panel();
+  const preview = { title: "HX-1", url_path: "bms-eq-hx-1" };
+  el.dashboardPreview = { ...preview, overrides: { enabled: false } };
+  assert.match(el.dialog(), /Monitoring only. No operable controls/);
+  assert.doesNotMatch(el.dialog(), /Operable controls are enabled/);
+  el.dashboardPreview = { ...preview, overrides: { enabled: true } };
+  assert.match(el.dialog(), /Operable controls are enabled/);
+  assert.match(el.dialog(), /setpoints and alarm reset actions/);
+  assert.doesNotMatch(el.dialog(), /No operable controls/);
+});
+
+test("system creation dialog discloses operable controls only when enabled", async () => {
+  const { newSystem } = await import("../../custom_components/bms_equipment_builder/frontend/systems.js");
+  const el = new Panel();
+  el.items = [{ id: "hx_1", name: "HX-1" }, { id: "hx_2", name: "HX-2" }];
+  el.sys = { ...newSystem(["hx_1", "hx_2"]), creating: true };
+  const preview = { url_path: "bms-sys-plant", composition: [], overview: "", pid: {} };
+  el.sys.preview = { ...preview, operable: false };
+  assert.match(el.dialog(), /Monitoring only. No operable controls/);
+  el.sys.preview = { ...preview, operable: true };
+  assert.match(el.dialog(), /Operable controls are enabled/);
+  assert.doesNotMatch(el.dialog(), /No operable controls/);
+});
+
+
+test("system dashboard requires confirmation again if permissions change", async () => {
+  const { newSystem, systemAction } = await import("../../custom_components/bms_equipment_builder/frontend/systems.js");
+  const calls = [];
+  const el = {
+    sys: { ...newSystem(["hx_1", "hx_2"]), creating: true, preview: { operable: false } },
+    call: async kind => { calls.push(kind); return { operable: true }; },
+    act: async fn => { await fn(); },
+    message: msg => calls.push(msg),
+    _hass: { callWS: async () => { throw new Error("Dashboard creation must not start"); } }
+  };
+  await systemAction(el, "sys-create-confirm");
+  assert.equal(el.sys.creating, true);
+  assert.equal(el.sys.preview.operable, true);
+  assert.deepEqual(calls, ["system_preview", "Control permissions changed. Review the refreshed preview before confirming."]);
+});

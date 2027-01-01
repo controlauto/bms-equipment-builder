@@ -250,6 +250,14 @@ async def test_ws_preview_save_and_equipment_dashboard(
     assert [c["id"] for c in result["composition"]] == ["hx_1", "hx_2", "ahu_1"]
     assert result["overview"].startswith("data:image/svg+xml;base64,")
     assert set(result["pid"]) == {"hx_1", "hx_2", "ahu_1"}
+    assert result["operable"] is False
+    inv.options = {"settings_views": True, "locked_equipment": "hx_1 hx_2"}
+    reply = await call("system_preview", system=system())
+    assert reply["success"] and reply["result"]["operable"] is True
+    inv.options = {"settings_views": True, "locked_equipment": "hx_1 hx_2 ahu_1"}
+    reply = await call("system_preview", system=system())
+    assert reply["success"] and reply["result"]["operable"] is False
+    inv.options = {}
     reply = await call("system_preview", system=system(connections=[{**LINK, "confirmed": False}]))
     assert not reply["success"]
     reply = await call("system_save", system=system(connections=[LINK]), expected_revision=0)

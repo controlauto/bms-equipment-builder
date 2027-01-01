@@ -22,9 +22,9 @@ Designed for HVAC professionals, controls engineers, system integrators and adva
 
 Use **BMS Equipment Builder** for equipment modeling, visualization and diagnostics, and [**BAS Wire Sheet**](https://github.com/controlauto/bas-wiresheet) for visual logic, simulation and TEMCO controller engineering. BAS Wire Sheet is optional; the Builder works independently.
 
-**Get started:** see [Installation](#installation) and [Quick start](#quick-start). Available as a HACS custom repository.
+**Get started:** see [Installation](#installation) and [Quick start](#quick-start). Install through Marketplace (HACS); use the custom-repository fallback until the catalog entry is available.
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.24.1.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.24.2.
 
 > **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records (and, when you press *Add code* for a new UPS, that device's ESPHome file, after a preview and a backup; it never compiles or installs firmware). Independent safeties stay in your field devices and controllers. The only exception is opt-in: with *Operable controls in generated dashboards* on, generated pages place Home Assistant controls and BAS Wire Sheet output overrides, and the write is always made and checked by Home Assistant or BAS Wire Sheet, never by the Builder.
 
@@ -41,7 +41,8 @@ Turn the Home Assistant entities of a building automation system into engineered
 
 ## Installation
 
-1. In Home Assistant, open **Marketplace** (HACS) → ⋮ → *Custom repositories*, add `https://github.com/controlauto/bms-equipment-builder` as an **Integration**, and download it.
+1. In Home Assistant, open **Marketplace** (HACS), search for **BMS Equipment Builder**, and download the integration.
+   - If the repository has not appeared in the default catalog yet, open ⋮ → *Custom repositories*, add `https://github.com/controlauto/bms-equipment-builder` as an **Integration**, and download it.
 2. Restart Home Assistant.
 3. **Settings → Devices & services → Add integration → BMS Equipment Builder.**
 4. Open **BMS Equipment Builder** in the sidebar (administrators only).

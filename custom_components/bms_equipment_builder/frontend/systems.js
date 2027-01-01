@@ -1,5 +1,5 @@
 // System views and P&ID review for the BMS Equipment Builder panel.
-// Monitoring only: the panel creates new dashboards (never overwrites) after explicit
+// The panel creates new dashboards (never overwrites) after explicit
 // confirmation, and a connection between equipment exists only when the administrator
 // confirmed it.
 
@@ -61,6 +61,12 @@ export function mountIsometric(root, d, hass) {
   slot.replaceChildren(card);
 }
 
+export function controlNotice(operable, h) {
+  return operable
+    ? '<div class="info warn">' + h.esc("Operable controls are enabled. Where mapped and permitted, this dashboard may include controls, setpoints and alarm reset actions. Protected points and locked equipment remain read-only.") + '</div>'
+    : '<p class="sub">' + h.esc("Monitoring only. No operable controls.") + '</p>';
+}
+
 export function systemModal(el, h) {
   const s = el.sys;
   if (!s) return "";
@@ -74,7 +80,7 @@ export function systemModal(el, h) {
   const p = s.preview;
   const addForm = p ? '<div class="sys-add"><select data-sys-field="from"><option value="">From outlet…</option>' + outs.map(o => opt(o, s.from)).join("") + '</select><select data-sys-field="to"' + (fromPort ? "" : " disabled") + '><option value="">To inlet (same medium)…</option>' + insOk.map(o => opt(o, s.to)).join("") + '</select><label class="confirm"><input type="checkbox" data-sys-field="confirm"' + (s.confirm ? " checked" : "") + '> I confirm this connection exists. It is not inferred from names, location or selection.</label>' + h.button("Add connection", "sys-conn-add", "light", "", !(s.from && s.to && s.confirm)) + '</div>' : '<p class="sub">Preview first to choose ports.</p>';
   const comp = p ? '<h4>Composition</h4><ul class="list-clean">' + p.composition.map(c => '<li><strong>' + h.esc(c.name) + '</strong> · ' + h.esc(c.template) + ' · ' + c.mapped + '/' + c.points + ' points mapped</li>').join("") + '</ul><img class="pid-preview" alt="System overview" src="' + h.esc(p.overview) + '">' + s.members.map(m => '<details><summary>' + h.esc(nameOf(el, m)) + ' · P&ID</summary><img class="pid-preview" alt="P&ID preview" src="' + h.esc(p.pid[m]?.preview || "") + '">' + reviewList(p.pid[m], m, s.accepted[m], h) + '</details>').join("") : "";
-  const confirmCreate = s.creating && p ? '<div class="info warn">Create the new dashboard <span class="mono">/' + h.esc(p.url_path) + '</span> with an overview tab and ' + s.members.length + ' equipment tabs? Monitoring only. Existing dashboards are never overwritten.</div><div class="actions">' + h.button("Cancel", "sys-create-cancel", "light") + h.button("Create dashboard", "sys-create-confirm", "primary", "", el.busy) + '</div>' : "";
+  const confirmCreate = s.creating && p ? '<div class="info warn">Create the new dashboard <span class="mono">/' + h.esc(p.url_path) + '</span> with an overview tab and ' + s.members.length + ' equipment tabs? Existing dashboards are never overwritten.</div>' + controlNotice(p.operable, h) + '<div class="actions">' + h.button("Cancel", "sys-create-cancel", "light") + h.button("Create dashboard", "sys-create-confirm", "primary", "", el.busy) + '</div>' : "";
   return '<div class="modal-cover"><div class="modal wide"><h3>System view</h3><p class="sub">Monitoring dashboard with an overview and one tab per equipment. Equipment stays grouped until you confirm how it is connected.</p>' +
     '<div class="grid two">' + h.field("System ID", '<input data-sys-field="id" value="' + h.esc(s.id) + '" placeholder="e.g. heating_plant"' + (s.revision ? " disabled" : "") + '>') + h.field("System name", '<input data-sys-field="name" value="' + h.esc(s.name) + '" placeholder="e.g. Heating plant">') + '</div>' +
     '<h4>Equipment order</h4><ol class="list-clean">' + members + '</ol>' +
@@ -126,7 +132,7 @@ export async function systemAction(el, a, id) {
   if (a === "sys-save") { await el.act(async () => { const saved = await el.call("system_save", {system: payload(s), expected_revision: s.revision}); s.revision = saved.revision; el.systems = (await el.call("systems")).systems; el.message("System saved (revision " + saved.revision + ")."); }); return true; }
   if (a === "sys-create") { if (!s.preview) throw new Error("Preview first"); s.creating = true; el.render(); return true; }
   if (a === "sys-create-cancel") { s.creating = false; el.render(); return true; }
-  if (a === "sys-create-confirm") { await el.act(async () => { s.preview = await el.call("system_preview", {system: payload(s), accepted: s.accepted}); const path = await createDashboard(el, s.preview, "system"); s.creating = false; el.publishedDashboard = path; el.message("Created and verified monitoring dashboard: " + path); }); return true; }
+  if (a === "sys-create-confirm") { await el.act(async () => { const prior = s.preview; s.preview = await el.call("system_preview", {system: payload(s), accepted: s.accepted}); if (Boolean(prior?.operable) !== Boolean(s.preview.operable)) { el.message("Control permissions changed. Review the refreshed preview before confirming."); return; } const path = await createDashboard(el, s.preview, "system"); s.creating = false; el.publishedDashboard = path; el.message("Created and verified system dashboard: " + path); }); return true; }
   if (a === "sys-load") { const saved = (el.systems || []).find(x => x.id === id); if (!saved) return true; el.sys = {...newSystem(saved.members), id: saved.id, name: saved.name, connections: saved.connections.map(c => ({...c})), revision: saved.revision}; await el.act(async () => { el.sys.preview = await el.call("system_preview", {system: payload(el.sys), accepted: {}}); }); return true; }
   if (a === "sys-delete") { const saved = (el.systems || []).find(x => x.id === id); if (!saved) return true; if (!el.confirmDelete || el.confirmDelete !== id) { el.confirmDelete = id; el.message("Press Delete again to remove system " + id + ". Dashboards already created are not touched."); el.render(); return true; } await el.act(async () => { await el.call("system_delete", {system_id: id, expected_revision: saved.revision}); el.confirmDelete = null; el.systems = (await el.call("systems")).systems; el.message("System deleted."); }); return true; }
   return false;
