@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.1
+
+- **Isometric air handler: the return fan is inside the return duct.** It was drawn in a deeper box
+  hanging below the duct on two posts. It now stands on the duct floor, sized to the duct.
+
 ## 1.25.0
 
 - **New template: UPS · APC Smart-UPS (BACnet).** A UPS with an APC network card gets its own
