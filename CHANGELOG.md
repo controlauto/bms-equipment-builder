@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.26.1
+
+- SolaHD setup writes only Builder-owned shared packages. The panel displays copyable YAML
+  includes and manual Ethernet instructions without changing or backing up the device YAML.
+- SolaHD and APC Smart-UPS generated views escape live state text, units, BACnet labels, and
+  alarm names in rendered HTML. Existing generated dashboards retain their prior cards; review
+  and regenerate affected pages separately.
+- Regression tests cover unchanged device files for Wi-Fi and Ethernet and HTML text escaping.
+
 ## 1.26.0
 
 - **Lighter APC Smart-UPS page.** The trend charts load only when **Show charts** is selected, so

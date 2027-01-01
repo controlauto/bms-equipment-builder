@@ -1,5 +1,5 @@
-// New UPS from an ESP32 that is already in ESPHome: choose the device, see the code that will be
-// added, install it in ESPHome, and create the equipment with its page when it is connected.
+// Choose an ESP32, prepare Builder-owned packages, paste the includes manually in ESPHome,
+// install it there, and create the equipment with its page when it is connected.
 
 const NETWORKS = [["keep", "Keep the network it has now"], ["waveshare_eth", "Ethernet · Waveshare ESP32-S3-ETH"]];
 
@@ -61,7 +61,10 @@ export async function upsAction(el, a, id) {
   const u = el.ups;
   if (!u) return a.startsWith("ups-");
   if (a === "ups-close") { el.ups = null; el.render(); return true; }
-  if (a === "ups-refresh") { await el.act(() => load(el)); return true; }
+  if (a === "ups-refresh") {
+    await el.act(async () => { await load(el); if (current(u) && !current(u).live) await preview(el); });
+    return true;
+  }
   if (a === "ups-back") { Object.assign(u, { file: "", preview: null, added: null }); el.render(); await el.act(() => load(el)); return true; }
   if (a === "ups-pick") {
     const d = u.devices.find(x => x.file === id);
@@ -77,7 +80,6 @@ export async function upsAction(el, a, id) {
       if (!u.preview?.token) throw new Error("Look at the preview first");
       try { u.added = await el.call("ups_code_apply", { file: u.file, network: u.network, token: u.preview.token }); }
       catch (e) { await preview(el).catch(() => {}); throw e; }
-      u.preview = null;
       await load(el);
     });
     return true;
@@ -96,7 +98,7 @@ export function upsChange(el, e) {
   if (!key?.startsWith("ups:") || !u) return false;
   const k = key.slice(4);
   u[k] = e.target.value;
-  if (k === "network" && e.type === "change") el.act(() => preview(el));
+  if (k === "network" && e.type === "change") { u.added = null; el.act(() => preview(el)); }
   else if (k === "name" && !e.isComposing) el.render();
   return true;
 }
@@ -126,20 +128,22 @@ export function upsDialog(el, h) {
       back + gap + button("Create equipment and review page", "ups-create", "primary", "", el.busy || !u.name.trim()));
   }
   const p = u.preview;
-  if (u.added || (stage(d) === "install" && p && !p.changes)) {
-    return box(title + (u.added ? '<div class="info">The code was added. A backup of the previous file was saved.</div>' : "") +
+  if (stage(d) === "install" && (u.added || (p && !p.changes))) {
+    return box(title +
       '<ol class="help"><li>Open ESPHome and press Install on this device.</li><li>Connect the UPS to the ESP32 with the USB cable.</li><li>If Home Assistant discovers a new ESPHome device, accept it.</li><li>Return here and press Refresh. The device will say Connected.</li></ol>' +
       '<p class="small-print">Ethernet board: power it with PoE or 5 V, and never connect a computer by USB at the same time as PoE.</p>',
-      back + gap + button("Refresh", "ups-back", "primary", "", el.busy));
+      back + gap + button("Refresh", "ups-refresh", "primary", "", el.busy));
   }
-  const lines = (p?.diff || "").split("\n").slice(2).map(l => `<span class="${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}">${esc(l)}</span>`).join("\n");
-  return box(title + '<p class="sub">2 · See the code that will be added. Nothing is saved until you press Add code.</p>' +
-    (stage(d) === "code" ? field("Network", select("ups:network", u.network, NETWORKS.filter(([v]) => v !== "keep" || d.network))) : "") +
-    (p ? (lines ? `<pre class="code" data-scroll="upscode">${lines}</pre>` : "") +
-      (p.shared.length ? '<p class="small-print"><span>Shared files to write:</span> ' + p.shared.map(s => `<code>${esc(s.file)}</code>`).join(" ") + '</p>' : "") +
-      (p.others.length ? '<div class="info warn"><span>The shared firmware changes. These UPS use it too, after their next install:</span> ' + esc(p.others.join(", ")) + '</div>' : "") +
+  const snippet = p?.snippet ? `<p class="small-print">${p.existing_packages ? "Paste these lines inside the existing packages section, preserving its other entries." : "Paste this packages block into your device YAML in ESPHome."}</p><textarea class="code" readonly rows="${p.snippet.trim().split("\n").length + 1}" aria-label="YAML packages">${esc(p.snippet)}</textarea>` : "";
+  const networkNote = p?.remove_sections?.length ? '<div class="info warn"><span>To switch to Ethernet, manually remove these Wi-Fi sections in ESPHome:</span> ' + p.remove_sections.map(x => `<code>${esc(x)}:</code>`).join(" ") + '</div>' : "";
+  return box(title + '<p class="sub">2 · Prepare the shared packages. The Builder never edits your device YAML.</p>' +
+    (stage(d) === "code" && !u.added ? field("Network", select("ups:network", u.network, NETWORKS.filter(([v]) => v !== "keep" || d.network))) : "") +
+    (p ? snippet + networkNote +
+      (u.added ? '<div class="info">Shared packages are ready. Edit and save your device YAML manually in ESPHome, then press Refresh.</div>' : "") +
+      (!u.added && p.shared.length ? '<p class="small-print"><span>Shared files to write:</span> ' + p.shared.map(s => `<code>${esc(s.file)}</code>`).join(" ") + '</p>' : "") +
+      (!u.added && p.others.length ? '<div class="info warn"><span>The shared firmware changes. These UPS use it too, after their next install:</span> ' + esc(p.others.join(", ")) + '</div>' : "") +
       '<p class="small-print">It includes the UPS settings with the guarded steps: select, stage, arm 30 s, apply and verify.</p>' : ""),
-    back + gap + button("Add code", "ups-apply", "primary", "", el.busy || !p));
+    back + gap + (u.added ? button("Refresh", "ups-refresh", "primary", "", el.busy) : button("Prepare shared packages", "ups-apply", "primary", "", el.busy || !p)));
 }
 
 /** What the generated UPS page has, in place of the drawing preview of other equipment. */

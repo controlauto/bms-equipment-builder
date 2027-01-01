@@ -1,14 +1,12 @@
 """UPS template: ESPHome code for a new ESP32-S3 and the operator page of the finished UPS.
 
-The user adds the ESP32 to ESPHome first (Wi-Fi or Ethernet). The Builder then adds two things to
-that device's own file: an include of the shared UPS firmware and, when asked, the wired network
-of the board. Names, keys and passwords of the device are kept and never returned to the panel.
-Nothing is compiled or installed here: the user presses Install in ESPHome.
+The user adds the ESP32 to ESPHome first (Wi-Fi or Ethernet). The Builder prepares its own shared
+packages and shows the includes to paste into the device's YAML. The user's device file is never
+written or returned to the panel. Nothing is compiled or installed here.
 """
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import html
 import json
@@ -40,14 +38,6 @@ BLANK_KEYS = frozenset(
     "network mdns improv_serial esp32_improv safe_mode preferences debug".split()
 )
 WIFI_KEYS = ("wifi", "captive_portal", "improv_serial", "esp32_improv")
-SECRET = re.compile(
-    r"^(\s*(?:#\s*)?(?:-\s*)?[\w-]*(?:key|password|passwd|psk|ssid|token|secret|identity|username)"
-    r"[\w-]*\s*:\s*)(.+)$",
-    re.I,
-)
-INLINE = re.compile(r"((?:key|password|psk|ssid|token|secret)\"?\s*:\s*)([^,}\]\s][^,}\]]*)", re.I)
-MARK = "# Added by BMS Equipment Builder"
-
 # point tag -> object of the shared firmware
 POINTS = {
     "INPUT_V": "sensor.input_voltage",
@@ -159,54 +149,39 @@ def _package_style(text, found):
     return "  "
 
 
-def generate(filename, text, network="keep"):
-    """The device file with the UPS firmware included; the rest of the file stays as it is."""
+def instructions(filename, text, network="keep"):
+    """Return only the manual includes and network instructions, never the user's YAML."""
     if network not in NETWORKS:
         raise ValueError("Unknown network option")
     info = inspect(filename, text)
     if info["state"] == "installed":
-        return text
+        return "", False, [], _names(text)
     if info["state"] != "ready":
         raise ValueError(info["reason"])
     found = blocks(text)
-    lines = text.splitlines()
     includes = [("bms_ups", FIRMWARE)]
+    remove = []
     if NETWORKS[network]:
         if "ethernet" in found:
             raise ValueError("The device already has an Ethernet section. Keep its network")
         includes.append(("bms_network", NETWORKS[network]))
-        for key in WIFI_KEYS:
-            if key in found:
-                start, end, _inline = found[key]
-                for i in range(start, end):
-                    if lines[i].strip() and not lines[i].startswith("#"):
-                        lines[i] = "# " + lines[i]
+        remove = [key for key in WIFI_KEYS if key in found]
     elif "wifi" not in found and "ethernet" not in found:
         raise ValueError("The device has no network section. Choose the Ethernet board")
-    indent = _package_style(text, found) if "packages" in found else "  "
-    new = [f"{indent}{key}: !include {FOLDER}/{name}" for key, name in includes]
-    if "packages" in found:
-        at = found["packages"][0] + 1
-        lines[at:at] = new
-    else:
-        while lines and not lines[-1].strip():
-            lines.pop()
-        lines += ["", MARK + ": SolaHD SDU500 UPS", "packages:", *new]
-    return "\n".join(lines) + "\n"
-
-
-def redact(text):
-    """Keys, passwords and network names never leave Home Assistant, not even in a preview."""
-    return "\n".join(
-        INLINE.sub(r"\1••••••", SECRET.sub(r"\1••••••", line)) for line in text.splitlines()
-    )
-
-
-def diff(before, after):
-    rows = difflib.unified_diff(
-        redact(before).splitlines(), redact(after).splitlines(), "now", "new", lineterm="", n=2
-    )
-    return "\n".join(rows)
+    existing = "packages" in found
+    indent = _package_style(text, found) if existing else "  "
+    if existing:
+        start, end, _inline = found["packages"]
+        contents = text.splitlines()[start + 1 : end]
+        for key, _name in includes:
+            if any(re.match(rf"^{re.escape(indent)}{key}\s*:", line) for line in contents):
+                raise ValueError(
+                    f"The packages section already contains '{key}'. Resolve it in ESPHome"
+                )
+    lines = [f"{indent}{key}: !include {FOLDER}/{name}" for key, name in includes]
+    if not existing:
+        lines.insert(0, "packages:")
+    return "\n".join(lines) + "\n", existing, remove, [name for _key, name in includes]
 
 
 def _folder(hass):
@@ -243,6 +218,8 @@ def _shared(folder, names):
     for name in names:
         new = (ROOT / "esphome" / name).read_text(encoding="utf-8")
         path = folder / FOLDER / name
+        if path.is_symlink() or path.parent.is_symlink():
+            raise ValueError("The Builder package path must not be a symbolic link")
         old = path.read_text(encoding="utf-8") if path.is_file() else None
         if old != new:
             out[name] = (old, new)
@@ -255,20 +232,23 @@ def _names(after):
 
 def plan(folder, filename, network):
     before = _read(folder, filename)
-    after = generate(filename, before, network)
-    shared = _shared(folder, _names(after))
+    snippet, existing, remove, names = instructions(filename, before, network)
+    shared = _shared(folder, names)
     users = [
         d["name"]
         for d in list_devices(folder)
         if d["state"] == "installed" and d["file"] != filename
     ]
     token = hashlib.sha256(
-        json.dumps([filename, network, before, after, sorted(shared.items())]).encode()
+        json.dumps([filename, network, before, snippet, remove, sorted(shared.items())]).encode()
     ).hexdigest()
     return {
         "device": inspect(filename, before),
         "before": before,
-        "after": after,
+        "snippet": snippet,
+        "existing_packages": existing,
+        "remove_sections": remove,
+        "names": names,
         "shared": shared,
         "token": token,
         "others": users if any(old is not None for old, _new in shared.values()) else [],
@@ -293,7 +273,7 @@ def _write(path, text):
 
 
 def apply(folder, filename, network, token):
-    """Write what the preview showed. A file changed since then is never overwritten."""
+    """Write only Builder-owned shared packages. Never edit the selected device file."""
     p = plan(folder, filename, network)
     if p["token"] != token:
         raise ValueError("The ESPHome file changed after the preview. Look at the preview again")
@@ -302,6 +282,8 @@ def apply(folder, filename, network, token):
 
     def backup(name, text):
         path = folder / FOLDER / "backups" / f"{name}.{stamp}.bak"
+        if path.parent.is_symlink() or path.is_symlink():
+            raise ValueError("The Builder backup path must not be a symbolic link")
         _write(path, text)
         path.chmod(0o600)
         saved.append(f"{FOLDER}/backups/{path.name}")
@@ -310,11 +292,8 @@ def apply(folder, filename, network, token):
         if old is not None:
             backup(name, old)
         _write(folder / FOLDER / name, new)
-    if p["after"] != p["before"]:
-        backup(filename, p["before"])
-        _write(folder / filename, p["after"])
-    if _read(folder, filename) != p["after"] or _shared(folder, _names(p["after"])):
-        raise ValueError("The ESPHome files could not be verified after writing")
+    if _shared(folder, p["names"]):
+        raise ValueError("The Builder packages could not be verified after writing")
     return saved
 
 
@@ -490,7 +469,7 @@ async def ws_ups_devices(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_ups_code_preview(hass, connection, msg):
-    """The change to the device file, with secrets hidden. Nothing is written."""
+    """The manual includes and shared packages to prepare. Nothing is written."""
     try:
         p = await hass.async_add_executor_job(plan, _folder(hass), msg["file"], msg["network"])
         connection.send_result(
@@ -498,14 +477,16 @@ async def ws_ups_code_preview(hass, connection, msg):
             {
                 "file": msg["file"],
                 "device": p["device"],
-                "diff": diff(p["before"], p["after"]),
+                "snippet": p["snippet"],
+                "existing_packages": p["existing_packages"],
+                "remove_sections": p["remove_sections"],
                 "shared": [
                     {"file": f"{FOLDER}/{n}", "update": old is not None}
                     for n, (old, _new) in p["shared"].items()
                 ],
                 "others": p["others"],
                 "token": p["token"],
-                "changes": p["after"] != p["before"] or bool(p["shared"]),
+                "changes": bool(p["snippet"] or p["shared"]),
             },
         )
     except (ValueError, OSError) as exc:
@@ -523,7 +504,7 @@ async def ws_ups_code_preview(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_ups_code_apply(hass, connection, msg):
-    """Write the previewed change after a backup. Installing stays in ESPHome."""
+    """Prepare only the Builder-owned packages. Device editing and installation stay in ESPHome."""
     lock = hass.data[DOMAIN]["inventory"].lock
     try:
         async with lock:
