@@ -45,6 +45,8 @@ def setup_platform(hass, entry, async_add_entities, factories):
 
     @callback
     def add_new():
+        # The coordinator excludes archived/deleted records; let restored IDs be added again.
+        added.intersection_update(coordinator.data)
         new = [eid for eid in coordinator.data if eid not in added]
         if not new:
             return

@@ -879,7 +879,9 @@ async def _drawing(hass, record, template, accepted=(), sources=None, generic=Fa
                 if source.get("stylesheet")
                 else None
             )
-            drawing = views.reuse_drawing(source, svg, css, record, template, accepted)
+            drawing = await hass.async_add_executor_job(
+                views.reuse_drawing, source, svg, css, record, template, accepted
+            )
             if drawing:
                 return drawing, drawing["source"]
     return views.generic_drawing(record, template), None
@@ -1122,6 +1124,7 @@ async def system_dashboard(hass, inv, raw_system, accepted=None):
     members, drawings, health, pids, problems, pages = [], {}, {}, {}, {}, {}
     url_path = "bms-sys-" + system["id"].replace("_", "-")
     style = await dashboard_style(hass, inv.options)
+    operable = False
     for eid in system["members"]:
         record = inv.items[eid]
         template = template_by_id(inv.catalog, record["template_id"])
@@ -1137,6 +1140,11 @@ async def system_dashboard(hass, inv, raw_system, accepted=None):
         problem = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{eid}_problem")
         if problem:
             problems[eid] = problem
+        # Match the options applied when each page is built, even if they changed
+        # while the drawing was being processed in the executor.
+        operable |= bool(inv.options.get("settings_views")) and eid not in locked_equipment(
+            inv.options
+        )
         pages[eid] = machine_page(
             hass,
             inv,
@@ -1154,6 +1162,7 @@ async def system_dashboard(hass, inv, raw_system, accepted=None):
         "title": system["name"],
         "composition": composition(system, inv.items, inv.catalog),
         "overview": views.data_uri(overview["svg"]),
+        "operable": operable,
         "pid": pids,
         "config": views.system_config(
             system, members, drawings, health, url_path, pages, style, problems

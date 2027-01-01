@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.2
+
+- Restoring archived equipment or re-creating deleted equipment from revision history
+  recreates its Home Assistant device and entities without reloading the integration.
+- Reused drawing SVG and CSS processing runs in Home Assistant's executor instead of
+  blocking the event loop during equipment and system previews.
+- Dashboard confirmation dialogs disclose whether operable controls can be included.
+- Installation instructions lead with Marketplace (HACS) search and retain the custom
+  repository fallback until catalog inclusion.
+
 ## 1.24.1
 
 - **UPS temperature unit.** The UPS page shows the unit Home Assistant uses (°F on a US system).

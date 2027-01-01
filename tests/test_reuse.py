@@ -1,8 +1,10 @@
 """1.10.0: reuse of an existing local drawing (synthetic drawing and dashboard)."""
 
+from threading import get_ident
+
 from screens import desktop
 
-from custom_components.bms_equipment_builder import views
+from custom_components.bms_equipment_builder import _drawing, views
 from custom_components.bms_equipment_builder.catalog import load_catalog
 from custom_components.bms_equipment_builder.model import template_by_id
 
@@ -172,3 +174,24 @@ def test_unusable_drawings_fall_back():
     assert views.reuse_drawing(source(), "not xml", None, record(), HX) is None
     no_match = {**record(), "bindings": {"SWT": {"entity_id": "sensor.zz"}}}
     assert views.reuse_drawing(source(), SVG, None, no_match, HX) is None
+
+
+async def test_drawing_reuse_runs_in_executor(hass, monkeypatch):
+    source_drawing = source()
+    original = views.reuse_drawing
+    loop_thread = get_ident()
+    threads = []
+
+    def tracked(*args):
+        threads.append(get_ident())
+        return original(*args)
+
+    monkeypatch.setattr(views, "reuse_drawing", tracked)
+    monkeypatch.setattr(
+        "custom_components.bms_equipment_builder._read_local",
+        lambda _hass, path: SVG if ".svg" in path else ".inst circle{stroke:#fff}",
+    )
+    drawing, origin = await _drawing(hass, record(), HX, sources=[source_drawing])
+    assert origin == {"link": "/lovelace/hx-9", "title": "HX-9"}
+    assert drawing["anchors"]["SWT"]["status"] == "verified"
+    assert len(threads) == 1 and threads[0] != loop_thread
