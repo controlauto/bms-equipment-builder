@@ -12,6 +12,7 @@ export const FAMILY_NAME = {
   steam_deaerator: "Steam plant",
   perimeter_heat: "Heating zones",
   vfd: "Drives (VFD)",
+  ups: "UPS",
   alarm_fdd: "Fault detection",
 };
 export const SECTIONS = [
@@ -472,6 +473,7 @@ export async function wbAction(el, a, id) {
   if (a === "draw-show") { el.drawShow = id; el.render(); return true; }
   if (a === "draw-retry") { el.drawing = null; loadDrawing(el); return true; }
   if (a === "new") { leave(el, () => { el.drawer = false; el.wizard = { template: id || "", q: "", name: "", id: "", location: "" }; el.render(); }); return true; }
+  if (a === "wiz-type" && id === "ups_sdu500") { await el.doAction("ups-open"); return true; }
   if (a === "wiz-type") { el.wizard.template = id; el.render(); return true; }
   if (a === "wiz-back") { el.wizard.template = ""; el.render(); return true; }
   if (a === "wiz-close") { el.wizard = null; el.render(); return true; }
@@ -516,7 +518,7 @@ export function wbKey(el, e) {
   const run = (a, id) => { e.preventDefault(); e.stopPropagation(); el.doAction(a, id); };
   if (el.loadState !== "ready") return;
   if (e.key === "Escape") {
-    const close = [["leaving", "leave-stay"], ["find", "find-close"], ["wizard", "wiz-close"], ["help", "help"], ["insightsView", "insights-close"], ["suggestAllView", "suggest-all-close"], ["historyView", "history-close"], ["modal", "modal-close"], ["dashboardPreview", "dashboard-cancel"]].find(([f]) => el[f]);
+    const close = [["leaving", "leave-stay"], ["find", "find-close"], ["wizard", "wiz-close"], ["ups", "ups-close"], ["help", "help"], ["insightsView", "insights-close"], ["suggestAllView", "suggest-all-close"], ["historyView", "history-close"], ["modal", "modal-close"], ["dashboardPreview", "dashboard-cancel"]].find(([f]) => el[f]);
     if (close) run(close[1]);
     else if (el.pick !== null) run("pick-close");
     else if (el.pointOpen) run("point-close");

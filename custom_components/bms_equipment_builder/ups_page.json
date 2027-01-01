@@ -1,0 +1,4835 @@
+[
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "repeat(3, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "grid-template-areas": "\"a b c\"",
+   "mediaquery": {
+    "(max-width: 700px)": {
+     "grid-template-columns": "1fr 1fr",
+     "grid-template-areas": "\"b b\" \"a c\""
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "name": "Back",
+    "icon": "mdi:arrow-left",
+    "tap_action": {
+     "action": "javascript",
+     "javascript": "[[[ history.back(); ]]]"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\""
+      },
+      {
+       "grid-template-columns": "auto auto"
+      },
+      {
+       "justify-content": "center"
+      },
+      {
+       "column-gap": "8px"
+      }
+     ],
+     "card": [
+      {
+       "border-radius": "999px"
+      },
+      {
+       "padding": "8px 14px"
+      },
+      {
+       "min-height": "42px"
+      },
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "box-shadow": "none"
+      }
+     ],
+     "name": [
+      {
+       "font-size": "13px"
+      },
+      {
+       "font-weight": 600
+      },
+      {
+       "color": "#c3cfdb"
+      }
+     ],
+     "icon": [
+      {
+       "width": "18px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ]
+    },
+    "view_layout": {
+     "grid-area": "a"
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "name": "@NAME@",
+    "icon": "mdi:power-plug-battery",
+    "tap_action": {
+     "action": "none"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\""
+      },
+      {
+       "grid-template-columns": "auto auto"
+      },
+      {
+       "justify-content": "center"
+      },
+      {
+       "column-gap": "8px"
+      }
+     ],
+     "card": [
+      {
+       "border-radius": "999px"
+      },
+      {
+       "padding": "8px 14px"
+      },
+      {
+       "min-height": "42px"
+      },
+      {
+       "background": "rgba(56,189,248,.12)"
+      },
+      {
+       "border": "1px solid rgba(56,189,248,.45)"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "cursor": "default"
+      }
+     ],
+     "name": [
+      {
+       "font-size": "13px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "#38bdf8"
+      }
+     ],
+     "icon": [
+      {
+       "width": "18px"
+      },
+      {
+       "color": "#38bdf8"
+      }
+     ]
+    },
+    "view_layout": {
+     "grid-area": "b"
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "name": "History",
+    "icon": "mdi:chart-line",
+    "tap_action": {
+     "action": "navigate",
+     "navigation_path": "/history?entity_id=@@sensor.input_voltage@@,@@sensor.output_voltage@@,@@sensor.ups_load@@,@@sensor.battery_charge@@"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\""
+      },
+      {
+       "grid-template-columns": "auto auto"
+      },
+      {
+       "justify-content": "center"
+      },
+      {
+       "column-gap": "8px"
+      }
+     ],
+     "card": [
+      {
+       "border-radius": "999px"
+      },
+      {
+       "padding": "8px 14px"
+      },
+      {
+       "min-height": "42px"
+      },
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "box-shadow": "none"
+      }
+     ],
+     "name": [
+      {
+       "font-size": "13px"
+      },
+      {
+       "font-weight": 600
+      },
+      {
+       "color": "#c3cfdb"
+      }
+     ],
+     "icon": [
+      {
+       "width": "18px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ]
+    },
+    "view_layout": {
+     "grid-area": "c"
+    }
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "show_name": false,
+    "show_icon": false,
+    "show_state": false,
+    "triggers_update": [
+     "@@binary_sensor.ac_present@@",
+     "@@binary_sensor.on_battery@@",
+     "@@binary_sensor.battery_charging@@",
+     "@@binary_sensor.battery_discharging@@",
+     "@@binary_sensor.low_battery@@",
+     "@@binary_sensor.battery_replacement_required@@",
+     "@@binary_sensor.overload@@",
+     "@@binary_sensor.overtemperature@@",
+     "@@binary_sensor.internal_failure@@",
+     "@@binary_sensor.shutdown_imminent@@",
+     "@@binary_sensor.usb_communication@@",
+     "@@sensor.input_voltage@@",
+     "@@sensor.output_voltage@@",
+     "@@sensor.input_frequency@@",
+     "@@sensor.output_frequency@@",
+     "@@sensor.active_power@@",
+     "@@sensor.output_current@@",
+     "@@sensor.ups_load@@",
+     "@@sensor.battery_charge@@",
+     "@@sensor.battery_voltage@@",
+     "@@sensor.battery_runtime@@",
+     "@@sensor.battery_runtime_availability@@",
+     "@@sensor.temperature_provisional@@",
+     "@@sensor.last_valid_usb_data_age@@",
+     "@@sensor.battery_test_result_code@@",
+     "@@sensor.low_transfer_voltage@@",
+     "@@sensor.high_transfer_voltage@@",
+     "@@sensor.audible_alarm_setting@@",
+     "@@sensor.rated_apparent_power@@"
+    ],
+    "tap_action": {
+     "action": "none"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"p\""
+      },
+      {
+       "grid-template-columns": "1fr"
+      }
+     ],
+     "card": [
+      {
+       "padding": 0
+      },
+      {
+       "background": "#0d151d"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "16px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "overflow": "hidden"
+      },
+      {
+       "cursor": "default"
+      },
+      {
+       "position": "relative"
+      }
+     ],
+     "custom_fields": {
+      "p": [
+       {
+        "width": "100%"
+       },
+       {
+        "align-self": "start"
+       }
+      ],
+      "vin": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "2.0000%"
+       },
+       {
+        "top": "58.1034%"
+       },
+       {
+        "width": "13.0000%"
+       },
+       {
+        "height": "8.4483%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "fin": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "2.0000%"
+       },
+       {
+        "top": "66.5517%"
+       },
+       {
+        "width": "13.0000%"
+       },
+       {
+        "height": "5.0000%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "vout": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "77.0000%"
+       },
+       {
+        "top": "58.1034%"
+       },
+       {
+        "width": "13.0000%"
+       },
+       {
+        "height": "8.2759%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "fout": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "77.0000%"
+       },
+       {
+        "top": "66.3793%"
+       },
+       {
+        "width": "6.5000%"
+       },
+       {
+        "height": "3.7931%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "iout": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "83.5000%"
+       },
+       {
+        "top": "66.3793%"
+       },
+       {
+        "width": "6.5000%"
+       },
+       {
+        "height": "3.7931%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "pout": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "77.0000%"
+       },
+       {
+        "top": "70.1724%"
+       },
+       {
+        "width": "6.5000%"
+       },
+       {
+        "height": "3.7931%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "lout": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "83.5000%"
+       },
+       {
+        "top": "70.1724%"
+       },
+       {
+        "width": "6.5000%"
+       },
+       {
+        "height": "3.7931%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "load": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "53.3333%"
+       },
+       {
+        "top": "21.3793%"
+       },
+       {
+        "width": "6.5000%"
+       },
+       {
+        "height": "13.4483%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "power": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "59.8333%"
+       },
+       {
+        "top": "21.3793%"
+       },
+       {
+        "width": "6.5000%"
+       },
+       {
+        "height": "13.4483%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "soc": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "35.0000%"
+       },
+       {
+        "top": "71.0345%"
+       },
+       {
+        "width": "15.6667%"
+       },
+       {
+        "height": "12.4138%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "vbat": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "53.3333%"
+       },
+       {
+        "top": "69.6552%"
+       },
+       {
+        "width": "13.0000%"
+       },
+       {
+        "height": "8.2759%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "temp": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "59.8333%"
+       },
+       {
+        "top": "77.9310%"
+       },
+       {
+        "width": "6.5000%"
+       },
+       {
+        "height": "3.7931%"
+       },
+       {
+        "z-index": 2
+       }
+      ],
+      "rt": [
+       {
+        "position": "absolute"
+       },
+       {
+        "left": "53.3333%"
+       },
+       {
+        "top": "81.7241%"
+       },
+       {
+        "width": "13.0000%"
+       },
+       {
+        "height": "4.4828%"
+       },
+       {
+        "z-index": 2
+       }
+      ]
+     }
+    },
+    "custom_fields": {
+     "p": "[[[\n\nconst E=@MAP@;\nconst S=k=>states[E['sensor.'+k]]?.state;\nconst B=k=>states[E['binary_sensor.'+k]]?.state;\nconst num=x=>{let v=Number.parseFloat(x);return Number.isFinite(v)?v:null};\nconst age=num(S('last_valid_usb_data_age'));\nconst fresh=B('usb_communication')==='on'&&age!==null&&age<=15;\nconst n=k=>fresh?num(S(k)):null;\nconst b=k=>fresh?B(k):null;\nconst f=(v,d=1,u='')=>v===null?'—':v.toFixed(d)+u;\nconst t=(k)=>fresh&&S(k)&&!['unknown','unavailable'].includes(S(k))?S(k):'—';\nconst G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\nconst flags=[['low_battery','Low battery'],['battery_replacement_required','Replace battery'],['overload','Overload'],['overtemperature','Overtemperature'],['internal_failure','Internal failure'],['shutdown_imminent','Shutdown imminent']];\nconst active=flags.filter(([k])=>b(k)==='on');\nconst unknown=flags.some(([k])=>!['on','off'].includes(b(k)));\nconst ac=b('ac_present')==='on', bat=b('on_battery')==='on', charge=b('battery_charging')==='on', discharge=b('battery_discharging')==='on';\nconst knownPower=['on','off'].includes(b('ac_present'))&&['on','off'].includes(b('on_battery'));\nconst status=!fresh?'NO LIVE DATA':active.length?'ALARM':bat?'ON BATTERY':!knownPower||unknown||!ac?'STATUS PENDING':'ONLINE';\nconst statusColor=!fresh||unknown||!knownPower?Y:active.length?R:bat?O:ac?G:Y;\nconst source=!fresh||!knownPower?'—':bat?'Battery':ac?'Utility':'—';\nconst soc=n('battery_charge'),load=n('ups_load'),vin=n('input_voltage'),vout=n('output_voltage');\nconst out=vout!==null&&vout>=90;\nconst runtime=n('battery_runtime');\nconst rt=runtime!==null?f(runtime/60,1,' min'):t('battery_runtime_availability')==='Not reported while on AC'?'Not reported on AC':'—';\nconst battColor=soc===null?M:soc<25?R:soc<60?Y:G;\nconst tc=(k)=>{const x=b(k);return x==='on'?'Yes':x==='off'?'No':'—'};\nconst row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\nconst head=t=>`<div class=\"ph\"><span>${t}</span></div>`;\n\nconst util=fresh&&ac&&!bat; const output=fresh&&out; const inv=fresh&&bat; const ch=fresh&&charge;\nconst on=(v)=>v?'on':'off';\nconst w=soc===null?0:152*Math.max(0,Math.min(100,soc))/100;\nconst relayClass=bat?'batt':util?'util':'';\nconst path=(d,kind,enabled)=>`<g class=\"pw ${kind} ${on(enabled)}\"><path class=\"base\" d=\"${d}\"/><path class=\"flow\" d=\"${d}\"/></g>`;\nreturn `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 580\" class=\"upssvg\" style=\"width:100%;height:auto;display:block\" role=\"img\" aria-label=\"@TITLE@ functional power diagram\">\n<defs><pattern id=\"upsbms_grid\" width=\"40\" height=\"40\" patternUnits=\"userSpaceOnUse\"><path d=\"M40 0 H0 V40\" fill=\"none\" stroke=\"#132030\" stroke-width=\"1\"/></pattern><linearGradient id=\"upsbms_cab\" x1=\"0\" x2=\"0\" y1=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#121d27\"/><stop offset=\"1\" stop-color=\"#0e1720\"/></linearGradient></defs>\n<rect class=\"bg\" width=\"1200\" height=\"580\"/><rect width=\"1200\" height=\"580\" fill=\"url(#upsbms_grid)\" opacity=\".55\"/>\n<text class=\"title\" x=\"28\" y=\"42\">@TITLE@ · SolaHD SDU500</text><text class=\"sub\" x=\"28\" y=\"64\">@PLACE@USB HID · 500 VA</text>\n<g class=\"status\"><rect x=\"868\" y=\"22\" width=\"304\" height=\"46\" rx=\"23\" style=\"stroke:${statusColor}\"/><circle cx=\"894\" cy=\"45\" r=\"7\" fill=\"${statusColor}\"/><text class=\"stxt\" x=\"912\" y=\"51\">${status}</text></g>\n<text class=\"sub\" x=\"1172\" y=\"90\" text-anchor=\"end\">${fresh?'Live telemetry · '+f(age,1,' s'):'Live measurements unavailable'}</text>\n${active.length?'<g><rect x=\"655\" y=\"22\" width=\"195\" height=\"46\" rx=\"10\" fill=\"#7f1d1d\" stroke=\"#f87171\"/><text x=\"752\" y=\"51\" text-anchor=\"middle\" fill=\"#fee2e2\" font-size=\"15\" font-weight=\"800\">UPS ALARM ACTIVE</text></g>':''}\n<rect x=\"196\" y=\"112\" width=\"616\" height=\"410\" rx=\"16\" fill=\"url(#upsbms_cab)\" stroke=\"#2c3e50\" stroke-width=\"2\" stroke-dasharray=\"10 6\"/>\n<text class=\"cabt\" x=\"214\" y=\"136\">SolaHD SDU500 · functional power path</text>\n${path('M112 230 H579','ac',util)}\n${path('M430 230 V300 M430 350 V412','chg',ch)}\n${path('M580 412 V350 M580 300 V262','dc',inv)}\n${path('M640 230 H965','out',output)}\n<g class=\"src ${on(fresh&&ac)}\"><circle cx=\"82\" cy=\"230\" r=\"30\"/><path d=\"M64 230 q9 -16 18 0 t18 0\"/></g>\n<text class=\"ltag\" x=\"82\" y=\"184\" text-anchor=\"middle\">Utility</text>\n<g class=\"vbox\"><rect x=\"24\" y=\"337\" width=\"156\" height=\"78\" rx=\"8\"/><text class=\"vlbl\" x=\"36\" y=\"355\">Input</text><text class=\"vval\" x=\"36\" y=\"379\">${f(vin,1,' V')}</text><text class=\"vsub\" x=\"36\" y=\"402\">${f(n('input_frequency'),1,' Hz')}</text></g>\n<g class=\"blk ${util?'act':''}\"><rect x=\"250\" y=\"202\" width=\"124\" height=\"56\" rx=\"8\"/><text class=\"bt\" x=\"312\" y=\"226\">AC power path</text><text class=\"bs\" x=\"312\" y=\"244\">${fresh&&ac?'Utility available':'—'}</text></g>\n<circle class=\"node\" cx=\"430\" cy=\"230\" r=\"4.5\"/>\n<g class=\"blk ${ch?'act':''}\"><rect x=\"390\" y=\"300\" width=\"80\" height=\"50\" rx=\"8\"/><text class=\"bt\" x=\"430\" y=\"323\">Charger</text><text class=\"bs\" x=\"430\" y=\"339\">AC → DC</text></g>\n<g class=\"blk ${inv?'act dc':''}\"><rect x=\"540\" y=\"300\" width=\"80\" height=\"50\" rx=\"8\"/><text class=\"bt\" x=\"580\" y=\"323\">Inverter</text><text class=\"bs\" x=\"580\" y=\"339\">DC → AC</text></g>\n<g class=\"relay ${relayClass}\"><circle class=\"term\" cx=\"583\" cy=\"230\" r=\"4\"/><circle class=\"term\" cx=\"583\" cy=\"262\" r=\"4\"/><circle class=\"term\" cx=\"620\" cy=\"230\" r=\"4.5\"/><line class=\"pivline\" x1=\"620\" y1=\"230\" x2=\"640\" y2=\"230\"/>${fresh&&knownPower?(bat?'<line class=\"blade\" x1=\"620\" y1=\"230\" x2=\"583\" y2=\"262\"/>':'<line class=\"blade\" x1=\"620\" y1=\"230\" x2=\"583\" y2=\"230\"/>'):''}</g>\n<text class=\"bt\" x=\"572\" y=\"196\" text-anchor=\"end\" style=\"text-anchor:end\">Transfer</text><text class=\"bs\" x=\"572\" y=\"212\" style=\"text-anchor:end\">${source==='—'?'Source unavailable':source==='Battery'?'Inverter supply':'Utility supply'}</text>\n<g class=\"batt ${b('battery_replacement_required')==='on'?'bad':bat?'dis':''}\"><rect class=\"bshell\" x=\"420\" y=\"412\" width=\"188\" height=\"72\" rx=\"8\"/><rect class=\"bterm\" x=\"430\" y=\"404\" width=\"20\" height=\"8\" rx=\"2\"/><rect class=\"bterm\" x=\"568\" y=\"404\" width=\"20\" height=\"8\" rx=\"2\"/><rect x=\"428\" y=\"420\" width=\"${w*172/152}\" height=\"56\" rx=\"5\" fill=\"${battColor}\" opacity=\".85\"/><text class=\"soc\" x=\"514\" y=\"456\">${f(soc,0,' %')}</text></g>\n<text class=\"bs\" x=\"514\" y=\"502\">Battery bank</text>\n<g class=\"vbox\"><rect x=\"640\" y=\"404\" width=\"156\" height=\"96\" rx=\"8\"/><text class=\"vlbl\" x=\"652\" y=\"422\">Battery</text><text class=\"vval\" x=\"652\" y=\"446\">${f(n('battery_voltage'),1,' V DC')}</text><text class=\"vsub\" x=\"652\" y=\"468\">${charge?'Charging':discharge?'Discharging':fresh?'Standby':'—'}</text><text class=\"vsub\" x=\"784\" y=\"468\" text-anchor=\"end\">${f(n('temperature_provisional'),1,' °C')}</text><text class=\"vsub\" x=\"652\" y=\"488\">${rt==='Not reported on AC'?'Runtime: n/a on AC':'Runtime: '+rt}</text></g>\n<g class=\"vbox\" transform=\"translate(284 213)\"><rect x=\"640\" y=\"124\" width=\"156\" height=\"92\" rx=\"8\"/><text class=\"vlbl\" x=\"652\" y=\"142\">Output</text><text class=\"vval\" x=\"652\" y=\"166\">${f(vout,1,' V')}</text><text class=\"vsub\" x=\"652\" y=\"187\">${f(n('output_frequency'),1,' Hz')}</text><text class=\"vsub\" x=\"784\" y=\"187\" text-anchor=\"end\">${f(n('output_current'),1,' A')}</text><text class=\"vsub\" x=\"652\" y=\"207\">${f(n('active_power'),0,' W')}</text><text class=\"vsub\" x=\"784\" y=\"207\" text-anchor=\"end\">${f(load,0,' % load')}</text></g>\n<g class=\"load ${on(output)}\"><rect class=\"rack\" x=\"965\" y=\"181\" width=\"78\" height=\"98\" rx=\"8\"/><rect class=\"u\" x=\"975\" y=\"191\" width=\"58\" height=\"20\" rx=\"3\"/><circle class=\"led\" cx=\"1024\" cy=\"201\" r=\"3\"/><rect class=\"u\" x=\"975\" y=\"219\" width=\"58\" height=\"20\" rx=\"3\"/><circle class=\"led\" cx=\"1024\" cy=\"229\" r=\"3\"/><rect class=\"u\" x=\"975\" y=\"247\" width=\"58\" height=\"20\" rx=\"3\"/><circle class=\"led\" cx=\"1024\" cy=\"257\" r=\"3\"/></g>\n<text class=\"ltag\" x=\"1004\" y=\"155\" text-anchor=\"middle\">@LOAD@</text><text class=\"lstat\" x=\"1004\" y=\"300\" text-anchor=\"middle\">${output?'Output energized':fresh&&vout!==null?'Output below 90 V':'—'}</text>\n<g class=\"vbox\" transform=\"translate(-260 -213)\"><rect x=\"900\" y=\"337\" width=\"156\" height=\"78\" rx=\"8\"/><text class=\"vlbl\" x=\"912\" y=\"358\">Protected load</text><text class=\"vval\" x=\"914\" y=\"382\">${f(load,0,' %')}</text><text class=\"vval\" x=\"1042\" y=\"382\" text-anchor=\"end\">${f(n('active_power'),0,' W')}</text><rect x=\"914\" y=\"398\" width=\"128\" height=\"9\" rx=\"4\" fill=\"#263646\"/><rect x=\"914\" y=\"398\" width=\"${load===null?0:128*Math.max(0,Math.min(100,load))/100}\" height=\"9\" rx=\"4\" fill=\"${load===null?M:load>=90?R:load>=75?Y:G}\"/></g>\n<g class=\"legend\" transform=\"translate(30 552)\"><line class=\"lg-ac\" x1=\"0\" y1=\"0\" x2=\"26\" y2=\"0\"/><text x=\"34\" y=\"5\">Utility AC</text><line class=\"lg-dc\" x1=\"120\" y1=\"0\" x2=\"146\" y2=\"0\"/><text x=\"154\" y=\"5\">Battery DC / inverter</text><line class=\"lg-out\" x1=\"320\" y1=\"0\" x2=\"346\" y2=\"0\"/><text x=\"354\" y=\"5\">Protected output</text><line class=\"lg-chg\" x1=\"490\" y1=\"0\" x2=\"516\" y2=\"0\"/><text x=\"524\" y=\"5\">Charging</text><text x=\"765\" y=\"5\">Functional diagram · not an internal wiring schematic</text></g>\n</svg>`;\n\n]]]",
+     "vin": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.input_voltage@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "fin": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.input_frequency@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "vout": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.output_voltage@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "fout": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.output_frequency@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "iout": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.output_current@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "pout": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.active_power@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "lout": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.ups_load@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "load": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.ups_load@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "power": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.active_power@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "soc": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.battery_charge@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "vbat": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.battery_voltage@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "temp": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.temperature_provisional@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     },
+     "rt": {
+      "card": {
+       "type": "custom:button-card",
+       "entity": "@@sensor.battery_runtime@@",
+       "show_name": false,
+       "show_icon": false,
+       "show_state": false,
+       "tap_action": {
+        "action": "more-info"
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "styles": {
+        "card": [
+         {
+          "position": "absolute"
+         },
+         {
+          "top": 0
+         },
+         {
+          "left": 0
+         },
+         {
+          "width": "100%"
+         },
+         {
+          "height": "100%"
+         },
+         {
+          "min-height": 0
+         },
+         {
+          "background": "transparent"
+         },
+         {
+          "border": "none"
+         },
+         {
+          "box-shadow": "none"
+         },
+         {
+          "border-radius": "8px"
+         },
+         {
+          "padding": 0
+         },
+         {
+          "cursor": "pointer"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "extra_styles": "\n.upssvg { font-family: Roboto, \"Segoe UI\", sans-serif; }\n.upssvg text { font-variant-numeric: tabular-nums; }\n.bg { fill: #0d151d; }\n.title { fill: #e8eef4; font-size: 20px; font-weight: 700; }\n.sub { fill: #7d8fa1; font-size: 13px; }\n.cab { fill: url(#g_cab); stroke: #2c3e50; stroke-width: 2; stroke-dasharray: 10 6; }\n.cabt { fill: #8494a5; font-size: 13px; font-weight: 700; letter-spacing: .04em; }\n.ltag { fill: #e8eef4; font-size: 15px; font-weight: 700; }\n.lstat { fill: #7d8fa1; font-size: 13px; font-weight: 600; }\n.bt { fill: #e8eef4; font-size: 13px; font-weight: 700; text-anchor: middle; }\n.bs { fill: #7d8fa1; font-size: 11.5px; font-weight: 600; text-anchor: middle; }\n\n/* ---- power lines ---- */\n.pw .base { fill: none; stroke: #263646; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 1s; }\n.pw .flow { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 3 13; opacity: 0; }\n.pw.on .flow { opacity: 1; animation: upsflow 1.1s linear infinite; }\n.pw.ac.on .base { stroke: #0ea5e9; } .pw.ac .flow { stroke: #bae6fd; }\n.pw.dc.on .base { stroke: #ea580c; } .pw.dc .flow { stroke: #fed7aa; }\n.pw.dc.on .flow { animation-duration: .6s; filter: drop-shadow(0 0 4px #fb923c); }\n.pw.out.on .base { stroke: #10b981; } .pw.out .flow { stroke: #a7f3d0; }\n.pw.chg.on .base { stroke: #a78bfa; } .pw.chg .flow { stroke: #ede9fe; }\n.pw.chg.on.float .flow { animation-duration: 3.2s; opacity: .6; }\n.ld0 .pw.on .flow { animation-duration: 2.4s; } .ld1 .pw.on .flow { animation-duration: 1.4s; }\n.ld2 .pw.on .flow { animation-duration: .9s; }  .ld3 .pw.on .flow { animation-duration: .5s; }\n@keyframes upsflow { to { stroke-dashoffset: -16; } }\n\n/* ---- source, breakers, transformer, relay ---- */\n.src circle { fill: #0f1a24; stroke: #4b5d70; stroke-width: 2.5; }\n.src path { fill: none; stroke: #4b5d70; stroke-width: 2.5; stroke-linecap: round; }\n.src.on circle { stroke: #38bdf8; filter: drop-shadow(0 0 6px #38bdf855); } .src.on path { stroke: #7dd3fc; }\n.term { fill: #0d151d; stroke: #cbd5e1; stroke-width: 2; }\n.brk .blade, .relay .blade, .relay .pivline { stroke: #cbd5e1; stroke-width: 3.5; stroke-linecap: round; transition: transform .5s; }\n.brk .blade { transform-box: view-box; }\n.brk.open .blade { transform: rotate(-32deg); stroke: #f87171; }\n.brk .arc { fill: none; stroke: #7d8fa1; stroke-width: 1.5; }\n.xfmr circle { fill: none; stroke: #9fb0c0; stroke-width: 2.5; }\n.node { fill: #cbd5e1; }\n.relay .blade { transform-box: view-box; transform-origin: 620px 230px; }\n.relay.batt .blade { transform: none; stroke: #fb923c; }\n.relay.util .blade { stroke: #7dd3fc; }\n.blk rect { fill: #111c26; stroke: #3a4d60; stroke-width: 1.8; transition: stroke .6s; }\n.blk.act rect { stroke: #a78bfa; } .blk.act.dc rect { stroke: #fb923c; filter: drop-shadow(0 0 5px #fb923c66); }\n\n/* ---- battery ---- */\n.bshell { fill: #0b141b; stroke: #8aa2b3; stroke-width: 2.5; }\n.bterm { fill: #8aa2b3; }\n.bfill { fill: #10b981; transform-box: fill-box; transform-origin: left center; transition: transform 1.2s, fill .6s; opacity: .85; }\n.bfill.warn { fill: #f59e0b; } .bfill.crit { fill: #ef4444; animation: upsblink 1s steps(2) infinite; }\n.soc0 { transform: scaleX(0.02); } .soc1 { transform: scaleX(.1); } .soc2 { transform: scaleX(.2); } .soc3 { transform: scaleX(.3); }\n.soc4 { transform: scaleX(.4); } .soc5 { transform: scaleX(.5); } .soc6 { transform: scaleX(.6); } .soc7 { transform: scaleX(.7); }\n.soc8 { transform: scaleX(.8); } .soc9 { transform: scaleX(.9); } .soc10 { transform: scaleX(1); }\n.soc { fill: #f8fafc; font-size: 22px; font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #0b141b; stroke-width: 3px; }\n.batt.dis .bshell { stroke: #fb923c; animation: upspulse 1.6s ease-in-out infinite; }\n.batt.eol .bshell { stroke: #fbbf24; } .batt.bad .bshell { stroke: #f87171; animation: upsblink 1s steps(2) infinite; }\n\n/* ---- loads ---- */\n.rack { fill: #142230; stroke: #4b5d70; stroke-width: 2; }\n.load .u { fill: #0b141b; stroke: #2a3b4d; }\n.load .led { fill: #334155; }\n.load.on .rack { stroke: #10b981; }\n.load.on .led { fill: #34d399; animation: upsled 1.3s steps(2) infinite; }\n.load.on .led:nth-of-type(2n) { animation-delay: .4s; }\n@keyframes upsled { 50% { fill: #065f46; } }\n\n/* ---- values / status ---- */\n.vbox > rect:first-child { fill: #0b131b; stroke: #243445; }\n.vlbl { fill: #7d8fa1; font-size: 12px; }\n.vval { fill: #e8eef4; font-size: 19px; font-weight: 700; }\n.vsub { fill: #a5b4c3; font-size: 12px; font-weight: 600; }\n.status rect { fill: #0b131b; stroke: #243445; stroke-width: 1.5; }\n.stxt { fill: #e8eef4; font-size: 15px; font-weight: 700; letter-spacing: .03em; }\n.status .sled { fill: #64748b; }\n.status.ok .sled { fill: #34d399; animation: upspulse 2s ease-in-out infinite; } .status.ok rect { stroke: #34d39966; }\n.status.warn .sled { fill: #fb923c; animation: upsblink 1s steps(2) infinite; } .status.warn rect { stroke: #fb923c; }\n.status.bad .sled { fill: #f87171; animation: upsblink .8s steps(2) infinite; } .status.bad rect { stroke: #f87171; }\n.banner { display: none; }\n.banner.on { display: inline; animation: upsblink 1.2s steps(2) infinite; }\n.banner rect { fill: #7f1d1d; stroke: #f87171; stroke-width: 2; }\n.banner text { fill: #fee2e2; font-size: 17px; font-weight: 800; text-anchor: middle; letter-spacing: .05em; }\n@keyframes upsblink { 50% { opacity: .3; } }\n@keyframes upspulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }\n.legend text { fill: #8494a5; font-size: 12px; font-weight: 600; }\n.lg-ac { stroke: #0ea5e9; stroke-width: 6; stroke-linecap: round; } .lg-dc { stroke: #ea580c; stroke-width: 6; stroke-linecap: round; }\n.lg-out { stroke: #10b981; stroke-width: 6; stroke-linecap: round; } .lg-chg { stroke: #a78bfa; stroke-width: 6; stroke-linecap: round; }\n .upssvg {cursor:default;}\n#container > div > button-card { position:absolute !important; top:0; left:0; width:100% !important; height:100% !important; max-width:none !important; }\ndiv[style*=\"grid-area\"] > button-card { position:absolute !important; top:0; left:0; width:100% !important; height:100% !important; max-width:none !important; }\n.upssvg text { pointer-events:none; }\n"
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "repeat(3, minmax(0, 1fr))",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "mediaquery": {
+    "(max-width: 900px)": {
+     "grid-template-columns": "minmax(0, 1fr)"
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "show_name": false,
+    "show_icon": false,
+    "show_state": false,
+    "tap_action": {
+     "action": "none"
+    },
+    "triggers_update": [
+     "@@binary_sensor.ac_present@@",
+     "@@binary_sensor.on_battery@@",
+     "@@binary_sensor.battery_charging@@",
+     "@@binary_sensor.battery_discharging@@",
+     "@@binary_sensor.low_battery@@",
+     "@@binary_sensor.battery_replacement_required@@",
+     "@@binary_sensor.overload@@",
+     "@@binary_sensor.overtemperature@@",
+     "@@binary_sensor.internal_failure@@",
+     "@@binary_sensor.shutdown_imminent@@",
+     "@@binary_sensor.usb_communication@@",
+     "@@sensor.input_voltage@@",
+     "@@sensor.output_voltage@@",
+     "@@sensor.input_frequency@@",
+     "@@sensor.output_frequency@@",
+     "@@sensor.active_power@@",
+     "@@sensor.output_current@@",
+     "@@sensor.ups_load@@",
+     "@@sensor.battery_charge@@",
+     "@@sensor.battery_voltage@@",
+     "@@sensor.battery_runtime@@",
+     "@@sensor.battery_runtime_availability@@",
+     "@@sensor.temperature_provisional@@",
+     "@@sensor.last_valid_usb_data_age@@",
+     "@@sensor.battery_test_result_code@@",
+     "@@sensor.low_transfer_voltage@@",
+     "@@sensor.high_transfer_voltage@@",
+     "@@sensor.audible_alarm_setting@@",
+     "@@sensor.rated_apparent_power@@"
+    ],
+    "custom_fields": {
+     "p": "[[[\n\nconst E=@MAP@;\nconst S=k=>states[E['sensor.'+k]]?.state;\nconst B=k=>states[E['binary_sensor.'+k]]?.state;\nconst num=x=>{let v=Number.parseFloat(x);return Number.isFinite(v)?v:null};\nconst age=num(S('last_valid_usb_data_age'));\nconst fresh=B('usb_communication')==='on'&&age!==null&&age<=15;\nconst n=k=>fresh?num(S(k)):null;\nconst b=k=>fresh?B(k):null;\nconst f=(v,d=1,u='')=>v===null?'—':v.toFixed(d)+u;\nconst t=(k)=>fresh&&S(k)&&!['unknown','unavailable'].includes(S(k))?S(k):'—';\nconst G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\nconst flags=[['low_battery','Low battery'],['battery_replacement_required','Replace battery'],['overload','Overload'],['overtemperature','Overtemperature'],['internal_failure','Internal failure'],['shutdown_imminent','Shutdown imminent']];\nconst active=flags.filter(([k])=>b(k)==='on');\nconst unknown=flags.some(([k])=>!['on','off'].includes(b(k)));\nconst ac=b('ac_present')==='on', bat=b('on_battery')==='on', charge=b('battery_charging')==='on', discharge=b('battery_discharging')==='on';\nconst knownPower=['on','off'].includes(b('ac_present'))&&['on','off'].includes(b('on_battery'));\nconst status=!fresh?'NO LIVE DATA':active.length?'ALARM':bat?'ON BATTERY':!knownPower||unknown||!ac?'STATUS PENDING':'ONLINE';\nconst statusColor=!fresh||unknown||!knownPower?Y:active.length?R:bat?O:ac?G:Y;\nconst source=!fresh||!knownPower?'—':bat?'Battery':ac?'Utility':'—';\nconst soc=n('battery_charge'),load=n('ups_load'),vin=n('input_voltage'),vout=n('output_voltage');\nconst out=vout!==null&&vout>=90;\nconst runtime=n('battery_runtime');\nconst rt=runtime!==null?f(runtime/60,1,' min'):t('battery_runtime_availability')==='Not reported while on AC'?'Not reported on AC':'—';\nconst battColor=soc===null?M:soc<25?R:soc<60?Y:G;\nconst tc=(k)=>{const x=b(k);return x==='on'?'Yes':x==='off'?'No':'—'};\nconst row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\nconst head=t=>`<div class=\"ph\"><span>${t}</span></div>`;\nreturn `<div class=\"pn\">${head('Status')}${row('UPS state',status,statusColor)}${row('Power source',source,source==='Battery'?O:source==='Utility'?G:M)}${row('Battery health',b('battery_replacement_required')==='on'?'Replace battery':b('battery_replacement_required')==='off'?'No replacement flag':'—',b('battery_replacement_required')==='on'?R:M)}${row('Active alarms',!fresh||unknown?'Unavailable':active.length?active.length+' active':'None',active.length?R:!fresh||unknown?Y:G)}${row('USB telemetry',fresh?'OK · '+f(age,1,' s ago'):'No live data',fresh?G:Y)}${row('Battery test code',f(n('battery_test_result_code'),0))}</div>`;\n]]]"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"p\""
+      },
+      {
+       "grid-template-columns": "1fr"
+      }
+     ],
+     "card": [
+      {
+       "padding": 0
+      },
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "overflow": "hidden"
+      },
+      {
+       "cursor": "default"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "custom_fields": {
+      "p": [
+       {
+        "width": "100%"
+       },
+       {
+        "align-self": "start"
+       }
+      ]
+     }
+    },
+    "extra_styles": ".pn{text-align:left;padding:16px 18px 14px;color:#e8eef4;font-variant-numeric:tabular-nums}.ph{display:block;justify-content:flex-start;align-items:center;gap:8px;text-align:left;width:100%;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8494a5;margin-bottom:10px}.ph ha-icon{--mdc-icon-size:18px;color:#38bdf8;flex:none;width:18px;height:18px;display:inline-flex}.r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid #1a2531;font-size:13px}.r:first-of-type{border-top:none}.r span{color:#8494a5}.r b{font-weight:700;text-align:right}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chip{border:1px solid;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}"
+   },
+   {
+    "type": "custom:button-card",
+    "show_name": false,
+    "show_icon": false,
+    "show_state": false,
+    "tap_action": {
+     "action": "none"
+    },
+    "triggers_update": [
+     "@@binary_sensor.ac_present@@",
+     "@@binary_sensor.on_battery@@",
+     "@@binary_sensor.battery_charging@@",
+     "@@binary_sensor.battery_discharging@@",
+     "@@binary_sensor.low_battery@@",
+     "@@binary_sensor.battery_replacement_required@@",
+     "@@binary_sensor.overload@@",
+     "@@binary_sensor.overtemperature@@",
+     "@@binary_sensor.internal_failure@@",
+     "@@binary_sensor.shutdown_imminent@@",
+     "@@binary_sensor.usb_communication@@",
+     "@@sensor.input_voltage@@",
+     "@@sensor.output_voltage@@",
+     "@@sensor.input_frequency@@",
+     "@@sensor.output_frequency@@",
+     "@@sensor.active_power@@",
+     "@@sensor.output_current@@",
+     "@@sensor.ups_load@@",
+     "@@sensor.battery_charge@@",
+     "@@sensor.battery_voltage@@",
+     "@@sensor.battery_runtime@@",
+     "@@sensor.battery_runtime_availability@@",
+     "@@sensor.temperature_provisional@@",
+     "@@sensor.last_valid_usb_data_age@@",
+     "@@sensor.battery_test_result_code@@",
+     "@@sensor.low_transfer_voltage@@",
+     "@@sensor.high_transfer_voltage@@",
+     "@@sensor.audible_alarm_setting@@",
+     "@@sensor.rated_apparent_power@@"
+    ],
+    "custom_fields": {
+     "p": "[[[\n\nconst E=@MAP@;\nconst S=k=>states[E['sensor.'+k]]?.state;\nconst B=k=>states[E['binary_sensor.'+k]]?.state;\nconst num=x=>{let v=Number.parseFloat(x);return Number.isFinite(v)?v:null};\nconst age=num(S('last_valid_usb_data_age'));\nconst fresh=B('usb_communication')==='on'&&age!==null&&age<=15;\nconst n=k=>fresh?num(S(k)):null;\nconst b=k=>fresh?B(k):null;\nconst f=(v,d=1,u='')=>v===null?'—':v.toFixed(d)+u;\nconst t=(k)=>fresh&&S(k)&&!['unknown','unavailable'].includes(S(k))?S(k):'—';\nconst G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\nconst flags=[['low_battery','Low battery'],['battery_replacement_required','Replace battery'],['overload','Overload'],['overtemperature','Overtemperature'],['internal_failure','Internal failure'],['shutdown_imminent','Shutdown imminent']];\nconst active=flags.filter(([k])=>b(k)==='on');\nconst unknown=flags.some(([k])=>!['on','off'].includes(b(k)));\nconst ac=b('ac_present')==='on', bat=b('on_battery')==='on', charge=b('battery_charging')==='on', discharge=b('battery_discharging')==='on';\nconst knownPower=['on','off'].includes(b('ac_present'))&&['on','off'].includes(b('on_battery'));\nconst status=!fresh?'NO LIVE DATA':active.length?'ALARM':bat?'ON BATTERY':!knownPower||unknown||!ac?'STATUS PENDING':'ONLINE';\nconst statusColor=!fresh||unknown||!knownPower?Y:active.length?R:bat?O:ac?G:Y;\nconst source=!fresh||!knownPower?'—':bat?'Battery':ac?'Utility':'—';\nconst soc=n('battery_charge'),load=n('ups_load'),vin=n('input_voltage'),vout=n('output_voltage');\nconst out=vout!==null&&vout>=90;\nconst runtime=n('battery_runtime');\nconst rt=runtime!==null?f(runtime/60,1,' min'):t('battery_runtime_availability')==='Not reported while on AC'?'Not reported on AC':'—';\nconst battColor=soc===null?M:soc<25?R:soc<60?Y:G;\nconst tc=(k)=>{const x=b(k);return x==='on'?'Yes':x==='off'?'No':'—'};\nconst row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\nconst head=t=>`<div class=\"ph\"><span>${t}</span></div>`;\nreturn `<div class=\"pn\">${head('Power')}${row('Input',f(vin,1,' V')+' · '+f(n('input_frequency'),1,' Hz'))}${row('Output',f(vout,1,' V')+' · '+f(n('output_frequency'),1,' Hz'))}${row('Output current',f(n('output_current'),2,' A'))}${row('Load',f(load,0,' %'),load===null?M:load>=90?R:load>=75?Y:G)}${row('Active power',f(n('active_power'),0,' W'))}${row('Transfer window',f(n('low_transfer_voltage'),0,' V')+' / '+f(n('high_transfer_voltage'),0,' V'))}</div>`;\n]]]"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"p\""
+      },
+      {
+       "grid-template-columns": "1fr"
+      }
+     ],
+     "card": [
+      {
+       "padding": 0
+      },
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "overflow": "hidden"
+      },
+      {
+       "cursor": "default"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "custom_fields": {
+      "p": [
+       {
+        "width": "100%"
+       },
+       {
+        "align-self": "start"
+       }
+      ]
+     }
+    },
+    "extra_styles": ".pn{text-align:left;padding:16px 18px 14px;color:#e8eef4;font-variant-numeric:tabular-nums}.ph{display:block;justify-content:flex-start;align-items:center;gap:8px;text-align:left;width:100%;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8494a5;margin-bottom:10px}.ph ha-icon{--mdc-icon-size:18px;color:#38bdf8;flex:none;width:18px;height:18px;display:inline-flex}.r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid #1a2531;font-size:13px}.r:first-of-type{border-top:none}.r span{color:#8494a5}.r b{font-weight:700;text-align:right}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chip{border:1px solid;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}"
+   },
+   {
+    "type": "custom:button-card",
+    "show_name": false,
+    "show_icon": false,
+    "show_state": false,
+    "tap_action": {
+     "action": "none"
+    },
+    "triggers_update": [
+     "@@binary_sensor.ac_present@@",
+     "@@binary_sensor.on_battery@@",
+     "@@binary_sensor.battery_charging@@",
+     "@@binary_sensor.battery_discharging@@",
+     "@@binary_sensor.low_battery@@",
+     "@@binary_sensor.battery_replacement_required@@",
+     "@@binary_sensor.overload@@",
+     "@@binary_sensor.overtemperature@@",
+     "@@binary_sensor.internal_failure@@",
+     "@@binary_sensor.shutdown_imminent@@",
+     "@@binary_sensor.usb_communication@@",
+     "@@sensor.input_voltage@@",
+     "@@sensor.output_voltage@@",
+     "@@sensor.input_frequency@@",
+     "@@sensor.output_frequency@@",
+     "@@sensor.active_power@@",
+     "@@sensor.output_current@@",
+     "@@sensor.ups_load@@",
+     "@@sensor.battery_charge@@",
+     "@@sensor.battery_voltage@@",
+     "@@sensor.battery_runtime@@",
+     "@@sensor.battery_runtime_availability@@",
+     "@@sensor.temperature_provisional@@",
+     "@@sensor.last_valid_usb_data_age@@",
+     "@@sensor.battery_test_result_code@@",
+     "@@sensor.low_transfer_voltage@@",
+     "@@sensor.high_transfer_voltage@@",
+     "@@sensor.audible_alarm_setting@@",
+     "@@sensor.rated_apparent_power@@"
+    ],
+    "custom_fields": {
+     "p": "[[[\n\nconst E=@MAP@;\nconst S=k=>states[E['sensor.'+k]]?.state;\nconst B=k=>states[E['binary_sensor.'+k]]?.state;\nconst num=x=>{let v=Number.parseFloat(x);return Number.isFinite(v)?v:null};\nconst age=num(S('last_valid_usb_data_age'));\nconst fresh=B('usb_communication')==='on'&&age!==null&&age<=15;\nconst n=k=>fresh?num(S(k)):null;\nconst b=k=>fresh?B(k):null;\nconst f=(v,d=1,u='')=>v===null?'—':v.toFixed(d)+u;\nconst t=(k)=>fresh&&S(k)&&!['unknown','unavailable'].includes(S(k))?S(k):'—';\nconst G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\nconst flags=[['low_battery','Low battery'],['battery_replacement_required','Replace battery'],['overload','Overload'],['overtemperature','Overtemperature'],['internal_failure','Internal failure'],['shutdown_imminent','Shutdown imminent']];\nconst active=flags.filter(([k])=>b(k)==='on');\nconst unknown=flags.some(([k])=>!['on','off'].includes(b(k)));\nconst ac=b('ac_present')==='on', bat=b('on_battery')==='on', charge=b('battery_charging')==='on', discharge=b('battery_discharging')==='on';\nconst knownPower=['on','off'].includes(b('ac_present'))&&['on','off'].includes(b('on_battery'));\nconst status=!fresh?'NO LIVE DATA':active.length?'ALARM':bat?'ON BATTERY':!knownPower||unknown||!ac?'STATUS PENDING':'ONLINE';\nconst statusColor=!fresh||unknown||!knownPower?Y:active.length?R:bat?O:ac?G:Y;\nconst source=!fresh||!knownPower?'—':bat?'Battery':ac?'Utility':'—';\nconst soc=n('battery_charge'),load=n('ups_load'),vin=n('input_voltage'),vout=n('output_voltage');\nconst out=vout!==null&&vout>=90;\nconst runtime=n('battery_runtime');\nconst rt=runtime!==null?f(runtime/60,1,' min'):t('battery_runtime_availability')==='Not reported while on AC'?'Not reported on AC':'—';\nconst battColor=soc===null?M:soc<25?R:soc<60?Y:G;\nconst tc=(k)=>{const x=b(k);return x==='on'?'Yes':x==='off'?'No':'—'};\nconst row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\nconst head=t=>`<div class=\"ph\"><span>${t}</span></div>`;\nreturn `<div class=\"pn\">${head('Battery')}${row('State of charge',f(soc,0,' %'),battColor)}${row('Runtime remaining',rt)}${row('Battery voltage',f(n('battery_voltage'),1,' V DC'))}${row('Charging / discharging',tc('battery_charging')+' / '+tc('battery_discharging'))}${row('Temperature (provisional)',f(n('temperature_provisional'),1,' '+(states[E['sensor.temperature_provisional']]?.attributes?.unit_of_measurement||'')))}${row('Audible alarm',t('audible_alarm_setting'))}</div>`;\n]]]"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"p\""
+      },
+      {
+       "grid-template-columns": "1fr"
+      }
+     ],
+     "card": [
+      {
+       "padding": 0
+      },
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "overflow": "hidden"
+      },
+      {
+       "cursor": "default"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "custom_fields": {
+      "p": [
+       {
+        "width": "100%"
+       },
+       {
+        "align-self": "start"
+       }
+      ]
+     }
+    },
+    "extra_styles": ".pn{text-align:left;padding:16px 18px 14px;color:#e8eef4;font-variant-numeric:tabular-nums}.ph{display:block;justify-content:flex-start;align-items:center;gap:8px;text-align:left;width:100%;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8494a5;margin-bottom:10px}.ph ha-icon{--mdc-icon-size:18px;color:#38bdf8;flex:none;width:18px;height:18px;display:inline-flex}.r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid #1a2531;font-size:13px}.r:first-of-type{border-top:none}.r span{color:#8494a5}.r b{font-weight:700;text-align:right}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chip{border:1px solid;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}"
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "show_name": false,
+    "show_icon": false,
+    "show_state": false,
+    "tap_action": {
+     "action": "none"
+    },
+    "triggers_update": [
+     "@@binary_sensor.ac_present@@",
+     "@@binary_sensor.on_battery@@",
+     "@@binary_sensor.battery_charging@@",
+     "@@binary_sensor.battery_discharging@@",
+     "@@binary_sensor.low_battery@@",
+     "@@binary_sensor.battery_replacement_required@@",
+     "@@binary_sensor.overload@@",
+     "@@binary_sensor.overtemperature@@",
+     "@@binary_sensor.internal_failure@@",
+     "@@binary_sensor.shutdown_imminent@@",
+     "@@binary_sensor.usb_communication@@",
+     "@@sensor.input_voltage@@",
+     "@@sensor.output_voltage@@",
+     "@@sensor.input_frequency@@",
+     "@@sensor.output_frequency@@",
+     "@@sensor.active_power@@",
+     "@@sensor.output_current@@",
+     "@@sensor.ups_load@@",
+     "@@sensor.battery_charge@@",
+     "@@sensor.battery_voltage@@",
+     "@@sensor.battery_runtime@@",
+     "@@sensor.battery_runtime_availability@@",
+     "@@sensor.temperature_provisional@@",
+     "@@sensor.last_valid_usb_data_age@@",
+     "@@sensor.battery_test_result_code@@",
+     "@@sensor.low_transfer_voltage@@",
+     "@@sensor.high_transfer_voltage@@",
+     "@@sensor.audible_alarm_setting@@",
+     "@@sensor.rated_apparent_power@@"
+    ],
+    "custom_fields": {
+     "p": "[[[\n\nconst E=@MAP@;\nconst S=k=>states[E['sensor.'+k]]?.state;\nconst B=k=>states[E['binary_sensor.'+k]]?.state;\nconst num=x=>{let v=Number.parseFloat(x);return Number.isFinite(v)?v:null};\nconst age=num(S('last_valid_usb_data_age'));\nconst fresh=B('usb_communication')==='on'&&age!==null&&age<=15;\nconst n=k=>fresh?num(S(k)):null;\nconst b=k=>fresh?B(k):null;\nconst f=(v,d=1,u='')=>v===null?'—':v.toFixed(d)+u;\nconst t=(k)=>fresh&&S(k)&&!['unknown','unavailable'].includes(S(k))?S(k):'—';\nconst G='#34d399',Y='#fbbf24',R='#f87171',O='#fb923c',M='#8494a5';\nconst flags=[['low_battery','Low battery'],['battery_replacement_required','Replace battery'],['overload','Overload'],['overtemperature','Overtemperature'],['internal_failure','Internal failure'],['shutdown_imminent','Shutdown imminent']];\nconst active=flags.filter(([k])=>b(k)==='on');\nconst unknown=flags.some(([k])=>!['on','off'].includes(b(k)));\nconst ac=b('ac_present')==='on', bat=b('on_battery')==='on', charge=b('battery_charging')==='on', discharge=b('battery_discharging')==='on';\nconst knownPower=['on','off'].includes(b('ac_present'))&&['on','off'].includes(b('on_battery'));\nconst status=!fresh?'NO LIVE DATA':active.length?'ALARM':bat?'ON BATTERY':!knownPower||unknown||!ac?'STATUS PENDING':'ONLINE';\nconst statusColor=!fresh||unknown||!knownPower?Y:active.length?R:bat?O:ac?G:Y;\nconst source=!fresh||!knownPower?'—':bat?'Battery':ac?'Utility':'—';\nconst soc=n('battery_charge'),load=n('ups_load'),vin=n('input_voltage'),vout=n('output_voltage');\nconst out=vout!==null&&vout>=90;\nconst runtime=n('battery_runtime');\nconst rt=runtime!==null?f(runtime/60,1,' min'):t('battery_runtime_availability')==='Not reported while on AC'?'Not reported on AC':'—';\nconst battColor=soc===null?M:soc<25?R:soc<60?Y:G;\nconst tc=(k)=>{const x=b(k);return x==='on'?'Yes':x==='off'?'No':'—'};\nconst row=(l,v,c)=>`<div class=\"r\"><span>${l}</span><b style=\"${c?'color:'+c:''}\">${v}</b></div>`;\nconst head=t=>`<div class=\"ph\"><span>${t}</span></div>`;\nconst chips=active.map(([k,label])=>`<span class=\"chip\" style=\"color:${R};border-color:${R}88;background:${R}14\">${label}</span>`).join('');return `<div class=\"pn\">${head('Active alarms')}<div class=\"chips\">${chips}${!fresh||unknown?`<span class=\"chip\" style=\"color:${Y};border-color:${Y}88\">${!fresh?'Live alarm status unavailable':'Some alarm flags unavailable'}</span>`:active.length?'':`<span class=\"chip\" style=\"color:${G};border-color:${G}88;background:${G}14\">All clear — ${flags.length} UPS fault flags monitored</span>`}</div></div>`;\n]]]"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"p\""
+      },
+      {
+       "grid-template-columns": "1fr"
+      }
+     ],
+     "card": [
+      {
+       "padding": 0
+      },
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "overflow": "hidden"
+      },
+      {
+       "cursor": "default"
+      }
+     ],
+     "custom_fields": {
+      "p": [
+       {
+        "width": "100%"
+       },
+       {
+        "align-self": "start"
+       }
+      ]
+     }
+    },
+    "extra_styles": ".pn{text-align:left;padding:16px 18px 14px;color:#e8eef4;font-variant-numeric:tabular-nums}.ph{display:block;justify-content:flex-start;align-items:center;gap:8px;text-align:left;width:100%;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8494a5;margin-bottom:10px}.ph ha-icon{--mdc-icon-size:18px;color:#38bdf8;flex:none;width:18px;height:18px;display:inline-flex}.r{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid #1a2531;font-size:13px}.r:first-of-type{border-top:none}.r span{color:#8494a5}.r b{font-weight:700;text-align:right}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.chip{border:1px solid;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}"
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "name": "Measurements",
+    "tap_action": {
+     "action": "none"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"n l\""
+      },
+      {
+       "grid-template-columns": "auto 1fr"
+      },
+      {
+       "column-gap": "12px"
+      },
+      {
+       "align-items": "baseline"
+      }
+     ],
+     "card": [
+      {
+       "background": "transparent"
+      },
+      {
+       "border": "none"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "14px 4px 0"
+      },
+      {
+       "cursor": "default"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "16px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "#e8eef4"
+      }
+     ],
+     "label": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      },
+      {
+       "white-space": "normal"
+      },
+      {
+       "text-align": "left"
+      }
+     ]
+    },
+    "label": "Select any value for its history",
+    "show_label": true
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "repeat(6, minmax(0, 1fr))",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "mediaquery": {
+    "(max-width: 600px)": {
+     "grid-template-columns": "repeat(2, minmax(0, 1fr))"
+    },
+    "(max-width: 900px)": {
+     "grid-template-columns": "repeat(3, minmax(0, 1fr))"
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.input_voltage@@",
+    "name": "Input voltage",
+    "icon": "mdi:sine-wave",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' V'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.output_voltage@@",
+    "name": "Output voltage",
+    "icon": "mdi:sine-wave",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' V'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.input_frequency@@",
+    "name": "Input freq.",
+    "icon": "mdi:pulse",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' Hz'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.output_frequency@@",
+    "name": "Output freq.",
+    "icon": "mdi:pulse",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' Hz'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.output_current@@",
+    "name": "Output current",
+    "icon": "mdi:current-ac",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' A'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.active_power@@",
+    "name": "Active power",
+    "icon": "mdi:flash",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(0) + ' W'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.ups_load@@",
+    "name": "UPS load",
+    "icon": "mdi:gauge",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(0) + ' %'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.battery_charge@@",
+    "name": "Battery charge",
+    "icon": "mdi:battery-high",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(0) + ' %'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.battery_voltage@@",
+    "name": "Battery voltage",
+    "icon": "mdi:car-battery",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' V DC'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.temperature_provisional@@",
+    "name": "Temperature",
+    "icon": "mdi:thermometer",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' °C'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.battery_runtime@@",
+    "name": "Runtime",
+    "icon": "mdi:timer-outline",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'N/A on AC'; const v=parseFloat(s); return isNaN(v) ? s : (v*(1/60)).toFixed(1) + ' min'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.last_valid_usb_data_age@@",
+    "name": "USB data age",
+    "icon": "mdi:usb",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' s'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "name": "Power quality",
+    "tap_action": {
+     "action": "none"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"n l\""
+      },
+      {
+       "grid-template-columns": "auto 1fr"
+      },
+      {
+       "column-gap": "12px"
+      },
+      {
+       "align-items": "baseline"
+      }
+     ],
+     "card": [
+      {
+       "background": "transparent"
+      },
+      {
+       "border": "none"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "14px 4px 0"
+      },
+      {
+       "cursor": "default"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "16px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "#e8eef4"
+      }
+     ],
+     "label": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      },
+      {
+       "white-space": "normal"
+      },
+      {
+       "text-align": "left"
+      }
+     ]
+    },
+    "label": "Detected locally on the ESP32 from fast USB samples; counters restart at boot",
+    "show_label": true
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "repeat(6, minmax(0, 1fr))",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "mediaquery": {
+    "(max-width: 600px)": {
+     "grid-template-columns": "repeat(2, minmax(0, 1fr))"
+    },
+    "(max-width: 900px)": {
+     "grid-template-columns": "repeat(3, minmax(0, 1fr))"
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.voltage_event_status@@",
+    "name": "Voltage status",
+    "icon": "mdi:shield-check-outline",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ''; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.voltage_event_count_since_boot@@",
+    "name": "Voltage events",
+    "icon": "mdi:counter",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(0) + ''; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.ac_failure_count_since_boot@@",
+    "name": "AC failures",
+    "icon": "mdi:power-plug-off-outline",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'None seen'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(0) + ''; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.input_voltage_minimum_since_boot@@",
+    "name": "Min since boot",
+    "icon": "mdi:arrow-collapse-down",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' V'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.input_voltage_maximum_since_boot@@",
+    "name": "Max since boot",
+    "icon": "mdi:arrow-collapse-up",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(1) + ' V'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.input_voltage_sample_interval@@",
+    "name": "Sample interval",
+    "icon": "mdi:timer-sand",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; const v=parseFloat(s); return isNaN(v) ? s : (v*1).toFixed(0) + ' ms'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "type": "conditional",
+  "conditions": [
+   {
+    "condition": "state",
+    "entity": "@@sensor.last_voltage_event@@",
+    "state": "unknown"
+   },
+   {
+    "condition": "state",
+    "entity": "@@sensor.last_ac_failure_event@@",
+    "state": "unknown"
+   }
+  ],
+  "card": {
+   "type": "custom:layout-card",
+   "layout_type": "custom:grid-layout",
+   "layout": {
+    "grid-template-columns": "minmax(0, 1fr)",
+    "grid-gap": "0 2px",
+    "margin": "-4px 0 -8px",
+    "padding": "0"
+   },
+   "cards": [
+    {
+     "type": "custom:button-card",
+     "name": "No voltage event or AC failure reported since the ESP32 started",
+     "icon": "mdi:check-circle-outline",
+     "tap_action": {
+      "action": "none"
+     },
+     "styles": {
+      "grid": [
+       {
+        "grid-template-areas": "\"i n\""
+       },
+       {
+        "grid-template-columns": "34px minmax(0, 1fr)"
+       },
+       {
+        "column-gap": "10px"
+       }
+      ],
+      "card": [
+       {
+        "background": "#101922"
+       },
+       {
+        "border": "1px solid #1d2a37"
+       },
+       {
+        "border-radius": "14px"
+       },
+       {
+        "box-shadow": "none"
+       },
+       {
+        "padding": "12px 14px"
+       },
+       {
+        "cursor": "default"
+       }
+      ],
+      "name": [
+       {
+        "justify-self": "start"
+       },
+       {
+        "font-size": "13px"
+       },
+       {
+        "color": "#c3cfdb"
+       },
+       {
+        "white-space": "normal"
+       },
+       {
+        "text-align": "left"
+       }
+      ],
+      "icon": [
+       {
+        "width": "22px"
+       },
+       {
+        "color": "#34d399"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "type": "conditional",
+  "conditions": [
+   {
+    "condition": "or",
+    "conditions": [
+     {
+      "condition": "state",
+      "entity": "@@sensor.last_voltage_event@@",
+      "state_not": "unknown"
+     },
+     {
+      "condition": "state",
+      "entity": "@@sensor.last_ac_failure_event@@",
+      "state_not": "unknown"
+     }
+    ]
+   }
+  ],
+  "card": {
+   "type": "custom:layout-card",
+   "layout_type": "custom:grid-layout",
+   "layout": {
+    "grid-template-columns": "minmax(0, 1fr)",
+    "grid-gap": "0 2px",
+    "margin": "-4px 0 -8px",
+    "padding": "0"
+   },
+   "cards": [
+    {
+     "type": "entities",
+     "title": "Last observed events",
+     "show_header_toggle": false,
+     "entities": [
+      {
+       "entity": "@@sensor.last_voltage_event@@",
+       "name": "Last Voltage Event"
+      },
+      {
+       "entity": "@@sensor.last_voltage_event_start_time@@",
+       "name": "Event Start"
+      },
+      {
+       "entity": "@@sensor.last_voltage_event_observed_duration@@",
+       "name": "Observed Duration"
+      },
+      {
+       "entity": "@@sensor.last_voltage_event_minimum@@",
+       "name": "Event Minimum"
+      },
+      {
+       "entity": "@@sensor.last_voltage_event_maximum@@",
+       "name": "Event Maximum"
+      },
+      {
+       "entity": "@@sensor.last_ac_failure_event@@",
+       "name": "Last AC Failure"
+      },
+      {
+       "entity": "@@sensor.last_ac_failure_observed_duration@@",
+       "name": "AC Failure Duration"
+      }
+     ],
+     "card_mod": {
+      "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "name": "Trends · 24 h",
+    "tap_action": {
+     "action": "none"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"n l\""
+      },
+      {
+       "grid-template-columns": "auto 1fr"
+      },
+      {
+       "column-gap": "12px"
+      },
+      {
+       "align-items": "baseline"
+      }
+     ],
+     "card": [
+      {
+       "background": "transparent"
+      },
+      {
+       "border": "none"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "14px 4px 0"
+      },
+      {
+       "cursor": "default"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "16px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "#e8eef4"
+      }
+     ],
+     "label": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      },
+      {
+       "white-space": "normal"
+      },
+      {
+       "text-align": "left"
+      }
+     ]
+    },
+    "label": "Recorded telemetry, about every 30 s",
+    "show_label": true
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "repeat(2, minmax(0, 1fr))",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "mediaquery": {
+    "(max-width: 800px)": {
+     "grid-template-columns": "minmax(0, 1fr)"
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "custom:apexcharts-card",
+    "graph_span": "24h",
+    "header": {
+     "show": true,
+     "title": "Input / Output Voltage",
+     "show_states": true,
+     "colorize_states": true
+    },
+    "apex_config": {
+     "chart": {
+      "height": 220,
+      "background": "transparent"
+     },
+     "legend": {
+      "show": false
+     },
+     "grid": {
+      "borderColor": "#1d2a37"
+     },
+     "tooltip": {
+      "theme": "dark",
+      "x": {
+       "format": "MM/dd HH:mm"
+      }
+     }
+    },
+    "yaxis": [
+     {
+      "decimals": 1,
+      "apex_config": {
+       "title": {
+        "text": "V"
+       },
+       "tickAmount": 4
+      }
+     }
+    ],
+    "series": [
+     {
+      "entity": "@@sensor.input_voltage@@",
+      "name": "Input",
+      "color": "#38bdf8",
+      "stroke_width": 2,
+      "group_by": {
+       "func": "avg",
+       "duration": "5min",
+       "fill": "null"
+      }
+     },
+     {
+      "entity": "@@sensor.output_voltage@@",
+      "name": "Output",
+      "color": "#34d399",
+      "stroke_width": 2,
+      "group_by": {
+       "func": "avg",
+       "duration": "5min",
+       "fill": "null"
+      }
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+    }
+   },
+   {
+    "type": "custom:apexcharts-card",
+    "graph_span": "24h",
+    "header": {
+     "show": true,
+     "title": "Load / Active Power",
+     "show_states": true,
+     "colorize_states": true
+    },
+    "apex_config": {
+     "chart": {
+      "height": 220,
+      "background": "transparent"
+     },
+     "legend": {
+      "show": false
+     },
+     "grid": {
+      "borderColor": "#1d2a37"
+     },
+     "tooltip": {
+      "theme": "dark",
+      "x": {
+       "format": "MM/dd HH:mm"
+      }
+     }
+    },
+    "yaxis": [
+     {
+      "decimals": 0,
+      "apex_config": {
+       "title": {
+        "text": "%"
+       },
+       "tickAmount": 4
+      },
+      "id": "load",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "decimals": 0,
+      "apex_config": {
+       "title": {
+        "text": "W"
+       },
+       "tickAmount": 4
+      },
+      "id": "power",
+      "opposite": true,
+      "min": 0
+     }
+    ],
+    "series": [
+     {
+      "entity": "@@sensor.ups_load@@",
+      "name": "Load",
+      "color": "#fbbf24",
+      "stroke_width": 2,
+      "yaxis_id": "load",
+      "type": "area",
+      "opacity": 0.16,
+      "curve": "stepline"
+     },
+     {
+      "entity": "@@sensor.active_power@@",
+      "name": "Power",
+      "color": "#38bdf8",
+      "stroke_width": 2,
+      "group_by": {
+       "func": "avg",
+       "duration": "5min",
+       "fill": "null"
+      },
+      "yaxis_id": "power"
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+    }
+   },
+   {
+    "type": "custom:apexcharts-card",
+    "graph_span": "24h",
+    "header": {
+     "show": true,
+     "title": "Battery Charge / Voltage",
+     "show_states": true,
+     "colorize_states": true
+    },
+    "apex_config": {
+     "chart": {
+      "height": 220,
+      "background": "transparent"
+     },
+     "legend": {
+      "show": false
+     },
+     "grid": {
+      "borderColor": "#1d2a37"
+     },
+     "tooltip": {
+      "theme": "dark",
+      "x": {
+       "format": "MM/dd HH:mm"
+      }
+     }
+    },
+    "yaxis": [
+     {
+      "decimals": 0,
+      "apex_config": {
+       "title": {
+        "text": "%"
+       },
+       "tickAmount": 4
+      },
+      "id": "soc",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "decimals": 1,
+      "apex_config": {
+       "title": {
+        "text": "V DC"
+       },
+       "tickAmount": 4
+      },
+      "id": "v",
+      "opposite": true
+     }
+    ],
+    "series": [
+     {
+      "entity": "@@sensor.battery_charge@@",
+      "name": "SOC",
+      "color": "#34d399",
+      "stroke_width": 2,
+      "yaxis_id": "soc",
+      "curve": "stepline"
+     },
+     {
+      "entity": "@@sensor.battery_voltage@@",
+      "name": "Voltage",
+      "color": "#a78bfa",
+      "stroke_width": 2,
+      "yaxis_id": "v",
+      "curve": "stepline"
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+    }
+   },
+   {
+    "type": "custom:apexcharts-card",
+    "graph_span": "24h",
+    "header": {
+     "show": true,
+     "title": "Temperature / Output Current",
+     "show_states": true,
+     "colorize_states": true
+    },
+    "apex_config": {
+     "chart": {
+      "height": 220,
+      "background": "transparent"
+     },
+     "legend": {
+      "show": false
+     },
+     "grid": {
+      "borderColor": "#1d2a37"
+     },
+     "tooltip": {
+      "theme": "dark",
+      "x": {
+       "format": "MM/dd HH:mm"
+      }
+     }
+    },
+    "yaxis": [
+     {
+      "decimals": 1,
+      "apex_config": {
+       "title": {
+        "text": "°C"
+       },
+       "tickAmount": 4
+      },
+      "id": "temp"
+     },
+     {
+      "decimals": 1,
+      "apex_config": {
+       "title": {
+        "text": "A"
+       },
+       "tickAmount": 4
+      },
+      "id": "amps",
+      "opposite": true,
+      "min": 0
+     }
+    ],
+    "series": [
+     {
+      "entity": "@@sensor.temperature_provisional@@",
+      "name": "Temperature",
+      "color": "#fb923c",
+      "stroke_width": 2,
+      "yaxis_id": "temp",
+      "curve": "stepline"
+     },
+     {
+      "entity": "@@sensor.output_current@@",
+      "name": "Current",
+      "color": "#a78bfa",
+      "stroke_width": 2,
+      "yaxis_id": "amps",
+      "curve": "stepline"
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+    }
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "name": "Engineering adjustments",
+    "tap_action": {
+     "action": "none"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"n l\""
+      },
+      {
+       "grid-template-columns": "auto 1fr"
+      },
+      {
+       "column-gap": "12px"
+      },
+      {
+       "align-items": "baseline"
+      }
+     ],
+     "card": [
+      {
+       "background": "transparent"
+      },
+      {
+       "border": "none"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "14px 4px 0"
+      },
+      {
+       "cursor": "default"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "16px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "#e8eef4"
+      }
+     ],
+     "label": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      },
+      {
+       "white-space": "normal"
+      },
+      {
+       "text-align": "left"
+      }
+     ]
+    },
+    "label": "Current UPS settings and guarded changes",
+    "show_label": true
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "markdown",
+    "content": "**Guarded USB configuration**  \nStage a value without changing the UPS. Select one target, arm for 30 seconds, then apply only if communication is ready. Check the verified readback. Power off, restart and battery test commands are not exposed.",
+    "card_mod": {
+     "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+    }
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "grid-template-areas": "\"a b c\"",
+   "mediaquery": {
+    "(max-width: 800px)": {
+     "grid-template-columns": "repeat(2, minmax(0, 1fr))",
+     "grid-template-areas": "\"a b\" \"c c\""
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "entity": "@@binary_sensor.configuration_write_ready@@",
+    "name": "Write ready",
+    "icon": "mdi:shield-check",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; return s==='on' ? 'Ready' : 'Not ready'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    },
+    "view_layout": {
+     "grid-area": "a"
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@binary_sensor.configuration_write_armed@@",
+    "name": "Write armed",
+    "icon": "mdi:shield-lock",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; return s==='on' ? 'ARMED' : 'Not armed'; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    },
+    "view_layout": {
+     "grid-area": "b"
+    }
+   },
+   {
+    "type": "custom:button-card",
+    "entity": "@@sensor.configuration_write_result@@",
+    "name": "Last configuration result",
+    "icon": "mdi:clipboard-text-outline",
+    "show_state": true,
+    "tap_action": {
+     "action": "more-info"
+    },
+    "hold_action": {
+     "action": "none"
+    },
+    "double_tap_action": {
+     "action": "none"
+    },
+    "state_display": "[[[ if (!entity || entity.state==='unavailable') return 'Unavailable'; const s=entity.state; if (s==='unknown') return 'No data'; return s; ]]]",
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"i n\" \"i s\""
+      },
+      {
+       "grid-template-columns": "34px minmax(0, 1fr)"
+      },
+      {
+       "column-gap": "10px"
+      }
+     ],
+     "card": [
+      {
+       "background": "#101922"
+      },
+      {
+       "border": "1px solid #1d2a37"
+      },
+      {
+       "border-radius": "14px"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "10px 12px"
+      },
+      {
+       "min-height": "58px"
+      },
+      {
+       "height": "100%"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ],
+     "state": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "15px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#8494a5' : '#e8eef4' ]]]"
+      },
+      {
+       "white-space": "normal"
+      },
+      {
+       "text-align": "left"
+      },
+      {
+       "font-size": "14px"
+      }
+     ],
+     "icon": [
+      {
+       "width": "22px"
+      },
+      {
+       "color": "[[[ return (!entity || ['unavailable','unknown'].includes(entity.state)) ? '#4b5d70' : '#38bdf8' ]]]"
+      }
+     ]
+    },
+    "view_layout": {
+     "grid-area": "c"
+    }
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "repeat(4, minmax(0, 1fr))",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "mediaquery": {
+    "(max-width: 800px)": {
+     "grid-template-columns": "minmax(0, 1fr)"
+    },
+    "(max-width: 1700px)": {
+     "grid-template-columns": "repeat(2, minmax(0, 1fr))"
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "entities",
+    "title": "Transfer points",
+    "show_header_toggle": false,
+    "state_color": true,
+    "entities": [
+     {
+      "entity": "@@sensor.low_transfer_voltage@@",
+      "name": "Low transfer voltage"
+     },
+     {
+      "entity": "@@sensor.low_transfer_minimum@@",
+      "name": "Low transfer minimum"
+     },
+     {
+      "entity": "@@sensor.low_transfer_maximum@@",
+      "name": "Low transfer maximum"
+     },
+     {
+      "entity": "@@sensor.high_transfer_voltage@@",
+      "name": "High transfer voltage"
+     },
+     {
+      "entity": "@@sensor.high_transfer_minimum@@",
+      "name": "High transfer minimum"
+     },
+     {
+      "entity": "@@sensor.high_transfer_maximum@@",
+      "name": "High transfer maximum"
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { border-radius: 16px; background: #101922; border: 1px solid #1d2a37; border-top: 2px solid #a78bfa; box-shadow: none; overflow: hidden; }\n.card-header { font-size: 15px; font-weight: 700; color: #e8eef4; }\n"
+    }
+   },
+   {
+    "type": "entities",
+    "title": "Battery & alarm",
+    "show_header_toggle": false,
+    "state_color": true,
+    "entities": [
+     {
+      "entity": "@@sensor.low_battery_capacity_limit@@",
+      "name": "Low battery limit"
+     },
+     {
+      "entity": "@@sensor.battery_warning_capacity_limit@@",
+      "name": "Warning capacity limit"
+     },
+     {
+      "entity": "@@sensor.audible_alarm_setting@@",
+      "name": "Audible alarm"
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { border-radius: 16px; background: #101922; border: 1px solid #1d2a37; border-top: 2px solid #f87171; box-shadow: none; overflow: hidden; }\n.card-header { font-size: 15px; font-weight: 700; color: #e8eef4; }\n"
+    }
+   },
+   {
+    "type": "entities",
+    "title": "Nominal ratings",
+    "show_header_toggle": false,
+    "state_color": true,
+    "entities": [
+     {
+      "entity": "@@sensor.nominal_input_voltage@@",
+      "name": "Input voltage"
+     },
+     {
+      "entity": "@@sensor.nominal_output_voltage@@",
+      "name": "Output voltage"
+     },
+     {
+      "entity": "@@sensor.nominal_output_frequency@@",
+      "name": "Output frequency"
+     },
+     {
+      "entity": "@@sensor.rated_apparent_power@@",
+      "name": "Apparent power"
+     },
+     {
+      "entity": "@@sensor.nominal_battery_voltage@@",
+      "name": "Battery voltage"
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { border-radius: 16px; background: #101922; border: 1px solid #1d2a37; border-top: 2px solid #64748b; box-shadow: none; overflow: hidden; }\n.card-header { font-size: 15px; font-weight: 700; color: #e8eef4; }\n"
+    }
+   },
+   {
+    "type": "vertical-stack",
+    "cards": [
+     {
+      "type": "entities",
+      "title": "Staged values — not applied",
+      "show_header_toggle": false,
+      "state_color": true,
+      "entities": [
+       {
+        "entity": "@@select.configuration_target@@",
+        "name": "Configuration target"
+       },
+       {
+        "entity": "@@number.staged_low_transfer_voltage@@",
+        "name": "Low transfer (V)"
+       },
+       {
+        "entity": "@@number.staged_high_transfer_voltage@@",
+        "name": "High transfer (V)"
+       },
+       {
+        "entity": "@@number.staged_low_battery_capacity_limit@@",
+        "name": "Low battery limit (%)"
+       }
+      ],
+      "card_mod": {
+       "style": "ha-card { border-radius: 16px; background: #101922; border: 1px solid #1d2a37; border-top: 2px solid #38bdf8; box-shadow: none; overflow: hidden; }\n.card-header { font-size: 15px; font-weight: 700; color: #e8eef4; }\n"
+      }
+     },
+     {
+      "type": "horizontal-stack",
+      "cards": [
+       {
+        "type": "conditional",
+        "conditions": [
+         {
+          "condition": "state",
+          "entity": "@@binary_sensor.configuration_write_ready@@",
+          "state": "on"
+         }
+        ],
+        "card": {
+         "type": "button",
+         "entity": "@@button.arm_selected_configuration_30s@@",
+         "name": "Arm (30 s)",
+         "icon": "mdi:shield-key-outline",
+         "show_state": false,
+         "tap_action": {
+          "action": "perform-action",
+          "perform_action": "button.press",
+          "target": {
+           "entity_id": "@@button.arm_selected_configuration_30s@@"
+          }
+         },
+         "hold_action": {
+          "action": "none"
+         },
+         "double_tap_action": {
+          "action": "none"
+         },
+         "card_mod": {
+          "style": "ha-card { border-radius: 16px; background: #101922; border: 1px solid #1d2a37; border-top: 2px solid #a78bfa; box-shadow: none; overflow: hidden; }\n.card-header { font-size: 15px; font-weight: 700; color: #e8eef4; }\nha-card { padding: 12px 8px; font-size: 14px; font-weight: 600; color: #e8eef4; }\n"
+         },
+         "icon_height": "28px"
+        }
+       },
+       {
+        "type": "button",
+        "entity": "@@button.cancel_armed_configuration@@",
+        "name": "Cancel arm",
+        "icon": "mdi:close",
+        "show_state": false,
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "@@button.cancel_armed_configuration@@"
+         }
+        },
+        "hold_action": {
+         "action": "none"
+        },
+        "double_tap_action": {
+         "action": "none"
+        },
+        "card_mod": {
+         "style": "ha-card { border-radius: 16px; background: #101922; border: 1px solid #1d2a37; border-top: 2px solid #64748b; box-shadow: none; overflow: hidden; }\n.card-header { font-size: 15px; font-weight: 700; color: #e8eef4; }\nha-card { padding: 12px 8px; font-size: 14px; font-weight: 600; color: #e8eef4; }\n"
+        },
+        "icon_height": "28px"
+       }
+      ]
+     },
+     {
+      "type": "conditional",
+      "conditions": [
+       {
+        "condition": "state",
+        "entity": "@@binary_sensor.configuration_write_armed@@",
+        "state": "on"
+       },
+       {
+        "condition": "state",
+        "entity": "@@binary_sensor.configuration_write_ready@@",
+        "state": "on"
+       }
+      ],
+      "card": {
+       "type": "button",
+       "entity": "@@button.apply_armed_configuration@@",
+       "name": "Apply to UPS",
+       "icon": "mdi:check-bold",
+       "show_state": false,
+       "tap_action": {
+        "action": "perform-action",
+        "perform_action": "button.press",
+        "target": {
+         "entity_id": "@@button.apply_armed_configuration@@"
+        },
+        "confirmation": {
+         "text": "Apply the armed parameter to the physical UPS? The firmware will verify its readback."
+        }
+       },
+       "hold_action": {
+        "action": "none"
+       },
+       "double_tap_action": {
+        "action": "none"
+       },
+       "card_mod": {
+        "style": "ha-card { border-radius: 16px; background: #101922; border: 1px solid #1d2a37; border-top: 2px solid #f59e0b; box-shadow: none; overflow: hidden; }\n.card-header { font-size: 15px; font-weight: 700; color: #e8eef4; }\nha-card { padding: 12px 8px; font-size: 14px; font-weight: 600; color: #e8eef4; }\n"
+       },
+       "icon_height": "28px"
+      }
+     },
+     {
+      "type": "markdown",
+      "content": "For audible alarm, select **Enable Audible Alarm**. If USB communication is interrupted, authorization is cancelled; do not retry an uncertain write until the actual UPS readback is available.",
+      "card_mod": {
+       "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "minmax(0, 1fr)",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0"
+  },
+  "cards": [
+   {
+    "type": "custom:button-card",
+    "name": "Events",
+    "tap_action": {
+     "action": "none"
+    },
+    "styles": {
+     "grid": [
+      {
+       "grid-template-areas": "\"n l\""
+      },
+      {
+       "grid-template-columns": "auto 1fr"
+      },
+      {
+       "column-gap": "12px"
+      },
+      {
+       "align-items": "baseline"
+      }
+     ],
+     "card": [
+      {
+       "background": "transparent"
+      },
+      {
+       "border": "none"
+      },
+      {
+       "box-shadow": "none"
+      },
+      {
+       "padding": "14px 4px 0"
+      },
+      {
+       "cursor": "default"
+      }
+     ],
+     "name": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "16px"
+      },
+      {
+       "font-weight": 700
+      },
+      {
+       "color": "#e8eef4"
+      }
+     ],
+     "label": [
+      {
+       "justify-self": "start"
+      },
+      {
+       "font-size": "12px"
+      },
+      {
+       "color": "#8494a5"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "type": "custom:layout-card",
+  "layout_type": "custom:grid-layout",
+  "layout": {
+   "grid-template-columns": "repeat(2, minmax(0, 1fr))",
+   "grid-gap": "0 2px",
+   "margin": "-4px 0 -8px",
+   "padding": "0",
+   "mediaquery": {
+    "(max-width: 800px)": {
+     "grid-template-columns": "minmax(0, 1fr)"
+    }
+   }
+  },
+  "cards": [
+   {
+    "type": "history-graph",
+    "title": "Utility & battery events · 24 h",
+    "hours_to_show": 24,
+    "entities": [
+     {
+      "entity": "@@binary_sensor.ac_present@@",
+      "name": "AC present"
+     },
+     {
+      "entity": "@@binary_sensor.on_battery@@",
+      "name": "On battery"
+     },
+     {
+      "entity": "@@binary_sensor.low_battery@@",
+      "name": "Low battery"
+     },
+     {
+      "entity": "@@binary_sensor.usb_communication@@",
+      "name": "USB link"
+     }
+    ],
+    "card_mod": {
+     "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\n"
+    }
+   },
+   {
+    "type": "logbook",
+    "title": "Event log (24 h)",
+    "hours_to_show": 24,
+    "target": {
+     "entity_id": [
+      "@@binary_sensor.ac_present@@",
+      "@@binary_sensor.on_battery@@",
+      "@@binary_sensor.low_battery@@",
+      "@@binary_sensor.battery_replacement_required@@",
+      "@@binary_sensor.overload@@",
+      "@@binary_sensor.overtemperature@@",
+      "@@binary_sensor.internal_failure@@",
+      "@@binary_sensor.shutdown_imminent@@"
+     ]
+    },
+    "card_mod": {
+     "style": "ha-card { background:#101922; border:1px solid #1d2a37; border-radius:16px; box-shadow:none; --primary-text-color:#e8eef4; --secondary-text-color:#9aabba; --ha-card-header-color:#e8eef4; --card-background-color:#101922; color:#e8eef4; overflow:hidden; }\n.card-header { font-size:15px; font-weight:700; color:#e8eef4; }\nha-logbook { height:220px !important; }\n"
+    }
+   }
+  ]
+ }
+]

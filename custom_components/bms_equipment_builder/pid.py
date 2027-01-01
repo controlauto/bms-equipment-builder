@@ -910,7 +910,22 @@ def _alarm(s):
         s.box(tag, 28 + col * 380, 130 + row * 70, 360)
 
 
+def _ups(s):
+    for x, title, sub in (
+        (40, "Utility", "AC input"),
+        (340, "UPS", "Charger / inverter"),
+        (700, "Load", "Protected output"),
+    ):
+        s.device(x, 130, 200, 90, title, sub)
+    s.signal(240, 175, 340, 175)
+    s.signal(540, 175, 700, 175)
+    for i, tag in enumerate(s.points):
+        row, col = divmod(i, 3)
+        s.box(tag, 28 + col * 380, 255 + row * 56, 360)
+
+
 FAMILIES = {
+    "ups": _ups,
     "heat_exchanger": _hx,
     "air_handling_unit": _ahu,
     "hydronic_pump_group": _pumps,

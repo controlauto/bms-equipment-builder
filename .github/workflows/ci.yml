@@ -34,6 +34,7 @@ jobs:
           node --check custom_components/bms_equipment_builder/frontend/builder.js
           node --check custom_components/bms_equipment_builder/frontend/i18n.js
           node --check custom_components/bms_equipment_builder/frontend/systems.js
+          node --check custom_components/bms_equipment_builder/frontend/ups.js
           node --check custom_components/bms_equipment_builder/frontend/workbench.js
           node --check custom_components/bms_equipment_builder/frontend/pid-cards.js
           node --check custom_components/bms_equipment_builder/frontend/ahu-isometric-art.js

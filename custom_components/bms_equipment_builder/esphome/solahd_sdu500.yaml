@@ -1,0 +1,670 @@
+# SolaHD SDU500 UPS over USB HID for ESP32-S3 - shared firmware package of BMS Equipment Builder.
+# Every UPS device includes this same file, so a correction is made once and then installed on
+# each ESP32 from ESPHome. Do not edit it here: the Builder replaces it when it is updated.
+# It reads the UPS and allows four settings only, one at a time: select, stage, arm for 30 s,
+# apply, and verify by reading back. It has no power, outlet, shutdown or battery test command.
+# package-version: 1
+
+logger:
+  hardware_uart: UART0  # the native USB port belongs to the UPS
+
+time:
+  - platform: homeassistant
+    id: pq_clock
+sensor:
+  - {platform: template, id: pq_ac_count, name: "AC Failure Count Since Boot", update_interval: never, accuracy_decimals: 0, state_class: total_increasing}
+  - {platform: template, id: pq_ac_duration, name: "Last AC Failure Observed Duration", update_interval: never, unit_of_measurement: ms, accuracy_decimals: 0}
+  - {platform: template, id: pq_min, name: "Input Voltage Minimum Since Boot", update_interval: never, unit_of_measurement: V, accuracy_decimals: 1}
+  - {platform: template, id: pq_max, name: "Input Voltage Maximum Since Boot", update_interval: never, unit_of_measurement: V, accuracy_decimals: 1}
+  - {platform: template, id: pq_count, name: "Voltage Event Count Since Boot", update_interval: never, accuracy_decimals: 0, state_class: total_increasing}
+  - {platform: template, id: pq_duration, name: "Last Voltage Event Observed Duration", update_interval: never, unit_of_measurement: ms, accuracy_decimals: 0}
+  - {platform: template, id: pq_gap, name: "Input Voltage Sample Interval", update_interval: never, unit_of_measurement: ms, accuracy_decimals: 0}
+  - {platform: template, id: pq_event_min, name: "Last Voltage Event Minimum", update_interval: never, unit_of_measurement: V, accuracy_decimals: 1}
+  - {platform: template, id: pq_event_max, name: "Last Voltage Event Maximum", update_interval: never, unit_of_measurement: V, accuracy_decimals: 1}
+  - {platform: template, id: ups_in_v, name: "Input Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 1, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_out_v, name: "Output Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 1, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_in_hz, name: "Input Frequency", update_interval: never, unit_of_measurement: "Hz", device_class: frequency, accuracy_decimals: 1, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_out_hz, name: "Output Frequency", update_interval: never, unit_of_measurement: "Hz", device_class: frequency, accuracy_decimals: 1, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_load, name: "UPS Load", update_interval: never, unit_of_measurement: "%", accuracy_decimals: 0, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_batt_v, name: "Battery Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 1, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_charge, name: "Battery Charge", update_interval: never, unit_of_measurement: "%", device_class: battery, accuracy_decimals: 0, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_temp, name: "Temperature (Provisional)", update_interval: never, unit_of_measurement: "°C", device_class: temperature, accuracy_decimals: 1, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_temp_raw, name: "Temperature Raw", update_interval: never, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_current_a, name: "Output Current", update_interval: never, unit_of_measurement: "A", device_class: current, accuracy_decimals: 1, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_watts, name: "Active Power", update_interval: never, unit_of_measurement: "W", device_class: power, accuracy_decimals: 0, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_runtime, name: "Battery Runtime", update_interval: never, unit_of_measurement: "s", device_class: duration, accuracy_decimals: 0, state_class: measurement, filters: [{timeout: 45s}]}
+  - {platform: template, id: ups_nom_in, name: "Nominal Input Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_nom_out, name: "Nominal Output Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_nom_hz, name: "Nominal Output Frequency", update_interval: never, unit_of_measurement: "Hz", device_class: frequency, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_nom_va, name: "Rated Apparent Power", update_interval: never, unit_of_measurement: "VA", device_class: apparent_power, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_nom_batt, name: "Nominal Battery Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_low_transfer, name: "Low Transfer Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_high_transfer, name: "High Transfer Voltage", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_low_min, name: "Low Transfer Minimum", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_low_max, name: "Low Transfer Maximum", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_high_min, name: "High Transfer Minimum", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_high_max, name: "High Transfer Maximum", update_interval: never, unit_of_measurement: "V", device_class: voltage, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_low_limit, name: "Low Battery Capacity Limit", update_interval: never, unit_of_measurement: "%", accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_warning_limit, name: "Battery Warning Capacity Limit", update_interval: never, unit_of_measurement: "%", accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_test_code, name: "Battery Test Result Code", update_interval: never, accuracy_decimals: 0, entity_category: diagnostic, filters: [{timeout: 180s}]}
+  - {platform: template, id: ups_reconnects, name: "USB Disconnect Count", update_interval: never, accuracy_decimals: 0, entity_category: diagnostic, state_class: total_increasing}
+  - {platform: template, id: ups_data_age, name: "Last Valid USB Data Age", update_interval: never, unit_of_measurement: s, device_class: duration, accuracy_decimals: 0, entity_category: diagnostic}
+binary_sensor:
+  - {platform: template, id: ups_link, name: "USB Communication", device_class: connectivity}
+  - {platform: template, id: ups_ac, name: "AC Present", device_class: power}
+  - {platform: template, id: ups_on_batt, name: "On Battery"}
+  - {platform: template, id: ups_batt_low, name: "Low Battery", device_class: battery}
+  - {platform: template, id: ups_charging, name: "Battery Charging", device_class: battery_charging}
+  - {platform: template, id: ups_discharging, name: "Battery Discharging"}
+  - {platform: template, id: ups_batt_replace, name: "Battery Replacement Required", device_class: problem}
+  - {platform: template, id: ups_overload, name: "Overload", device_class: problem}
+  - {platform: template, id: ups_overtemp, name: "Overtemperature", device_class: problem}
+  - {platform: template, id: ups_internal_fault, name: "Internal Failure", device_class: problem}
+  - {platform: template, id: ups_shutdown_imminent, name: "Shutdown Imminent", device_class: problem}
+  - {platform: template, id: ups_write_ready, name: "Configuration Write Ready", entity_category: diagnostic}
+  - {platform: template, id: ups_write_armed, name: "Configuration Write Armed", entity_category: diagnostic}
+text_sensor:
+  - {platform: template, id: pq_ac_event, name: "Last AC Failure Event"}
+  - {platform: template, id: pq_event_time, name: "Last Voltage Event Start Time"}
+  - {platform: template, id: pq_status, name: "Voltage Event Status"}
+  - {platform: template, id: pq_last, name: "Last Voltage Event"}
+  - {platform: template, id: ups_identity, name: "USB UPS Identity", entity_category: diagnostic}
+  - {platform: template, id: ups_beeper, name: "Audible Alarm Setting", entity_category: diagnostic}
+  - {platform: template, id: ups_raw_0, name: "HID Reports 00-0F", entity_category: diagnostic}
+  - {platform: template, id: ups_raw_1, name: "HID Reports 10-1F", entity_category: diagnostic}
+  - {platform: template, id: ups_raw_2, name: "HID Reports 20-2F", entity_category: diagnostic}
+  - {platform: template, id: ups_raw_3, name: "HID Reports 30-3F", entity_category: diagnostic}
+  - {platform: template, id: ups_raw_4, name: "HID Reports 40-4F", entity_category: diagnostic}
+  - {platform: template, id: ups_raw_5, name: "HID Reports 50-5F", entity_category: diagnostic}
+  - {platform: template, id: ups_raw_6, name: "HID Reports 60-6F", entity_category: diagnostic}
+  - {platform: template, id: ups_runtime_avail, name: "Battery Runtime Availability", entity_category: diagnostic}
+  - {platform: template, id: ups_usb_fault, name: "Last USB Fault", entity_category: diagnostic}
+  - {platform: template, id: ups_write_result, name: "Configuration Write Result", entity_category: diagnostic}
+globals:
+  - {id: ups_config_request, type: int, restore_value: false, initial_value: '0'}
+select:
+  - {platform: template, id: ups_config_target, name: "Configuration Target", entity_category: config, options: ["None", "Low Transfer Voltage", "High Transfer Voltage", "Low Battery Capacity Limit", "Enable Audible Alarm"], initial_option: "None", optimistic: true, restore_value: false}
+number:
+  - {platform: template, id: ups_stage_low_v, name: "Staged Low Transfer Voltage", entity_category: config, unit_of_measurement: V, min_value: 85, max_value: 95, step: 1, mode: box, initial_value: 90, optimistic: true, restore_value: false}
+  - {platform: template, id: ups_stage_high_v, name: "Staged High Transfer Voltage", entity_category: config, unit_of_measurement: V, min_value: 140, max_value: 150, step: 1, mode: box, initial_value: 144, optimistic: true, restore_value: false}
+  - {platform: template, id: ups_stage_low_batt, name: "Staged Low Battery Capacity Limit", entity_category: config, unit_of_measurement: "%", min_value: 15, max_value: 50, step: 1, mode: box, initial_value: 15, optimistic: true, restore_value: false}
+button:
+  - {platform: template, name: "Arm Selected Configuration (30s)", entity_category: config, on_press: [{lambda: 'if (id(ups_config_request) == 0) id(ups_config_request) = 1;'}]}
+  - {platform: template, name: "Apply Armed Configuration", entity_category: config, on_press: [{lambda: 'if (id(ups_config_request) == 0) id(ups_config_request) = 2;'}]}
+  - {platform: template, name: "Cancel Armed Configuration", entity_category: config, on_press: [{lambda: 'id(ups_config_request) = 3;'}]}
+usb_host:
+  enable_hubs: false
+  devices:
+    - id: ups_probe
+      vid: 0x05DD
+      pid: 0x041B
+interval:
+- interval: 100ms
+  then:
+  - lambda: |-
+      struct Probe {
+        usb_host_client_handle_t client = nullptr; usb_device_handle_t dev = nullptr;
+        usb_transfer_t *transfer = nullptr; bool gone = false;
+        bool busy = false; bool pending_desc = true;
+        uint8_t iface = 0; uint16_t descriptor_len = 0;
+        uint16_t active_value = 0; uint16_t active_len = 0;
+        uint32_t last_scan = 0; uint32_t last_dump = 0;
+        uint32_t next_request = 0, normal_due = 0, ac_due = 0; std::vector<uint8_t> descriptor;
+        struct Report { uint16_t value; uint16_t length; }; std::vector<Report> reports;
+        size_t next_report = 0;
+        std::vector<Report> fast_reports, slow_reports; size_t fast_index = 0, slow_index = 0;
+        uint32_t fast_due = 0, last_critical = 0, last32 = 0, last23 = 0, last22 = 0;
+        std::string raw_cache[112];
+        uint32_t usb_disconnects=0, last_valid_sample=0, last_age_report=0;
+        uint32_t last_telemetry=0;
+        uint32_t pq_prev=0, pq_start=0, pq_total=0, pq_interval=0;
+        uint8_t pq_kind=0;
+        bool pq_ac_known=false, pq_ac_failed=false;
+        uint32_t pq_ac_start=0, pq_ac_total=0, pq_ac_prev=0;
+        std::string pq_ac_stamp;
+        std::string pq_stamp() {
+          auto t=id(pq_clock).now();
+          return t.is_valid()?t.strftime("%Y-%m-%d %H:%M:%S %z"):"Clock unsynchronized";
+        }
+        void pq_ac_sample(uint32_t now, bool present) {
+          pq_ac_prev=now;
+          if (!present && (!pq_ac_known || !pq_ac_failed)) {
+            pq_ac_start=now; pq_ac_stamp=pq_stamp(); ++pq_ac_total;
+            id(pq_ac_count).publish_state(pq_ac_total);
+            id(pq_ac_event).publish_state("AC absent observed: "+pq_ac_stamp);
+          } else if (present && pq_ac_known && pq_ac_failed) {
+            id(pq_ac_duration).publish_state(now-pq_ac_start);
+            id(pq_ac_event).publish_state("AC restored; observed start: "+pq_ac_stamp+"; end: "+pq_stamp());
+          }
+          pq_ac_known=true; pq_ac_failed=!present;
+        }
+        void pq_ac_gap() {
+          if (pq_ac_known && pq_ac_failed) {
+            id(pq_ac_duration).publish_state(pq_ac_prev-pq_ac_start);
+            id(pq_ac_event).publish_state("Incomplete AC event; USB gap; observed start: "+pq_ac_stamp);
+          }
+          pq_ac_known=false;
+        }
+        float pq_low=NAN, pq_high=NAN, pq_lo=NAN, pq_hi=NAN;
+        const char *pq_name(uint8_t k) { return k==3?"Interruption":k==2?"Swell":k==1?"Sag":"Normal"; }
+        void pq_finish(uint32_t now, bool incomplete) {
+          if (!pq_kind) return;
+          id(pq_duration).publish_state(float(now-pq_start));
+          id(pq_event_min).publish_state(pq_lo); id(pq_event_max).publish_state(pq_hi);
+          char msg[120]; snprintf(msg,sizeof(msg),"%s #%lu; %s; uptime %lu ms",pq_name(pq_kind),(unsigned long)pq_total,incomplete?"incomplete USB gap":"ended",(unsigned long)pq_start);
+          id(pq_last).publish_state(msg); pq_kind=0;
+        }
+        void pq_sample(uint32_t now, float v) {
+          if (v<0 || v>300) return;
+          if (pq_prev && now-pq_prev>1000) { pq_finish(pq_prev,true); pq_prev=0; }
+          if (pq_prev) pq_interval=now-pq_prev;
+          bool first=!pq_prev; pq_prev=now;
+          if (!std::isfinite(pq_low) || v<pq_low) pq_low=v;
+          if (!std::isfinite(pq_high) || v>pq_high) pq_high=v;
+          uint8_t k=v<12?3:v<108?1:v>132?2:0;
+          if (!k && pq_kind==1 && v<110) k=1;
+          if (!k && pq_kind==2 && v>130) k=2;
+          if (k!=pq_kind || first) {
+            pq_finish(now,false);
+            if (k) { pq_kind=k; pq_start=now; pq_lo=pq_hi=v; ++pq_total; id(pq_event_time).publish_state(pq_stamp()); id(pq_count).publish_state(pq_total); id(ups_in_v).publish_state(v); }
+            id(pq_status).publish_state(pq_name(k));
+          } else if (k) { if(v<pq_lo) pq_lo=v; if(v>pq_hi) pq_hi=v; }
+        }
+        void publish_telemetry(uint32_t now) {
+          if (!dev || gone || !last_critical || now-last_critical>=15000) return;
+          if (last_telemetry && now-last_telemetry<30000) return;
+          if (!fresh(0x18,now,15000) || !fresh(0x1B,now,15000) || !fresh(0x34,now,15000) || !last32 || now-last32>=15000 || !last23 || now-last23>=15000 || !last22 || now-last22>=15000) return;
+          last_telemetry=now;
+          id(pq_min).publish_state(pq_low); id(pq_max).publish_state(pq_high); id(pq_gap).publish_state(pq_interval); id(pq_count).publish_state(pq_total); id(pq_ac_count).publish_state(pq_ac_total);
+          auto v=[&](uint8_t rid)->float { return fresh(rid,now,15000)?float(report_value[rid]):NAN; };
+          id(ups_in_v).publish_state(v(0x18)*0.1f);
+          id(ups_out_v).publish_state(v(0x1B)*0.1f);
+          id(ups_in_hz).publish_state(v(0x19)*0.1f);
+          id(ups_out_hz).publish_state(v(0x1C)*0.1f);
+          id(ups_batt_v).publish_state(v(0x20)*0.1f);
+          id(ups_load).publish_state(v(0x1E));
+          float charge=v(0x34); id(ups_charge).publish_state(charge<=100?charge:NAN);
+          float t=v(0x1A); id(ups_temp_raw).publish_state(t); id(ups_temp).publish_state(t>=200 && t<=400?t-273.15f:(t<=100?t:NAN));
+          id(ups_current_a).publish_state(v(0x46)*0.1f);
+          id(ups_watts).publish_state(v(0x47));
+          float runtime=v(0x35); id(ups_runtime).publish_state(runtime>0?runtime:NAN);
+        }
+        bool runtime_reported=false; // Authorization, staging and transaction state are volatile.
+        uint32_t report_seen[112]={}, identified_since=0, armed_until=0;
+        uint16_t report_value[112]={};
+        uint8_t report_bytes[112]={}, armed_rid=0, tx_rid=0, tx_len=0, tx_phase=0;
+        uint16_t armed_value=0, tx_value=0, armed_original=0;
+        uint32_t verify_due=0, uncertain_since=0; uint8_t uncertain_rid=0;
+        bool control_initialized=false, staged_low_initialized=false, staged_high_initialized=false, staged_batt_initialized=false;
+        static uint8_t writable_length(uint8_t rid) {
+          switch(rid) {
+            case 0x06: case 0x09: return 3;
+            case 0x3A: case 0x11: return 2;
+            default: return 0;
+          }
+        }
+        bool fresh(uint8_t rid, uint32_t now, uint32_t max_age=90000) const {
+          return rid<112 && report_seen[rid] && now-report_seen[rid]<=max_age;
+        }
+        bool safe_link(uint32_t now) const {
+          if(!dev || gone || !identified_since || now-identified_since<30000 ||
+             !last_critical || now-last_critical>5000 ||
+             !last32 || now-last32>15000 || !last23 || now-last23>15000 ||
+             !last22 || now-last22>15000 || !fresh(0x18,now,15000) ||
+             !fresh(0x34,now,15000) || report_value[0x34]<80 || report_value[0x34]>100) return false;
+          return id(ups_ac).state && !id(ups_on_batt).state && !id(ups_shutdown_imminent).state &&
+                 !id(ups_batt_low).state && !id(ups_batt_replace).state && !id(ups_overload).state &&
+                 !id(ups_overtemp).state && !id(ups_internal_fault).state;
+        }
+        bool selected(uint8_t &rid, uint16_t &value) {
+          auto index=id(ups_config_target).active_index(); if(!index.has_value()) return false;
+          float v=0; switch(*index) {
+            case 1: rid=0x06; v=id(ups_stage_low_v).state; break;
+            case 2: rid=0x09; v=id(ups_stage_high_v).state; break;
+            case 3: rid=0x3A; v=id(ups_stage_low_batt).state; break;
+            case 4: rid=0x11; v=2; break;
+            default: return false;
+          }
+          if(!std::isfinite(v) || v<0 || v>65535 || v!=std::floor(v)) return false;
+          value=uint16_t(v); return true;
+        }
+        bool layout_ok(uint8_t rid) const {
+          uint8_t len=writable_length(rid); if(!len || report_bytes[rid]!=len) return false;
+          for(const auto &r: reports) if(r.value==(0x0300|rid) && r.length==len) return true;
+          return false;
+        }
+        const char *validate_write(uint8_t rid, uint16_t value, uint32_t now) const {
+          if(!safe_link(now)) return "Blocked: requires 30s continuous USB, fresh AC/alarms and battery >=80%";
+          if(uncertain_rid && (!fresh(uncertain_rid,now) || int32_t(report_seen[uncertain_rid]-uncertain_since)<=0))
+            return "Blocked: previous write uncertain; wait for fresh UPS readback";
+          if(!writable_length(rid) || !layout_ok(rid) || !fresh(rid,now)) return "Blocked: report layout or readback not verified";
+          if(rid==0x06 || rid==0x09) {
+            if(!fresh(0x06,now) || !fresh(0x07,now) || !fresh(0x08,now) ||
+               !fresh(0x09,now) || !fresh(0x0A,now) || !fresh(0x0B,now))
+              return "Blocked: transfer limits not fresh";
+            uint16_t lo=rid==0x06?value:report_value[0x06];
+            uint16_t hi=rid==0x09?value:report_value[0x09];
+            if(lo<85 || lo>95 || hi<140 || hi>150 ||
+               lo<report_value[0x08] || lo>report_value[0x07] ||
+               hi<report_value[0x0B] || hi>report_value[0x0A])
+              return "Blocked: outside manufacturer transfer ranges";
+            float vin=report_value[0x18]*0.1f;
+            if(vin<=lo+10 || vin>=hi-10) return "Blocked: line voltage too near transfer threshold";
+          } else if(rid==0x3A) {
+            if(!fresh(0x38,now) || value<15 || value>50 || value>report_value[0x38] ||
+               report_value[0x34]<value+10) return "Blocked: low battery setting outside guarded range";
+          } else if(rid==0x11 && value!=2) return "Blocked: audible alarm can only be enabled";
+          return nullptr;
+        }
+        void disarm() {
+          armed_rid=0; armed_value=0; armed_until=0; armed_original=0; id(ups_write_armed).publish_state(false);
+        }
+        void finish_uncertain(const char *reason) {
+          if(tx_rid) { uncertain_rid=tx_rid; uncertain_since=millis(); }
+          tx_phase=0; tx_rid=0; tx_len=0; tx_value=0; disarm();
+          id(ups_write_result).publish_state(reason);
+        }
+        bool submit_write(uint8_t rid, uint16_t value) {
+          uint8_t len=writable_length(rid); if(!transfer || busy || !dev || gone || !len || !layout_ok(rid)) return false;
+          // Only HID SET_REPORT Feature for the four verified reports.
+          uint8_t setup[8]={0x21,0x09,rid,0x03,iface,0,len,0}; memcpy(transfer->data_buffer,setup,8); transfer->data_buffer[8]=rid; transfer->data_buffer[9]=uint8_t(value);
+          if(len==3) transfer->data_buffer[10]=uint8_t(value>>8);
+          transfer->device_handle=dev; transfer->bEndpointAddress=0x00;
+          transfer->num_bytes=8+len; transfer->callback=complete; transfer->context=this;
+          active_value=uint16_t(0x0300|rid); active_len=len;
+          tx_rid=rid; tx_value=value; tx_len=len; tx_phase=1;
+          auto err=usb_host_transfer_submit_control(client,transfer);
+          if(err!=ESP_OK) {
+            tx_phase=0; tx_rid=0; tx_len=0; tx_value=0;
+            ESP_LOGW("ups_hid","SET_REPORT submit rejected: %s",esp_err_to_name(err)); return false;
+          }
+          busy=true; ESP_LOGI("ups_hid","Explicit SET_REPORT 0x%02X value=%u",unsigned(rid),unsigned(value));
+          return true;
+        }
+        void control_tick(uint32_t now) {
+          if(!control_initialized) {
+            control_initialized=true; disarm(); id(ups_write_result).publish_state("Idle - select target, stage value, arm, apply");
+          }
+          const bool ready=safe_link(now) && !tx_phase && (!uncertain_rid || (fresh(uncertain_rid,now) && int32_t(report_seen[uncertain_rid]-uncertain_since)>0)); id(ups_write_ready).publish_state(ready);
+          if(armed_rid && (!ready || int32_t(now-armed_until)>=0)) {
+            disarm(); id(ups_config_request)=0;
+            id(ups_write_result).publish_state("Arm expired or interlock lost - no write");
+          }
+          if(armed_rid) {
+            uint8_t selected_rid=0; uint16_t selected_value=0;
+            if(!selected(selected_rid,selected_value) || selected_rid!=armed_rid || selected_value!=armed_value || report_value[armed_rid]!=armed_original) {
+              disarm(); id(ups_config_request)=0;
+              id(ups_write_result).publish_state("Staging or UPS readback changed - arm cancelled");
+            }
+          }
+          int request=id(ups_config_request); if(!request) return;
+          // Apply is processed only after the outstanding read finishes.
+          if(request==2 && busy && armed_rid) return; id(ups_config_request)=0;
+          if(request==3) {
+            disarm();
+            id(ups_write_result).publish_state(tx_phase?"Already in flight - awaiting readback":"Cancelled - no write");
+            return;
+          }
+          if(tx_phase) { id(ups_write_result).publish_state("Transaction in progress - wait for readback"); return; }
+          uint8_t rid=0; uint16_t value=0; if(!selected(rid,value)) { disarm(); id(ups_write_result).publish_state("Select a configuration target first"); return; }
+          if(request==2 && (!armed_rid || rid!=armed_rid || value!=armed_value || report_value[rid]!=armed_original || int32_t(now-armed_until)>=0)) {
+            disarm(); id(ups_write_result).publish_state("Blocked: selection, staged value or UPS readback changed; re-arm"); return;
+          }
+          const char *error=validate_write(rid,value,now); if(error) { disarm(); id(ups_write_result).publish_state(error); return; }
+          if(report_value[rid]==value) { disarm(); id(ups_write_result).publish_state("Already matches UPS readback - no write"); return; }
+          if(request==1) {
+            armed_rid=rid; armed_value=value; armed_original=report_value[rid]; armed_until=now+30000;
+            id(ups_write_armed).publish_state(true); char msg[100]; snprintf(msg,sizeof(msg),"Armed for 30s: report 0x%02X %u -> %u; press Apply",
+              unsigned(rid),unsigned(armed_original),unsigned(value));
+            id(ups_write_result).publish_state(msg); return;
+          }
+          if(request==2) {
+            disarm();
+            if(submit_write(rid,value)) id(ups_write_result).publish_state("Single write submitted; awaiting readback");
+            else id(ups_write_result).publish_state("Write submission rejected - no retry; re-arm after readback");
+          }
+        }
+        static bool config_id(uint8_t rid) {
+          switch(rid) {
+            case 0x01: case 0x02: case 0x03: case 0x04: case 0x06: case 0x07: case 0x08:
+            case 0x09: case 0x0A: case 0x0B: case 0x10: case 0x11: case 0x30: case 0x38: case 0x3A: return true;
+            default: return false;
+          }
+        }
+        static bool fast_id(uint8_t rid) {
+          switch (rid) {
+            case 0x18: case 0x19: case 0x1A: case 0x1B: case 0x1C: case 0x1E:
+            case 0x20: case 0x22: case 0x23: case 0x32: case 0x34: case 0x35:
+            case 0x46: case 0x47: return true;
+            default: return false;
+          }
+        }
+        static void dump(const char *kind, const uint8_t *data, size_t length) {
+          for (size_t offset = 0; offset < length; offset += 24) {
+            char line[73] = {}; size_t n = std::min(size_t(24), length - offset);
+            for (size_t i = 0; i < n; ++i)
+              snprintf(line + i * 3, 4, "%02X ", data[offset + i]); ESP_LOGI("ups_hid", "%s +%u: %s", kind, unsigned(offset), line);
+          }
+        }
+        static void event(const usb_host_client_event_msg_t *msg, void *arg) {
+          auto *p = static_cast<Probe *>(arg);
+          if (msg->event == USB_HOST_CLIENT_EVENT_DEV_GONE &&
+              msg->dev_gone.dev_hdl == p->dev) p->gone = true;
+        }
+        bool parse_reports() {
+          reports.clear(); fast_reports.clear(); slow_reports.clear(); struct Global { uint32_t size, count, rid; };
+          Global g{0, 0, 0}; std::vector<Global> stack;
+          uint32_t bits[2][256] = {};
+          for (size_t i = 0; i < descriptor.size();) {
+            uint8_t b = descriptor[i++];
+            if (b == 0xFE) {
+              if (i + 2 > descriptor.size()) return false; size_t n = descriptor[i];
+              i += 2; if (i + n > descriptor.size()) return false;
+              i += n; continue;
+            }
+            size_t n = b & 3; if (n == 3) n = 4;
+            if (i + n > descriptor.size()) return false; uint32_t v = 0;
+            for (size_t j = 0; j < n; ++j)
+              v |= uint32_t(descriptor[i++]) << (8 * j); uint8_t type = (b >> 2) & 3, tag = b >> 4;
+            if (type == 1) {
+              if (tag == 7) g.size = v; else if (tag == 8) g.rid = v;
+              else if (tag == 9) g.count = v;
+              else if (tag == 10) {
+                if (stack.size() >= 16) return false; stack.push_back(g);
+              } else if (tag == 11) {
+                if (stack.empty()) return false; g = stack.back(); stack.pop_back();
+              }
+            } else if (type == 0 && (tag == 8 || tag == 11)) {
+              if (g.rid > 255 || g.size > 4096 || g.count > 4096) return false; uint32_t &total = bits[tag == 8 ? 0 : 1][g.rid];
+              uint64_t added = uint64_t(g.size) * g.count; if (added + total > 4096) return false;
+              total += uint32_t(added);
+            }
+          }
+          for (unsigned kind = 0; kind < 2; ++kind) {
+            for (unsigned rid = 0; rid < 256; ++rid) {
+              if (!bits[kind][rid]) continue; unsigned len = (bits[kind][rid] + 7) / 8 + (rid ? 1 : 0);
+              if (reports.size() >= 128 || len > 513) return false; reports.push_back({uint16_t(((kind ? 3 : 1) << 8) | rid), uint16_t(len)});
+              if (kind == 1 && fast_id(rid)) fast_reports.push_back(reports.back());
+              else if (kind == 1 && config_id(rid)) slow_reports.push_back(reports.back());
+            }
+          }
+          fast_index=fast_reports.size(); slow_index=0; fast_due=millis();
+          return !fast_reports.empty();
+        }
+        static uint32_t fnv1a(const uint8_t *p, size_t n) {
+          uint32_t hash = 2166136261U; for (size_t i=0; i<n; ++i) hash = (hash ^ p[i]) * 16777619U; return hash;
+        }
+        void invalidate_status() {
+          id(ups_ac).invalidate_state(); id(ups_on_batt).invalidate_state(); id(ups_shutdown_imminent).invalidate_state();
+          id(ups_batt_low).invalidate_state(); id(ups_charging).invalidate_state(); id(ups_discharging).invalidate_state();
+          id(ups_batt_replace).invalidate_state(); id(ups_overload).invalidate_state(); id(ups_overtemp).invalidate_state(); id(ups_internal_fault).invalidate_state();
+        }
+        void reset_data() {
+          if(tx_phase) finish_uncertain("USB lost during transaction - outcome uncertain; check readback");
+          else if(armed_rid) { disarm(); id(ups_write_result).publish_state("USB lost - arm cancelled; no write"); }
+          id(ups_config_request)=0; identified_since=0; id(ups_write_ready).publish_state(false);
+          memset(report_seen,0,sizeof(report_seen)); memset(report_value,0,sizeof(report_value)); memset(report_bytes,0,sizeof(report_bytes));
+          last_telemetry=0;
+          pq_finish(pq_prev,true); pq_prev=0; pq_ac_gap(); id(pq_status).publish_state("USB data unavailable");
+          last_critical = last32 = last23 = last22 = 0; fast_reports.clear(); slow_reports.clear();
+          for (auto &s : raw_cache) s.clear();
+          id(ups_link).publish_state(false); invalidate_status(); id(ups_identity).publish_state("Disconnected");
+          id(ups_beeper).publish_state("Unknown"); id(ups_runtime_avail).publish_state("USB disconnected");
+          runtime_reported=false; publish_raw();
+        }
+        void publish_raw() {
+          for (unsigned group=0; group<7; ++group) {
+            std::string text;
+            for (unsigned n=group*16; n<group*16+16; ++n) {
+              if (raw_cache[n].empty()) continue; char key[8]; snprintf(key,sizeof(key),"%02X:",n);
+              if (text.size()+strlen(key)+raw_cache[n].size()+1>250) break;
+              if (!text.empty()) text += " "; text += key; text += raw_cache[n];
+            }
+            if (text.empty()) text = group>=5?"Extended diagnostics paused to prioritize monitoring":"No data";
+            switch (group) {
+              case 0: id(ups_raw_0).publish_state(text); break;
+              case 1: id(ups_raw_1).publish_state(text); break;
+              case 2: id(ups_raw_2).publish_state(text); break;
+              case 3: id(ups_raw_3).publish_state(text); break;
+              case 4: id(ups_raw_4).publish_state(text); break;
+              case 5: id(ups_raw_5).publish_state(text); break;
+              case 6: id(ups_raw_6).publish_state(text); break;
+            }
+          }
+        }
+        void consume(const uint8_t *data, size_t n) {
+          uint8_t rid = active_value & 0xFF;
+          if ((active_value >> 8) != 3 || !rid || n != active_len || n < 2 || data[0] != rid) return;
+          uint32_t now = millis(); uint8_t b = data[1]; uint16_t u = n >= 3 ? uint16_t(b) | (uint16_t(data[2]) << 8) : b;
+          if(rid<112) { report_seen[rid]=now; report_value[rid]=u; report_bytes[rid]=uint8_t(n); }
+          if(rid==0x06 && !staged_low_initialized && u>=85 && u<=95) { staged_low_initialized=true; id(ups_stage_low_v).publish_state(u); }
+          if(rid==0x09 && !staged_high_initialized && u>=140 && u<=150) { staged_high_initialized=true; id(ups_stage_high_v).publish_state(u); }
+          if(rid==0x3A && !staged_batt_initialized && b>=15 && b<=50) { staged_batt_initialized=true; id(ups_stage_low_batt).publish_state(b); }
+          if (fast_id(rid)) { last_valid_sample=now; if(rid!=0x18 && rid!=0x32) last_critical=now; }
+          if (rid==0x18 && n==3) pq_sample(now,u*0.1f);
+          if (rid < 112) { std::string hex; for(size_t i=1; i<n && i<=8; ++i) { char buf[3]; snprintf(buf,sizeof(buf),"%02X",data[i]); hex += buf; } raw_cache[rid]=hex; }
+          switch (rid) {
+            case 0x18: case 0x1B: case 0x19: case 0x1C: case 0x20:
+            case 0x1E: case 0x34: case 0x1A: case 0x46: case 0x47: break; // buffered telemetry
+            case 0x35:
+              runtime_reported=u!=0;
+              if(runtime_reported) id(ups_runtime_avail).publish_state("Estimated runtime available");
+              else if(last32 && id(ups_ac).state) id(ups_runtime_avail).publish_state("Not reported while on AC");
+              else id(ups_runtime_avail).publish_state("UPS did not report runtime");
+              break;
+            case 0x32: if (n == 4) { last32=now; pq_ac_sample(now,(data[3]&1)!=0); id(ups_ac).publish_state(data[3]&1); id(ups_on_batt).publish_state(!(data[3]&1)); id(ups_shutdown_imminent).publish_state(data[2]&2); } break;
+            case 0x23: last23=now; id(ups_batt_low).publish_state(b&4); id(ups_charging).publish_state(b&16); id(ups_discharging).publish_state(b&32); id(ups_batt_replace).publish_state(b&128); break;
+            case 0x22: last22=now; id(ups_overload).publish_state(b&16); id(ups_overtemp).publish_state(b&64); id(ups_internal_fault).publish_state(b&128); break;
+            case 0x30: id(ups_nom_in).publish_state(b); break;
+            case 0x01: id(ups_nom_out).publish_state(b); break;
+            case 0x02: id(ups_nom_hz).publish_state(b); break;
+            case 0x03: id(ups_nom_va).publish_state(u); break;
+            case 0x04: id(ups_nom_batt).publish_state(u); break;
+            case 0x06: id(ups_low_transfer).publish_state(u); break;
+            case 0x09: id(ups_high_transfer).publish_state(u); break;
+            case 0x07: id(ups_low_max).publish_state(u); break;
+            case 0x08: id(ups_low_min).publish_state(u); break;
+            case 0x0A: id(ups_high_max).publish_state(u); break;
+            case 0x0B: id(ups_high_min).publish_state(u); break;
+            case 0x3A: id(ups_low_limit).publish_state(b); break;
+            case 0x38: id(ups_warning_limit).publish_state(b); break;
+            case 0x10: id(ups_test_code).publish_state(b); break;
+            case 0x11: id(ups_beeper).publish_state(b==1 ? "Disabled" : b==2 ? "Enabled" : b==3 ? "Muted" : "Unknown code"); break;
+          }
+        }
+        static void complete(usb_transfer_t *x) {
+          auto *p = static_cast<Probe *>(x->context); p->busy = false;
+          if (p->gone) return;
+          if(p->tx_phase==1) {
+            if(x->status!=USB_TRANSFER_STATUS_COMPLETED) {
+              p->finish_uncertain("SET_REPORT did not complete; outcome uncertain - check readback; no retry");
+            } else {
+              p->tx_phase=2; p->verify_due=millis()+500;
+              id(ups_write_result).publish_state("Write acknowledged by USB; verifying exact report");
+            }
+            return;
+          }
+          if(p->tx_phase==3) {
+            const uint8_t *data=x->data_buffer+8;
+            if(x->status!=USB_TRANSFER_STATUS_COMPLETED || x->actual_num_bytes!=8+p->tx_len || data[0]!=p->tx_rid) {
+              p->finish_uncertain("Verification failed; outcome uncertain - check fresh readback; no retry");
+            } else {
+              uint16_t actual=data[1]; if(p->tx_len==3) actual|=uint16_t(data[2])<<8;
+              p->consume(data,p->tx_len);
+              char msg[120]; snprintf(msg,sizeof(msg),"%s: report 0x%02X requested=%u readback=%u",
+                actual==p->tx_value?"VERIFIED":"MISMATCH - no retry",unsigned(p->tx_rid),unsigned(p->tx_value),unsigned(actual));
+              id(ups_write_result).publish_state(msg);
+              ESP_LOGI("ups_hid","%s",msg);
+              p->tx_phase=0; p->tx_rid=0; p->tx_len=0; p->tx_value=0; p->uncertain_rid=0;
+            }
+            return;
+          }
+          if (x->status != USB_TRANSFER_STATUS_COMPLETED || x->actual_num_bytes < 8) {
+            if(p->identified_since) p->identified_since=millis();
+            if(p->armed_rid) { p->disarm(); id(ups_config_request)=0; id(ups_write_result).publish_state("USB read failed - arm cancelled; no write"); }
+            ESP_LOGW("ups_hid", "Read 0x%04X failed: status=%d bytes=%d",
+                     p->active_value, int(x->status), x->actual_num_bytes); return;
+          }
+          size_t n = std::min(size_t(x->actual_num_bytes - 8), size_t(p->active_len)); const uint8_t *data = x->data_buffer + 8;
+          if (p->active_value == 0x2200) {
+            p->descriptor.assign(data, data + n);
+            ESP_LOGI("ups_hid", "HID descriptor: %u bytes, fingerprint %08X", unsigned(n), unsigned(fnv1a(data,n)));
+            if (n != 1061 || n != p->descriptor_len || fnv1a(data,n) != 0x34927D9EU || !p->parse_reports()) {
+              p->reset_data(); id(ups_identity).publish_state("Unsupported HID descriptor");
+              ESP_LOGW("ups_hid", "Different/invalid descriptor; polling blocked");
+            } else {
+              p->identified_since=millis();
+              id(ups_identity).publish_state("Emerson SDU500B (05DD:041B)");
+              id(ups_reconnects).publish_state(p->usb_disconnects);
+              if(!p->usb_disconnects) id(ups_usb_fault).publish_state("None since boot");
+            }
+          } else { p->consume(data,n); }
+        }
+        bool submit(uint8_t type, uint8_t request, uint16_t value, uint16_t len) {
+          if (!transfer || busy || !dev || gone || !len || len > 4096) return false;
+          if (!((type == 0x81 && request == 0x06 && value == 0x2200) ||
+                (type == 0xA1 && request == 0x01 &&
+                 ((value >> 8) == 1 || (value >> 8) == 3)))) return false;
+          uint8_t setup[8] = {type, request, uint8_t(value), uint8_t(value >> 8),
+                              iface, 0, uint8_t(len), uint8_t(len >> 8)}; memcpy(transfer->data_buffer, setup, 8);
+          transfer->device_handle = dev; transfer->bEndpointAddress = 0x80;
+          transfer->num_bytes = len + 8; transfer->callback = complete;
+          transfer->context = this; active_value = value;
+          active_len = len; auto err = usb_host_transfer_submit_control(client, transfer);
+          if (err != ESP_OK) {
+            ESP_LOGW("ups_hid", "Submit 0x%04X: %s", value, esp_err_to_name(err)); return false;
+          }
+          busy = true; return true;
+        }
+        void open_target() {
+          uint8_t addresses[8] = {}; int count = 0;
+          if (usb_host_device_addr_list_fill(8, addresses, &count) != ESP_OK) return;
+          for (int i = 0; i < count && i < 8; ++i) {
+            usb_device_handle_t h = nullptr; if (usb_host_device_open(client, addresses[i], &h) != ESP_OK) continue;
+            const usb_device_desc_t *d = nullptr;
+            if (usb_host_get_device_descriptor(h, &d) != ESP_OK || !d ||
+                d->idVendor != 0x05DD || d->idProduct != 0x041B) {
+              usb_host_device_close(client, h); continue;
+            }
+            dev = h; gone = false;
+            descriptor.clear(); reports.clear(); next_report = 0; pending_desc = true; descriptor_len = 0;
+            const usb_config_desc_t *cfg = nullptr; if (usb_host_get_active_config_descriptor(dev, &cfg) != ESP_OK || !cfg) return;
+            const uint8_t *raw = reinterpret_cast<const uint8_t *>(cfg); unsigned total = cfg->wTotalLength;
+            ESP_LOGI("ups_hid", "Target 05DD:041B, config bytes=%u", total); if (total < 9 || total > 4096) return;
+            dump("CONFIG", raw, total); uint8_t index = 0, alt = 0;
+            for (unsigned off = 0; off + 2 <= total;) {
+              unsigned n = raw[off]; if (n < 2 || off + n > total) break;
+              if (raw[off+1] == 4 && n >= 9) {
+                index = raw[off+2]; alt = raw[off+3];
+              }
+              if (raw[off+1] == 0x21 && n >= 9 && alt == 0) {
+                for (unsigned j = 6; j + 2 < n; j += 3) {
+                  if (raw[off+j] == 0x22) {
+                    iface = index;
+                    descriptor_len = uint16_t(raw[off+j+1]) |
+                                     (uint16_t(raw[off+j+2]) << 8); break;
+                  }
+                }
+              }
+              off += n;
+            }
+            ESP_LOGI("ups_hid", "Interface %u; advertised HID descriptor length=%u",
+                     iface, descriptor_len);
+            if (!descriptor_len || descriptor_len > 4096) {
+              ESP_LOGW("ups_hid", "No usable HID descriptor advertised"); pending_desc = false;
+            }
+            return;
+          }
+        }
+        void tick() {
+          uint32_t now = millis();
+          if (pq_prev && now-pq_prev>1000) { pq_finish(pq_prev,true); pq_prev=0; id(pq_status).publish_state("USB data unavailable"); }
+          // Recover a previously working USB link; never restart during a write.
+          // Minimum ten-minute uptime prevents rapid reboot loops.
+          if (now>=600000UL && last_valid_sample && now-last_valid_sample>=90000UL && !tx_phase && !armed_rid && id(ups_config_request)==0) {
+            id(ups_write_ready).publish_state(false);
+            id(ups_link).publish_state(false);
+            id(ups_usb_fault).publish_state("USB watchdog: restarting ESP32 only");
+            ESP_LOGW("ups_hid", "USB watchdog: no valid report for 90 seconds; restarting ESP32");
+            App.reboot();
+            return;
+          }
+          id(ups_link).publish_state(dev && !gone && fresh(0x18,now,15000) && last32 && now-last32<15000 && last23 && now-last23<15000 && last22 && now-last22<15000);
+          publish_telemetry(now);
+          if(now-last_age_report>=2000) {
+            last_age_report=now; id(ups_data_age).publish_state(last_valid_sample?float(now-last_valid_sample)/1000.0f:NAN);
+          }
+          if (last32 && now-last32>=30000) { pq_ac_gap(); last32=0; id(ups_ac).invalidate_state(); id(ups_on_batt).invalidate_state(); id(ups_shutdown_imminent).invalidate_state(); }
+          if (last23 && now-last23>=30000) { last23=0; id(ups_batt_low).invalidate_state(); id(ups_charging).invalidate_state(); id(ups_discharging).invalidate_state(); id(ups_batt_replace).invalidate_state(); }
+          if (last22 && now-last22>=30000) { last22=0; id(ups_overload).invalidate_state(); id(ups_overtemp).invalidate_state(); id(ups_internal_fault).invalidate_state(); }
+          if (!client) {
+            if (now - last_scan < 2000) return; last_scan = now;
+            usb_host_client_config_t c{}; c.is_synchronous = false;
+            c.max_num_event_msg = 5; c.async.client_event_callback = event;
+            c.async.callback_arg = this; auto err = usb_host_client_register(&c, &client);
+            if (err != ESP_OK) {
+              ESP_LOGW("ups_hid", "USB registration: %s", esp_err_to_name(err)); client = nullptr; return;
+            }
+          }
+          usb_host_client_handle_events(client, 0);
+          if (gone) {
+            if (busy) return; auto err = usb_host_device_close(client, dev);
+            if (err != ESP_OK) return; dev = nullptr; gone = false; descriptor.clear(); reports.clear();
+            ++usb_disconnects; id(ups_reconnects).publish_state(usb_disconnects);
+            id(ups_usb_fault).publish_state("USB device disconnected and awaiting enumeration");
+            reset_data(); last_scan=now; ESP_LOGW("ups_hid", "Target disconnected, count=%u",unsigned(usb_disconnects));
+          }
+          if (!transfer) {
+            if (usb_host_transfer_alloc(4104, 0, &transfer) != ESP_OK) return;
+          }
+          now=millis(); control_tick(now);
+          if(tx_phase) {
+            if(tx_phase==2 && !busy && int32_t(now-verify_due)>=0) {
+              tx_phase=3;
+              if(!submit(0xA1,0x01,uint16_t(0x0300|tx_rid),tx_len))
+                finish_uncertain("Readback submission failed - check fresh readback; no retry");
+            }
+            return;
+          }
+          if (!dev) {
+            if (now - last_scan >= 1000) {
+              last_scan = now; open_target();
+            }
+            return;
+          }
+          if (busy) return;
+          if (pending_desc) {
+            pending_desc = false;
+            if (descriptor_len && descriptor_len <= 4096)
+              submit(0x81, 0x06, 0x2200, descriptor_len); last_dump = now;
+            return;
+          }
+          if (now - last_dump >= 60000) {
+            last_dump = now; publish_raw();
+            if (descriptor.empty() && descriptor_len && descriptor_len <= 4096) pending_desc = true;
+          }
+          if (fast_reports.empty() || int32_t(now - next_request) < 0) return;
+          if (fast_index >= fast_reports.size() && int32_t(now - fast_due) >= 0) { fast_index=0; fast_due=now+10000; }
+          // Preserve normal report slots; use intervening slots for input voltage.
+          if (int32_t(now-normal_due)>=0) {
+            normal_due=now+500;
+            if (fast_index < fast_reports.size()) {
+              auto r=fast_reports[fast_index++]; submit(0xA1,0x01,r.value,r.length);
+            } else if (!slow_reports.empty()) {
+              auto r=slow_reports[slow_index++ % slow_reports.size()]; submit(0xA1,0x01,r.value,r.length);
+            }
+          } else {
+            bool sent=false;
+            if (int32_t(now-ac_due)>=0) {
+              for (const auto &r : fast_reports) {
+                if ((r.value & 0xFF)==0x32) { sent=submit(0xA1,0x01,r.value,r.length); if(sent) ac_due=now+500; break; }
+              }
+            }
+            if (!sent) for (const auto &r : fast_reports) {
+              if ((r.value & 0xFF)==0x18) { submit(0xA1,0x01,r.value,r.length); break; }
+            }
+          }
+          next_request=now+100;
+        }
+      }; static Probe probe;
+      probe.tick();

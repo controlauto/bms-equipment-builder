@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.24.0
+
+- **New UPS from an ESP32 (SolaHD SDU500 over USB).** Add an ESP32-S3 to ESPHome by Wi-Fi or
+  Ethernet, then choose *+ New › UPS* and the device. The panel shows the code it will add, saves a
+  backup, and leaves the install to ESPHome. Once the device is connected, it maps all 22 points
+  and creates the operator page: live diagram, measurements, power quality, trends and settings.
+- **One firmware for every unit.** All UPS devices include the same shared file, so a correction
+  is made once and reaches each unit with its next install.
+- **Settings stay guarded.** Transfer voltages, low battery limit and audible alarm are changed one
+  at a time: select, stage, arm 30 s, apply and verify. There is no power or battery test command.
+- **Only an empty ESP32-S3 is accepted.** A device that already has its own program is never
+  changed. Keys, passwords and network names are hidden in the preview.
+- **Ethernet** for the Waveshare ESP32-S3-ETH board.
+
 ## 1.23.1
 
 - **Return fan.** It has its own fan section in the return duct, close to the size of the supply
