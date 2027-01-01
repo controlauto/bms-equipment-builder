@@ -10,6 +10,8 @@ export function stage(d) {
   return { ready: "code", installed: "install" }[d.state] || "none";
 }
 
+const READ_ONLY = '<div class="info warn">Settings are shown read-only, because operable controls are off in the integration options or this equipment is locked.</div>';
+
 const STATUS = {
   page: ["Connected", "ok"],
   code: ["Ready for the UPS code", "amber"],
@@ -142,8 +144,13 @@ export function upsDialog(el, h) {
 
 /** What the generated UPS page has, in place of the drawing preview of other equipment. */
 export function pageNote(page, h) {
+  if (page.kind === "apc") {
+    return '<ul class="list-clean"><li>Live diagram: utility, battery, transfer and load</li><li>Measurements; each value opens its history</li><li>24 h trends and event log</li></ul>' +
+      (page.settings ? '<div class="info warn">UPS settings on this page write directly to the UPS.</div>' : page.allowed ? '<p class="sub">Home Assistant has no writable settings for this UPS. They are shown read-only.</p>' : READ_ONLY) +
+      '<p class="small-print">Existing dashboards will not be overwritten.</p>';
+  }
   return '<ul class="list-clean"><li>Live diagram: utility, battery, transfer and load</li><li>Measurements and power quality; each value opens its history</li><li>24 h trends and event log</li>' +
     (page.settings ? "<li>UPS settings: select, stage, arm 30 s, apply and verify</li>" : "") + "</ul>" +
-    (page.settings ? "" : '<div class="info warn">Settings are shown read-only, because operable controls are off in the integration options or this equipment is locked.</div>') +
+    (page.settings ? "" : READ_ONLY) +
     '<p class="small-print">Existing dashboards will not be overwritten.</p>';
 }

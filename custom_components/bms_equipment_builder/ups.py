@@ -23,6 +23,7 @@ from homeassistant.components import websocket_api
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
 
+from . import ups_apc
 from .catalog import ROOT
 from .const import DOMAIN
 
@@ -434,11 +435,22 @@ async def page_ready(hass):
 
 
 async def dashboard_view(hass, record, writable):
-    if record["template_id"] != TEMPLATE_ID or not await page_ready(hass):
-        return None
-    page = await hass.async_add_executor_job(load_page)
+    """(view, what the preview says about it) for a UPS, (None, None) for the standard page."""
+    kind = record["template_id"]
+    if kind not in (TEMPLATE_ID, ups_apc.TEMPLATE_ID) or not await page_ready(hass):
+        return None, None
     unit = hass.config.units.temperature_unit
-    return page_view(record, record_objects(hass, record), writable, page, unit)
+    if kind == ups_apc.TEMPLATE_ID:
+        page = await hass.async_add_executor_job(ups_apc.load_page)
+        objects = ups_apc.objects_of(hass, record)
+        built = ups_apc.page_view(record, objects, writable, page, unit)
+        if built is None:
+            return None, None
+        view, controls = built
+        return view, {"kind": "apc", "settings": controls, "allowed": writable}
+    page = await hass.async_add_executor_job(load_page)
+    view = page_view(record, record_objects(hass, record), writable, page, unit)
+    return view, None if view is None else {"settings": writable}
 
 
 # ---- panel commands --------------------------------------------------------------------------
