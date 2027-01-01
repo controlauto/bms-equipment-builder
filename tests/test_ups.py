@@ -70,58 +70,88 @@ def test_unsuitable_devices_say_why(change, reason):
     assert info["state"] == "blocked" and reason in info["reason"]
 
 
-def test_keep_network_only_adds_the_include():
-    new = ups.generate("x.yaml", WIFI)
-    assert new.startswith(WIFI.rstrip("\n"))
-    assert new.endswith("packages:\n  bms_ups: !include bms_builder/solahd_sdu500.yaml\n")
-    assert ups.inspect("x.yaml", new)["state"] == "installed"
-    assert ups.generate("x.yaml", new) == new
+def test_keep_network_only_shows_the_include():
+    snippet, existing, remove, names = ups.instructions("x.yaml", WIFI)
+    assert snippet == "packages:\n  bms_ups: !include bms_builder/solahd_sdu500.yaml\n"
+    assert not existing and not remove and names == [ups.FIRMWARE]
+    manual = WIFI + "\n" + snippet
+    assert ups.inspect("x.yaml", manual)["state"] == "installed"
+    assert ups.instructions("x.yaml", manual)[0] == ""
 
 
-def test_ethernet_replaces_the_wifi():
-    new = ups.generate("x.yaml", WIFI, "waveshare_eth")
-    found = ups.blocks(new)
-    assert "wifi" not in found and "captive_portal" not in found
-    assert "# wifi:" in new and "waveshare_esp32_s3_eth.yaml" in new
-    assert ups.inspect("x.yaml", new)["network"] == "ethernet"
+def test_ethernet_shows_includes_and_wifi_removal_instructions():
+    snippet, existing, remove, names = ups.instructions("x.yaml", WIFI, "waveshare_eth")
+    assert not existing and remove == ["wifi", "captive_portal"]
+    assert snippet == (
+        "packages:\n  bms_ups: !include bms_builder/solahd_sdu500.yaml\n"
+        "  bms_network: !include bms_builder/waveshare_esp32_s3_eth.yaml\n"
+    )
+    assert names == [ups.FIRMWARE, ups.NETWORKS["waveshare_eth"]]
 
 
-def test_existing_packages_are_extended():
-    new = ups.generate("x.yaml", WIFI + "packages:\n    base: !include base.yaml\n")
-    assert new.count("packages:") == 1
-    assert "    bms_ups: !include" in new and "    base: !include base.yaml" in new
+def test_existing_packages_are_preserved_and_snippet_is_indented():
+    snippet, existing, _, _ = ups.instructions(
+        "x.yaml", WIFI + "packages:\n    base: !include base.yaml\n"
+    )
+    assert existing and snippet == "    bms_ups: !include bms_builder/solahd_sdu500.yaml\n"
+    with pytest.raises(ValueError, match="already contains"):
+        ups.instructions("x.yaml", WIFI + "packages:\n    bms_ups: !include other.yaml\n")
 
 
 @pytest.mark.parametrize("network", ["keep", "waveshare_eth"])
-def test_preview_hides_every_secret(folder, network):
-    p = ups.plan(folder, "ups-ahu411.yaml", network)
-    shown = ups.diff(p["before"], p["after"])
-    assert shown and not any(s in shown for s in SECRETS)
-    assert "hunter2" not in ups.redact("wifi: {ssid: a, password: hunter2}")
+def test_preview_and_apply_never_write_device_yaml(folder, network):
+    path = folder / "ups-ahu411.yaml"
+    # Preserve original byte sequence, including CRLF and secrets.
+    before = WIFI.replace("\n", "\r\n").encode()
+    path.write_bytes(before)
+    p = ups.plan(folder, path.name, network)
+    assert not any(s in p["snippet"] for s in SECRETS)
+    assert path.read_bytes() == before
+    changed = before + b"# edited\r\n"
+    path.write_bytes(changed)
+    with pytest.raises(ValueError, match="changed after the preview"):
+        ups.apply(folder, path.name, network, p["token"])
+    assert path.read_bytes() == changed
+
+    p = ups.plan(folder, path.name, network)
+    assert ups.apply(folder, path.name, network, p["token"]) == []
+    assert path.read_bytes() == changed
+    assert ups.inspect(path.name, path.read_text())["state"] == "ready"
+    assert set(f.name for f in (folder / ups.FOLDER).iterdir()) == set(p["names"])
+    assert not ups.plan(folder, path.name, network)["shared"]
+    assert (
+        ups.apply(folder, path.name, network, ups.plan(folder, path.name, network)["token"]) == []
+    )
+    assert path.read_bytes() == changed
 
 
-def test_apply_backs_up_and_refuses_a_changed_file(folder):
+def test_a_firmware_update_names_other_units_and_backs_up_only_owned_files(folder):
     path = folder / "ups-ahu411.yaml"
     p = ups.plan(folder, path.name, "keep")
-    path.write_text(WIFI + "# edited\n")
-    with pytest.raises(ValueError, match="changed after the preview"):
-        ups.apply(folder, path.name, "keep", p["token"])
-    assert path.read_text() == WIFI + "# edited\n"
-
-    p = ups.plan(folder, path.name, "keep")
-    saved = ups.apply(folder, path.name, "keep", p["token"])
-    assert [(folder / s).read_text() for s in saved] == [WIFI + "# edited\n"]
-    assert (folder / "bms_builder" / ups.FIRMWARE).is_file()
-    again = ups.plan(folder, path.name, "keep")
-    assert again["before"] == again["after"] and not again["shared"]
-
-
-def test_a_firmware_update_names_the_other_units(folder):
-    p = ups.plan(folder, "ups-ahu411.yaml", "keep")
-    ups.apply(folder, "ups-ahu411.yaml", "keep", p["token"])
+    ups.apply(folder, path.name, "keep", p["token"])
+    # A user applies the displayed includes manually.
+    path.write_text(WIFI + "\n" + p["snippet"])
+    before = path.read_bytes()
     (folder / "bms_builder" / ups.FIRMWARE).write_text("old\n")
-    (folder / "ups2.yaml").write_text(WIFI.replace("ups-ahu411", "ups2"))
-    assert ups.plan(folder, "ups2.yaml", "keep")["others"] == ["ups-ahu411"]
+    another = folder / "ups2.yaml"
+    another.write_text(WIFI.replace("ups-ahu411", "ups2"))
+    p = ups.plan(folder, another.name, "keep")
+    assert p["others"] == ["ups-ahu411"]
+    saved = ups.apply(folder, another.name, "keep", p["token"])
+    assert len(saved) == 1 and saved[0].startswith(f"bms_builder/backups/{ups.FIRMWARE}.")
+    assert (folder / saved[0]).read_text() == "old\n"
+    assert path.read_bytes() == before
+    assert another.read_text() == WIFI.replace("ups-ahu411", "ups2")
+
+
+def test_shared_package_symlink_is_rejected(folder):
+    owned = folder / ups.FOLDER
+    owned.mkdir()
+    target = folder / "ups-ahu411.yaml"
+    (owned / ups.FIRMWARE).symlink_to(target)
+    with pytest.raises(ValueError, match="symbolic link"):
+        ups.plan(folder, target.name, "keep")
+    assert target.read_text() == WIFI
 
 
 @pytest.mark.parametrize("name", ["../x.yaml", "secrets.yaml", "a/b.yaml", "x.txt", "none.yaml"])
@@ -214,7 +244,13 @@ async def test_from_the_esphome_device_to_the_page(hass, hass_ws_client, tmp_pat
     assert (device["state"], device["live"]) == ("ready", False)
     seen = await call("ups_code_preview", file="new.yaml")
     assert not any(s in json.dumps(seen) for s in SECRETS)
+    device_path = tmp_path / "esphome" / "new.yaml"
+    before = device_path.read_bytes()
     await call("ups_code_apply", file="new.yaml", token=seen["token"])
+    assert device_path.read_bytes() == before
+    assert (await call("ups_devices"))["devices"][0]["state"] == "ready"
+    assert seen["snippet"].startswith("packages:\n")
+    device_path.write_text(WIFI + "\n" + seen["snippet"])  # manual step in ESPHome
     assert (await call("ups_devices"))["devices"][0]["state"] == "installed"
 
     # the firmware is installed and Home Assistant adds the device, with a renamed entity
