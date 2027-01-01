@@ -291,6 +291,16 @@ VARIANTS = [
         "priority, delay, acknowledgement and commissioning suppression.",
         (),
     ),
+    (
+        "ups_sdu500",
+        "UPS · SolaHD SDU500 (ESP32 USB)",
+        "ups",
+        ["alarm", "range_check", "activity_monitor"],
+        "The UPS feeds the protected load from the utility and transfers to battery by itself. "
+        "An ESP32-S3 reads it by USB. Settings are changed one at a time: select, stage, arm "
+        "for 30 seconds, apply, and verify the value read back.",
+        (),
+    ),
 ]
 
 DIAGRAMS = {
@@ -332,6 +342,7 @@ DIAGRAMS = {
     ],
     "perimeter_heat": ["Heating loop", "Zone valve", "Terminal unit", "Zone sensor", "Return"],
     "vfd": ["Run permissive", "Drive", "Motor", "Speed / current", "Load"],
+    "ups": ["Utility", "Charger / battery", "Inverter", "Transfer", "Protected load"],
     "alarm_fdd": ["Point quality", "Fault logic", "Delay", "Alarm panel", "Acknowledgement"],
 }
 
@@ -347,6 +358,31 @@ def point(tag, label, data_type, unit, role="feedback"):
 
 
 def _extras(family, variant):
+    if family == "ups":
+        return [
+            point("INPUT_V", "Input voltage", "analog", "V"),
+            point("OUTPUT_V", "Output voltage", "analog", "V"),
+            point("INPUT_HZ", "Input frequency", "analog", "Hz"),
+            point("OUTPUT_HZ", "Output frequency", "analog", "Hz"),
+            point("OUTPUT_A", "Output current", "analog", "A"),
+            point("POWER_W", "Active power", "analog", "W"),
+            point("LOAD_PCT", "UPS load", "analog", "%"),
+            point("BATT_CHARGE", "Battery charge", "analog", "%"),
+            point("BATT_V", "Battery voltage", "analog", "V"),
+            point("UPS_TEMP", "UPS temperature", "analog", "°F"),
+            point("USB_LINK", "USB communication", "binary", None, "status"),
+            point("AC_PRESENT", "Utility present", "binary", None, "status"),
+            point("ON_BATTERY", "On battery", "binary", None, "status"),
+            point("LOW_BATTERY", "Low battery", "binary", None, "status"),
+            point("BATT_REPLACE", "Battery replacement required", "binary", None, "status"),
+            point("OVERLOAD", "Overload", "binary", None, "status"),
+            point("OVERTEMP", "Overtemperature", "binary", None, "status"),
+            point("INTERNAL_FAULT", "Internal failure", "binary", None, "status"),
+            point("SHUTDOWN", "Shutdown imminent", "binary", None, "status"),
+            point("LOW_TRANSFER", "Low transfer voltage", "analog", "V", "status"),
+            point("HIGH_TRANSFER", "High transfer voltage", "analog", "V", "status"),
+            point("LOW_BATT_LIMIT", "Low battery limit", "analog", "%", "status"),
+        ]
     if family == "vfd":
         return [
             point("RUN_CMD", "Drive run command", "binary", None, "command"),
@@ -409,7 +445,15 @@ def load_catalog():
         tags = set()
         points = [p for p in points if not (p["tag"] in tags or tags.add(p["tag"]))]
         tests = [t["description"] for t in source["acceptance_tests"]]
-        if not tests:
+        if family == "ups":
+            tests = [
+                "Compare input and output voltage with a meter",
+                "Confirm which load is fed from this UPS",
+                "Prove the on battery and utility restored indications",
+                "Confirm USB communication recovers after the cable is reconnected",
+                "Check the battery age and the replacement date",
+            ]
+        elif not tests:
             tests = [
                 "Validate point identity and units",
                 "Prove drive run and fault feedback",

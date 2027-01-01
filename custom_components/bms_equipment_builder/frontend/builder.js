@@ -3,8 +3,9 @@ const STYLES = new URL("./builder.css"+new URL(import.meta.url).search, import.m
 const { detectLanguage, translate, translateTree, localizeHtml, localizeCsv } = await import(new URL("./i18n.js"+new URL(import.meta.url).search, import.meta.url).href);
 const SYS = await import(new URL("./systems.js"+new URL(import.meta.url).search, import.meta.url).href);
 const WB = await import(new URL("./workbench.js"+new URL(import.meta.url).search, import.meta.url).href);
+const UPS = await import(new URL("./ups.js"+new URL(import.meta.url).search, import.meta.url).href);
 const signatureOf = WB.signature;
-const FAMILY = {air_handling_unit:"AHU",heat_exchanger:"HX",hydronic_pump_group:"PMP",chilled_water_plant:"CHW",cooling_tower:"CT",steam_deaerator:"STM",perimeter_heat:"ZONE",vfd:"VFD",alarm_fdd:"FDD"};
+const FAMILY = {air_handling_unit:"AHU",heat_exchanger:"HX",hydronic_pump_group:"PMP",chilled_water_plant:"CHW",cooling_tower:"CT",steam_deaerator:"STM",perimeter_heat:"ZONE",vfd:"VFD",ups:"UPS",alarm_fdd:"FDD"};
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slug = (v) => String(v).toLowerCase().trim().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,48);
@@ -73,6 +74,7 @@ class BMSEquipmentBuilder extends HTMLElement{
   async click(event){for(const m of this.shadowRoot.querySelectorAll("details.menu[open]"))if(!m.contains(event.target))m.open=false;const b=event.target.closest("[data-action]");if(!b||b.disabled)return;return this.doAction(b.dataset.action,b.dataset.id);}
   async doAction(a,id){try{
     if(await WB.wbAction(this,a,id))return;
+    if(await UPS.upsAction(this,a,id))return;
     if(await SYS.systemAction(this,a,id))return;
     if(a==="retry-load"){this.retryLoad();return;}
     if(a==="save"){await this.act(()=>this.saveDraft());return;}
@@ -130,7 +132,7 @@ class BMSEquipmentBuilder extends HTMLElement{
     if(a==="download-sheet"&&this.sim){download(this.sim.sheet.id+".json",new Blob([JSON.stringify(this.sim.sheet,null,2)],{type:"application/json"}));this.message("Simulation sheet downloaded.");this.render();return;}
     if(a==="refresh"){await this.act(async()=>{await this.refresh();this.message("Inventory refreshed.");});return;}
   }catch(e){this.message(e.message||String(e),true);this.render();}finally{if(this.draft&&this.history.track(this.draft))this.render();}}
-  async change(e){if(this.rendering)return;if(SYS.systemChange(this,e))return;const had=this.draft&&this.dirty(),past=this.history.past.length;if(!WB.wbChange(this,e))await this.edit(e);
+  async change(e){if(this.rendering)return;if(SYS.systemChange(this,e)||UPS.upsChange(this,e))return;const had=this.draft&&this.dirty(),past=this.history.past.length;if(!WB.wbChange(this,e))await this.edit(e);
     if(!this.draft)return;this.history.track(this.draft,e.target.dataset?.field);
     // Text fields redraw only when the Save bar or Undo must appear: a redraw on leaving a field would swallow the click that left it.
     const pickable=e.type==="change"&&(e.target.type==="checkbox"||e.target.tagName==="SELECT");if(pickable||e.type==="input"&&(had!==this.dirty()||!past!==!this.history.past.length))this.render();}
@@ -193,7 +195,7 @@ class BMSEquipmentBuilder extends HTMLElement{
       (this.busy?'<div class="working" role="status">Working…</div>':"")+(this.notice?'<div role="'+(this.error?"alert":"status")+'" class="toast '+(this.error?"error":"")+'"><span>'+esc(this.notice)+'</span><button class="icon" data-action="notice-close" aria-label="Close" title="Close">×</button></div>':"");
   }
   dialog(){
-    return WB.dialogs(this,H)||(this.sys?SYS.systemModal(this,H):this.insightsView?this.insightsModal():this.suggestAllView?this.suggestAllModal():this.historyView?this.historyModal():this.dashboardPreview?'<div class="modal-cover"><div class="modal wide"><h3>Create new native dashboard</h3><p>'+esc(this.dashboardPreview.title)+' · '+esc(this.dashboardPreview.url_path)+'</p><p>Monitoring P&ID with live values, trends under the drawing, point list and engineering reference. No controls. Existing dashboards will not be overwritten. Uses the last saved equipment revision.</p>'+SYS.pidPreview(this,this.dashboardPreview,H)+'<div class="actions">'+button("Cancel","dashboard-cancel","light")+button("Update preview","dashboard-refresh","light","",this.busy)+button("Create dashboard","dashboard-confirm","primary","",this.busy)+'</div></div></div>':this.batch?'<div class="modal-cover"><div class="modal"><h3>Import new equipment</h3><p>Existing records will not be overwritten. Only engineering records are saved.</p><p>'+esc(this.batch.map(r=>r.id).join(", "))+'</p><div class="actions">'+button("Cancel","batch-cancel","light")+button("Import records","batch-save","primary","",this.busy)+'</div></div></div>':this.modal?'<div class="modal-cover"><div class="modal"><h3>Duplicate equipment</h3><p class="sub">Create a new equipment record with unbound points and a fresh checklist.</p>'+field("New equipment name",input("modal:name",this.modal.name))+field("New equipment ID",input("modal:id",this.modal.id))+'<div class="actions">'+button("Cancel","modal-close","light")+button("Create copy","duplicate-save","primary","",this.busy)+'</div></div></div>':"");
+    return WB.dialogs(this,H)||UPS.upsDialog(this,H)||(this.sys?SYS.systemModal(this,H):this.insightsView?this.insightsModal():this.suggestAllView?this.suggestAllModal():this.historyView?this.historyModal():this.dashboardPreview?'<div class="modal-cover"><div class="modal wide"><h3>Create new native dashboard</h3><p>'+esc(this.dashboardPreview.title)+' · '+esc(this.dashboardPreview.url_path)+'</p>'+(this.dashboardPreview.ups_page?UPS.pageNote(this.dashboardPreview.ups_page,H):'<p>Monitoring P&ID with live values, trends under the drawing, point list and engineering reference. No controls. Existing dashboards will not be overwritten. Uses the last saved equipment revision.</p>'+SYS.pidPreview(this,this.dashboardPreview,H))+'<div class="actions">'+button("Cancel","dashboard-cancel","light")+button("Update preview","dashboard-refresh","light","",this.busy)+button("Create dashboard","dashboard-confirm","primary","",this.busy)+'</div></div></div>':this.batch?'<div class="modal-cover"><div class="modal"><h3>Import new equipment</h3><p>Existing records will not be overwritten. Only engineering records are saved.</p><p>'+esc(this.batch.map(r=>r.id).join(", "))+'</p><div class="actions">'+button("Cancel","batch-cancel","light")+button("Import records","batch-save","primary","",this.busy)+'</div></div></div>':this.modal?'<div class="modal-cover"><div class="modal"><h3>Duplicate equipment</h3><p class="sub">Create a new equipment record with unbound points and a fresh checklist.</p>'+field("New equipment name",input("modal:name",this.modal.name))+field("New equipment ID",input("modal:id",this.modal.id))+'<div class="actions">'+button("Cancel","modal-close","light")+button("Create copy","duplicate-save","primary","",this.busy)+'</div></div></div>':"");
   }
   // The page is drawn as text. The style sheet stays, and focus, cursor, scroll and half-typed
   // limits are put back, so the page never jumps while someone works.

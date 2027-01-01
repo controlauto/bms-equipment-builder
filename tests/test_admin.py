@@ -9,7 +9,7 @@ from aiohttp.resolver import ThreadedResolver
 from homeassistant.components import websocket_api
 
 import custom_components.bms_equipment_builder as integration
-from custom_components.bms_equipment_builder import DOMAIN, Inventory, admin
+from custom_components.bms_equipment_builder import DOMAIN, Inventory, admin, ups
 from custom_components.bms_equipment_builder.catalog import load_catalog
 
 CATALOG = load_catalog()
@@ -58,7 +58,7 @@ ITEMS = {
 def registered():
     """All command names this integration registers."""
     names = set()
-    for obj in [*vars(integration).values(), *vars(admin).values()]:
+    for obj in [*vars(integration).values(), *vars(admin).values(), *vars(ups).values()]:
         schema = getattr(obj, "_ws_schema", None)
         if schema:
             for key, value in schema.schema.items() if hasattr(schema, "schema") else []:

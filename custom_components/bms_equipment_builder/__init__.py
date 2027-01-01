@@ -37,7 +37,7 @@ from .model import (
     template_by_id,
     utc_now,
 )
-from . import admin, views
+from . import admin, ups, views
 from .systems import clean_system, composition
 from .wizard import monitoring_sheet, suggestions, template_sheet
 
@@ -386,6 +386,7 @@ async def async_setup_entry(hass, entry):
             ws_system_delete,
             ws_system_preview,
             *admin.COMMANDS,
+            *ups.COMMANDS,
         ):
             websocket_api.async_register_command(hass, command)
     else:
@@ -1004,7 +1005,11 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
     template = template_by_id(inv.catalog, record["template_id"])
     drawing, source = await _drawing(hass, record, template, set(accepted), generic=generic)
     style = await dashboard_style(hass, inv.options)
-    view = machine_page(hass, inv, record, template, drawing, source, style)
+    writable = bool(inv.options.get("settings_views")) and record["id"] not in locked_equipment(
+        inv.options
+    )
+    unit = await ups.dashboard_view(hass, record, writable)
+    view = unit or machine_page(hass, inv, record, template, drawing, source, style)
     config = {"views": [view]}  # one page per machine
     return {
         "url_path": "bms-eq-" + record["id"].replace("_", "-"),
@@ -1013,6 +1018,7 @@ async def equipment_dashboard(hass, inv, equipment_id, accepted=(), generic=Fals
         "pid": _pid_summary(drawing, source, record, template),
         "overrides": override_summary(hass, inv, record, drawing),
         "isometric": views.isometric_of(view),
+        "ups_page": None if unit is None else {"settings": writable},
     }
 
 

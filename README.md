@@ -10,7 +10,7 @@ Open-source equipment engineering and operational intelligence for Home Assistan
 
 | Engineering capability | What you can do |
 | --- | --- |
-| Equipment modeling | Start with 26 templates and map existing Home Assistant entities |
+| Equipment modeling | Start with 27 templates and map existing Home Assistant entities |
 | Visualization | Generate animated P&ID views, isometric drawings of air handlers and heat exchangers and multi-equipment dashboards |
 | Diagnostics | Review live and historical fault findings, point health and safety coverage |
 | Commissioning | Capture live evidence, verify units and document equipment |
@@ -24,16 +24,17 @@ Use **BMS Equipment Builder** for equipment modeling, visualization and diagnost
 
 **Get started:** see [Installation](#installation) and [Quick start](#quick-start). Available as a HACS custom repository.
 
-Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.23.1.
+Turn the Home Assistant entities of a building automation system into engineered **equipment**: air handlers, heat exchangers, pumps, chillers, cooling towers, steam plants and VFDs. Map their points, review units and safeties, watch live diagnostics, and use the results everywhere in Home Assistant: devices, sensors, automations, dashboards and [BAS Wire Sheet](https://github.com/controlauto/bas-wiresheet). Version 1.24.0.
 
-> **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records. Independent safeties stay in your field devices and controllers. The only exception is opt-in: with *Operable controls in generated dashboards* on, generated pages place Home Assistant controls and BAS Wire Sheet output overrides, and the write is always made and checked by Home Assistant or BAS Wire Sheet, never by the Builder.
+> **Read-only by design.** The Builder never commands equipment, writes setpoints or bypasses interlocks. It reads the entities you bind and writes only its own engineering records (and, when you press *Add code* for a new UPS, that device's ESPHome file, after a preview and a backup; it never compiles or installs firmware). Independent safeties stay in your field devices and controllers. The only exception is opt-in: with *Operable controls in generated dashboards* on, generated pages place Home Assistant controls and BAS Wire Sheet output overrides, and the write is always made and checked by Home Assistant or BAS Wire Sheet, never by the Builder.
 
 ## Highlights
 
-- **26 equipment templates** with standard point lists, sequences of operation, commissioning checklists and safety points.
+- **27 equipment templates** with standard point lists, sequences of operation, commissioning checklists and safety points.
 - **Point mapping to existing entities** from any integration (BACnet, Modbus, MQTT, ESPHome, SNMP, templates…), with **smart suggestions** that recognise equipment by ID, name, controller reference or its monitoring list, point type and unit, and explain why.
 - **Live and history diagnostics (FDD)**: short cycling, oscillating loops, frozen sensors, recurring findings, safety trips, impossible readings, command/proof and proof/current disagreements, heat exchanger capacity and overheat, reversed supply/return, both lead/lag pumps running, AHU mixed air outside OA/RA range, and your own reviewed alarm limits.
 - **Native Home Assistant devices** for every equipment, with health, coverage and problem entities, plus **events** when a finding appears or clears.
+- **New UPS from an ESP32** (SolaHD SDU500 over USB): add an ESP32-S3 to ESPHome by Wi-Fi or Ethernet, choose it in the panel, review the code and press Install in ESPHome. The Builder then connects every point and creates the operator page. All units share one firmware file. UPS settings keep their guarded steps (select, stage, arm 30 s, apply, verify). The page needs button-card, card-mod, layout-card and apexcharts-card; without them the standard page is generated.
 - **Engineering hygiene**: unit verification against live entities, safety coverage, duplicate binding detection, point health (offline / stale), revision history with restore, activity trail, quarantine of damaged records with a Repairs warning, inventory backup and restore, points schedule CSV, diagnostics download.
 - **Reports and exports**: printable equipment report, equipment JSON, point map, sequence of operation, commissioning checklist, disabled alarm/trend plans, read-only YAML package, dashboard and SVG schematic. Native read-only dashboards can be created from the panel.
 - **BAS Wire Sheet** (optional): isolated simulation of control blocks and template test benches, saved as monitoring-only drafts.

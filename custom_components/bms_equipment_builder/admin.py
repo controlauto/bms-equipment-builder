@@ -38,6 +38,8 @@ READ_COMMANDS = (
     "backup",
     "activity",
     "history",
+    "ups_devices",
+    "ups_code_preview",
     "points_schedule",
     "suggest_all",
     "monitoring_sheet",
@@ -46,6 +48,7 @@ READ_COMMANDS = (
     "diagnostics",
 )
 WRITE_COMMANDS = (
+    "ups_code_apply",
     "save",
     "duplicate",
     "import_many",
