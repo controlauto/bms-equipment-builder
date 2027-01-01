@@ -264,3 +264,11 @@ async def test_from_the_esphome_device_to_the_page(hass, hass_ws_client, tmp_pat
     items.pop()  # a community card is missing: the standard page is used instead
     page = await call("dashboard_preview", equipment_id="ups_ahu411")
     assert page["ups_page"] is None and page["config"]["views"][0]["cards"]
+
+
+def test_page_never_writes_a_fixed_temperature_unit():
+    assert "°C" not in ups.load_page()
+    text = json.dumps(ups.page_view(RECORD, OBJECTS, True, ups.load_page()), ensure_ascii=False)
+    assert "°F" in text and "@TEMP_UNIT@" not in text
+    metric = ups.page_view(RECORD, OBJECTS, True, ups.load_page(), "°C")
+    assert "°F" not in json.dumps(metric, ensure_ascii=False)
