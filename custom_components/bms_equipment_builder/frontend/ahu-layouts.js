@@ -17,11 +17,13 @@ function rib(x, y0, y1) {
   return s;
 }
 
-/** Open-sided rectangular duct from x0 to x1, front face y0 to y1. */
-function duct(x0, x1, y0, y1, ribs = []) {
+/** Open-sided rectangular duct from x0 to x1, front face y0 to y1. What is inside is drawn before
+ * the roof and the front rails, so it cannot stand out of the duct. */
+function duct(x0, x1, y0, y1, ribs = [], inside = "") {
   return (
     poly([[x0 + DX, y0 + DY], [x1 + DX, y0 + DY], [x1 + DX, y1 + DY], [x0 + DX, y1 + DY]], "url(#back3)", "#7d939d") +
     poly([[x0, y1], [x1, y1], [x1 + DX, y1 + DY], [x0 + DX, y1 + DY]], "url(#floor3)", "#b8c6cc") +
+    inside +
     poly([[x0, y0], [x1, y0], [x1 + DX, y0 + DY], [x0 + DX, y0 + DY]], "url(#roof3)", "#c3d3d9", 1.6) +
     poly([[x0, y0 - 4], [x1, y0 - 4], [x1, y0 + 5], [x0, y0 + 5]], "url(#bright)", "#899ca5", 1) +
     poly([[x0, y1 - 4], [x1, y1 - 4], [x1, y1 + 8], [x0, y1 + 8]], "url(#bright)", "#8498a4", 1) +
@@ -29,8 +31,8 @@ function duct(x0, x1, y0, y1, ribs = []) {
   );
 }
 
-/** Finned coil across the duct at x, with its two headers and pipes going down to y = pipe. */
-function coil(kind, x, y0, y1, pipe) {
+/** Finned coil across the duct at x, with its two headers down to the duct floor. */
+function coil(kind, x, y0, y1) {
   const c = kind === "heat" ? ["url(#finheat)", "#e4a063", "#f6d3ae", "#5a3520"] : ["url(#fincool)", "#76b0c2", "#b1d9de", "#395866"];
   let s = `<g data-coil="${kind}">`;
   s += poly([[x + 11, y0 - 3], [x + 11 + DX, y0 - 3 + DY], [x + 11 + DX, y1 + 3 + DY], [x + 11, y1 + 3]], c[3], "#829ca6", 1);
@@ -41,7 +43,7 @@ function coil(kind, x, y0, y1, pipe) {
   }
   s += `<path d="M${x} ${y0}V${y1}" stroke="url(#bright)" stroke-width="8"/><path d="M${x} ${y0}l${DX} ${DY}" stroke="#b9c6ca" stroke-width="3"/>`;
   for (const [dx, w] of [[-6, 9], [14, 6]]) {
-    const d = `M${x + dx} ${y0 + 14}V${pipe + (dx < 0 ? 0 : 12)}h-44`;
+    const d = `M${x + dx} ${y0 + 20}V${y1 - (dx < 0 ? 0 : 12)}`;
     s += `<path d="${d}" fill="none" stroke="#152833" stroke-width="${w + 3}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c[1]}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
   return s + "</g>";
@@ -103,10 +105,8 @@ export const DECKS =
   poly([[1195, 629], [1452, 629], [1452, 639], [1195, 639]], "url(#ahuSupportSteel)", "#9ab0bb", 1.3) +
   '<use href="#ahuLegShort_n" x="1330" y="660"/><use href="#ahuLegShort_n" x="1432" y="660"/>' +
   poly([[1195, 389], [1195 + DX, 389 + DY], [1195 + DX, 620 + DY], [1195, 620]], "url(#side3)", "#a0b5be") +
-  duct(1195, 1452, 518, 620, [1452]) +
-  coil("cool", 1290, 526, 612, 652) +
-  duct(1195, 1452, 389, 492, [1452]) +
-  coil("heat", 1290, 398, 484, 505) +
+  duct(1195, 1452, 518, 620, [1452], coil("cool", 1290, 526, 612)) +
+  duct(1195, 1452, 389, 492, [1452], coil("heat", 1290, 398, 484)) +
   rib(1195, 389, 620) +
   '<path class="air" data-air="main" data-stream="after" d="M1110 502Q1182 502 1200 418H1268"/><path class="air" data-air="main" data-stream="hot" d="M1378 418H1490" marker-end="url(#arrow)"/>' +
   '<path class="air" data-air="main" data-stream="after" d="M1110 502Q1182 502 1200 548H1268"/><path class="air" data-air="main" data-stream="cold" d="M1378 548H1490" marker-end="url(#arrow)"/></g>';
